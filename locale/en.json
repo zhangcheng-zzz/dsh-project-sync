@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Project workbench",
+    "description": "Full-stack project workbench organized around vertical feature slices: cross-device workspace binding; a creation-stage stepper (overview doc → split-plan confirmation gate → modules & dependencies → phases → task execution); draft plans that must be confirmed or rejected with a reason; module and task dependencies with cycle detection and automatic ready / blocked derivation; multi-level task breakdown and a claim → handoff → acceptance flow; two review types (uncommitted changes / selected session records) persisted before analysis, whose verdicts automatically update task status, task description and session notes; requirement changes synced to linked docs with version history; specs versioned with a mandatory reason and one-click promotion of review findings; design / fix mode suggestions and recording. On the agent side: 19 pm_* tools, 4 runtime skills and a /pm slash command, locating the project from the current workspace. Prototype stores data in a local JSON file; MySQL arrives later.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,7 @@
+# dsh-project-sync: 跨设备项目管理工作台（原型，本地 JSON 存储）
+- insert:
+    - id: dsh-project-sync
+      name: 'dsh-project-sync'
+      config:
+        deviceName: '本机'
+        localWorkspaceName: ''

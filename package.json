@@ -1,0 +1,38 @@
+{
+  "name": "dsh-project-sync",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "DSH 项目工作台：以功能模块为流程单元的全栈项目管理闭环（拆分确认门、依赖推导、两种审核、会话关联与规范留版）",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "scripts",
+    "icon.svg"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhangcheng-zzz/dsh-project-sync.git"
+  },
+  "scripts": {
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "inject": ["@deepseek-ai/dsh-client-runtime"],
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

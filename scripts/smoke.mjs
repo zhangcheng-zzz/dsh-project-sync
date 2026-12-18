@@ -1,0 +1,398 @@
+// 服务层冒烟（v0.4）：临时数据文件跑通
+//   建项目+绑定 → 总览功能清单 → 拆分方案（草稿+模块依赖）→ 确认门 / 打回 / 变更同步文档 → 模块依赖与环检测
+//   → 从定稿需求拆功能模块任务（继承模块依赖、阻塞不可领取）→ 两种审核（落库→报告→自动联动→裁决→规范沉淀）
+//   → 会话模式 / 要求清单 → cwd 定位 → 20 个 agent 工具 + /pm 命令 → v3→v4 迁移。不触碰真实数据文件。
+// 运行：node scripts/smoke.mjs
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createService, registerTools, defaultStore, runPmCommand, loadStore, saveStore, SKILLS, PROMPT_SECTION_TEXT } from "../index.js";
+
+const tmp = path.join(os.tmpdir(), `dps-smoke-${process.pid}.json`);
+await fs.rm(tmp, { force: true });
+const service = createService({ file: tmp, deviceName: "本机" });
+const ok = (name) => console.log("  ✓", name);
+let section = "";
+const step = (s) => { section = s; console.log("\n" + s); };
+const fails = async (fn, re, label) => {
+  try { await fn(); } catch (error) { assert.match(error.message, re, label); return error.message; }
+  throw new Error("应当失败：" + label);
+};
+
+step("① 建项目 + 绑定本机工作区（路径随动）");
+const { project, binding } = await service.projectCreate({
+  code: "SMK", name: "冒烟项目", description: "smoke",
+  bind: { deviceName: "本机", dshWorkspaceName: "dsh_plugin" }
+});
+assert.equal(project.code, "SMK");
+assert.ok(binding && binding.dshWorkspaceName === "dsh_plugin", "绑定应存在");
+assert.ok(binding.localPath && binding.localPath.length > 0, "绑定应随动保存注册表路径：" + binding.localPath);
+let bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.docs.length, 1, "自动生成总览文档");
+assert.deepEqual(bundle.stage.steps.map((s) => s.key), ["docs", "proposal", "modules", "phases", "tasks"], "创建阶段 5 步：含拆分方案");
+assert.equal(bundle.stage.current, "docs");
+assert.equal(bundle.modeSuggestion.mode, "design", "创建阶段 + 无进行中任务 → 建议 design");
+assert.ok(bundle.modeSuggestion.signals.length >= 1);
+assert.deepEqual(bundle.summary.readyTasks, []);
+assert.ok(bundle.reviews && bundle.proposals, "bundle 含 reviews / proposals");
+ok("步骤条：current=docs；模式建议 design（" + bundle.modeSuggestion.signals.join("；") + "）");
+
+step("② 填总览功能清单 → 解析清单");
+const overview = bundle.docs[0];
+const content = [
+  "# 冒烟项目", "", "## 背景", "已填背景", "", "## 目标", "跑通流程", "",
+  "## 功能清单", "- 登录与权限", "- 商品列表分页", "- 订单创建", "", "## 里程碑计划", "M1"
+].join("\n");
+await service.docUpdate({ id: overview.id, patch: { content } });
+const cl = await service.overviewChecklist({ projectId: project.id });
+assert.deepEqual(cl.checklist.map((c) => c.text), ["登录与权限", "商品列表分页", "订单创建"]);
+ok("解析出 3 条功能清单条目");
+
+step("③ 拆分方案：一次事务落库草稿需求 + 模块依赖，回写总览引用");
+const plan = await service.proposePlan({
+  projectId: project.id, createdBy: "agent",
+  requirements: [
+    { title: "登录与权限", moduleName: "用户中心", acceptance: "1) 账号密码登录 2) 角色菜单" },
+    { title: "商品列表分页", moduleName: "商品中心", moduleDependsOn: "用户中心", acceptance: "1) 默认 20 条/页 2) 空态引导" }
+  ],
+  questions: ["订单取消是否需要审批流？"]
+});
+assert.equal(plan.requirements.length, 2);
+assert.equal(plan.proposal.code, "P-1");
+assert.deepEqual(plan.modules.map((m) => m.name).sort(), ["商品中心", "用户中心"]);
+assert.equal(plan.modules.find((m) => m.name === "商品中心").dependsOn.length, 1, "模块依赖已记录");
+assert.equal(plan.docUpdated, true, "回写总览");
+bundle = await service.projectOpen({ id: project.id });
+const ov = bundle.docs.find((d) => d.category === "overview");
+assert.match(ov.content, /- 登录与权限 \[\[REQ-001\]\]/);
+assert.match(ov.content, /- 商品列表分页 \[\[REQ-002\]\]/);
+assert.ok(bundle.requirements.every((r) => r.status === "draft"), "方案全部为草稿");
+assert.equal(bundle.proposals[0].questions.length, 1);
+assert.equal(bundle.stage.current, "proposal", "当前步：拆分方案（有草稿待确认）");
+ok("REQ-001/REQ-002 草稿 + 模块依赖 + 回写互链；current=proposal");
+
+step("④ 确认门：草稿不能拆任务 → 确认 / 打回（附意见，同步文档）→ 修订回到草稿");
+const req1 = bundle.requirements.find((r) => r.code === "REQ-001");
+const req2 = bundle.requirements.find((r) => r.code === "REQ-002");
+await fails(() => service.taskCreate({ projectId: project.id, requirementId: req2.id, items: [{ title: "x" }] }), /尚未定稿/, "草稿需求不能拆任务");
+await service.requirementConfirm({ id: req1.id });
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.requirements.find((r) => r.code === "REQ-001").status, "confirmed");
+await fails(() => service.requirementReject({ id: req2.id, note: "" }), /必须填写意见/, "打回必须有意见");
+await service.requirementReject({ id: req2.id, note: "先明确分页默认值与空态样式" });
+bundle = await service.projectOpen({ id: project.id });
+const rej = bundle.requirements.find((r) => r.code === "REQ-002");
+assert.equal(rej.status, "rejected");
+assert.equal(rej.rejectNote, "先明确分页默认值与空态样式");
+const ovAfterReject = bundle.docs.find((d) => d.category === "overview");
+assert.match(ovAfterReject.content, /打回：先明确分页默认值与空态样式/, "打回意见同步到文档变更记录");
+assert.equal(ovAfterReject.version, ov.version + 1, "文档留版");
+await fails(() => service.requirementConfirm({ id: req2.id }), /已被打回/, "打回的需求不能直接确认");
+await service.requirementUpdate({ id: req2.id, patch: { acceptance: "1) 默认 20 条/页 2) 空态引导 3) 按名称搜索", changeNote: "按打回意见补充空态样式与搜索", syncDocs: true } });
+bundle = await service.projectOpen({ id: project.id });
+const req2b = bundle.requirements.find((r) => r.code === "REQ-002");
+assert.equal(req2b.status, "draft", "修订后回到草稿");
+assert.ok(req2b.changeLog.every((c) => c.syncedAt), "变更记录已同步");
+assert.equal(bundle.summary.docSyncPending.length, 0);
+// 未同步的变更 → 文档待同步
+await service.requirementUpdate({ id: req2b.id, patch: { acceptance: "1) 默认 20 条/页 2) 空态 3) 搜索 4) 排序", changeNote: "加排序", syncDocs: false } });
+bundle = await service.projectOpen({ id: project.id });
+assert.deepEqual(bundle.summary.docSyncPending.map((x) => x.code), ["REQ-002"], "未同步变更 → 文档待同步");
+await service.requirementSyncDocs({ id: req2b.id });
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.summary.docSyncPending.length, 0, "一键同步");
+await service.requirementConfirm({ id: req2b.id });
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.stage.steps[1].done, true, "无草稿且 ≥1 定稿 → 拆分方案步完成");
+ok("确认 / 打回 / 修订 / 文档同步 全部通过");
+
+step("⑤ 模块依赖与环检测、就绪推导");
+const mUser = bundle.modules.find((m) => m.name === "用户中心");
+const mGoods = bundle.modules.find((m) => m.name === "商品中心");
+const mOrder = await service.moduleCreate({ projectId: project.id, name: "订单中心", dependsOn: [mGoods.id] });
+await fails(() => service.moduleUpdate({ id: mUser.id, patch: { dependsOn: [mOrder.module.id] } }), /环形依赖/, "模块环检测");
+await fails(() => service.moduleDelete({ id: mUser.id }), /有其他模块依赖/, "被依赖的模块不能删");
+await service.moduleUpdate({ id: mUser.id, patch: { dependsOn: [], depsReviewed: true } });
+bundle = await service.projectOpen({ id: project.id });
+const readiness = Object.fromEntries(bundle.modules.map((m) => [m.name, m.readiness]));
+assert.equal(readiness["用户中心"], "planned");
+assert.equal(readiness["商品中心"], "blocked", "依赖未完成 → 被阻塞");
+assert.equal(readiness["订单中心"], "blocked");
+assert.equal(bundle.stage.steps[2].done, true, "所有模块已确认依赖 → 模块步完成");
+ok("依赖与就绪推导正确，环被拒绝");
+
+step("⑥ 阶段 + 从定稿需求拆功能模块任务（继承模块依赖，按层拆分需原因）");
+const { phase } = await service.phaseCreate({ projectId: project.id, name: "M1 核心链路", goal: "登录 → 商品", plannedEndDate: "2026-12-31" });
+await fails(() => service.taskCreate({ projectId: project.id, requirementId: req1.id, moduleId: mUser.id, layer: "backend", items: [{ title: "登录接口" }] }), /splitReason/, "按层拆分顶层任务需原因");
+const t1 = await service.taskCreate({ projectId: project.id, requirementId: req1.id, moduleId: mUser.id, phaseId: phase.id, items: [{ title: "登录与权限", estHours: 8 }] });
+assert.equal(t1.tasks[0].layer, "fullstack"); assert.equal(t1.tasks[0].kind, "feature");
+const t2 = await service.taskCreate({ projectId: project.id, requirementId: req2b.id, moduleId: mGoods.id, phaseId: phase.id, items: [{ title: "商品列表分页", estHours: 6 }] });
+assert.deepEqual(t2.inheritedDeps, [t1.tasks[0].id], "任务继承所属模块依赖");
+bundle = await service.projectOpen({ id: project.id });
+assert.deepEqual(bundle.tasks.find((t) => t.id === t2.tasks[0].id).blockedBy, ["TASK-001"]);
+assert.equal(bundle.summary.readyTasks.includes("TASK-001"), true, "TASK-001 可开工");
+assert.equal(bundle.summary.readyTasks.includes("TASK-002"), false, "TASK-002 被阻塞");
+await fails(() => service.taskUpdate({ id: t2.tasks[0].id, patch: { claim: true } }), /被阻塞/, "被阻塞不能认领");
+await service.taskUpdate({ id: t1.tasks[0].id, patch: { claim: true } });
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.requirements.find((r) => r.code === "REQ-001").status, "in_progress", "领取后需求进行中");
+assert.equal(bundle.stage.steps.every((s) => s.done), true, "5 步全部完成");
+assert.match(bundle.modeSuggestion.mode, /fix|design/);
+ok("拆任务 / 继承依赖 / 阻塞校验通过；steps 全 ✓");
+
+step("⑦ 审核 A：未提交代码 —— 落库 → 报告不通过自动回 doing → 规范沉淀 → 再审通过 → 验收");
+const started = await service.reviewStart({ projectId: project.id, taskId: t1.tasks[0].id, type: "working-tree", mode: "fix", createdBy: "agent", cwd: path.dirname(tmp) });
+assert.equal(started.review.code, "REV-001");
+assert.equal(started.review.status, "requested");
+assert.equal(started.created, true);
+assert.equal(started.review.changeSet.available, false, "临时目录无 git → 快照降级并记录原因");
+assert.ok(started.review.changeSet.error);
+const again = await service.reviewStart({ projectId: project.id, taskId: t1.tasks[0].id, type: "working-tree", cwd: "" });
+assert.equal(again.created, false, "幂等：返回进行中的审核");
+const failReport = await service.reviewReport({
+  id: started.review.id, verdict: "fail", conformance: "partial",
+  findings: [
+    { severity: "major", category: "scope", file: "src/http/client.ts", line: 42, title: "范围外改动", detail: "改了公共拦截器", suggestion: "回退" },
+    { severity: "minor", category: "spec-violation", file: "src/api/auth.ts", title: "返回未包装" }
+  ],
+  summary: "发现 1 个主要问题：范围外改动。",
+  specSuggestions: [{ category: "lessons", title: "范围外改动需先确认需求", content: "改动公共模块前先在需求 / 任务中说明并确认。" }]
+});
+bundle = await service.projectOpen({ id: project.id });
+let task1 = bundle.tasks.find((t) => t.id === t1.tasks[0].id);
+assert.equal(task1.status, "doing", "不通过 → 自动回到进行中");
+assert.equal(task1.reviewBlocks.length, 1);
+assert.equal(task1.reviewBlocks[0].findings.length, 1, "主要意见写入任务描述");
+assert.equal(task1.lastReviewId, started.review.id);
+assert.equal(bundle.reviews[0].status, "failed");
+assert.equal(bundle.summary.openReviews.length, 1, "未关闭审核");
+await fails(() => service.reviewDecide({ id: started.review.id, action: "accept" }), /只有通过的审核/, "不通过的审核不能验收");
+const adopted = await service.reviewDecide({ id: started.review.id, action: "apply_spec", suggestionIndex: 0 });
+bundle = await service.projectOpen({ id: project.id });
+const spec = bundle.specs.find((s) => s.title === "范围外改动需先确认需求");
+assert.ok(spec, "规范沉淀");
+assert.equal(spec.revisions[0].source, "review");
+assert.equal(bundle.reviews[0].specSuggestions[0].applied, true);
+// 再审通过
+const second = await service.reviewStart({ projectId: project.id, taskId: task1.id, type: "working-tree", cwd: "" });
+assert.equal(second.review.code, "REV-002");
+await service.reviewReport({ id: second.review.id, verdict: "pass", conformance: "yes", findings: [{ severity: "info", category: "docs", title: "建议补充接口文档" }], summary: "符合描述，无范围外改动。" });
+bundle = await service.projectOpen({ id: project.id });
+task1 = bundle.tasks.find((t) => t.id === t1.tasks[0].id);
+assert.equal(task1.status, "review", "通过 → 进入待验收");
+await service.reviewDecide({ id: second.review.id, action: "accept" });
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.tasks.find((t) => t.id === t1.tasks[0].id).status, "done", "验收通过 → 已完成");
+assert.equal(bundle.reviews.find((r) => r.code === "REV-002").status, "closed");
+assert.equal(bundle.reviews.find((r) => r.code === "REV-002").decisions[0].action, "accept");
+// 打回路径
+const third = await service.reviewStart({ projectId: project.id, taskId: t2.tasks[0].id, type: "working-tree", cwd: "" });
+await service.reviewReport({ id: third.review.id, verdict: "pass", summary: "ok" });
+await fails(() => service.reviewDecide({ id: third.review.id, action: "reject", note: "" }), /必须填写|需填写/, "打回需意见");
+await service.reviewDecide({ id: third.review.id, action: "reject", note: "分页样式未按设计稿" });
+bundle = await service.projectOpen({ id: project.id });
+const task2 = bundle.tasks.find((t) => t.id === t2.tasks[0].id);
+assert.equal(task2.status, "doing");
+assert.ok(task2.handoffs.some((h) => /打回/.test(h.content)), "打回意见写入交接");
+ok("两种结论、自动联动、裁决、规范沉淀通过");
+
+step("⑧ 审核 B：按会话记录 —— 自动关联会话 → 逐条核对写回纪要");
+await service.sessionLink({ projectId: project.id, sessionId: "sess-1", title: "登录需求讨论", summary: "讨论登录与角色菜单", decisions: "角色：管理员/运营", outputs: "形成验收标准", mode: "design", expectations: ["账号密码登录", "菜单按角色显示"] });
+const sessReview = await service.reviewStart({ projectId: project.id, taskId: t2.tasks[0].id, type: "sessions", sessionIds: ["sess-1", "sess-9"], cwd: "" });
+assert.equal(sessReview.created, true);
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.sessions.length, 2, "未关联的 sess-9 自动关联");
+assert.equal(bundle.sessions.find((s) => s.sessionId === "sess-1").mode, "design");
+await fails(() => service.reviewStart({ projectId: project.id, taskId: t1.tasks[0].id, type: "sessions", sessionIds: [] }), /至少需要一个会话/, "会话审核需要会话 id");
+await service.reviewReport({
+  id: sessReview.review.id, verdict: "pass", conformance: "yes",
+  expectations: [
+    { text: "账号密码登录", source: { sessionId: "sess-1", role: "user", index: 1 }, status: "met", evidence: "src/api/auth.ts:12" },
+    { text: "菜单按角色显示", source: { sessionId: "sess-1", role: "user", index: 2 }, status: "met", evidence: "src/pages/Menu.tsx:8" }
+  ],
+  summary: "对照 1 个会话的 2 条要求，全部满足。"
+});
+bundle = await service.projectOpen({ id: project.id });
+const s1 = bundle.sessions.find((s) => s.sessionId === "sess-1");
+assert.deepEqual(s1.reviewRefs, [sessReview.review.code], "结论写回会话纪要引用");
+assert.match(s1.outputs, /审核 REV-004/);
+const read = await service.sessionRead({ sessionId: "sess-1" });
+assert.equal(read.available, false, "无 sessionQuery 时降级并给出提示");
+const mode = await service.sessionMode({ sessionId: "sess-2", projectId: project.id, mode: "fix", title: "修复会话" });
+assert.equal(mode.session.mode, "fix");
+assert.equal(mode.changed, true);
+ok("会话审核闭环 + 模式记录通过");
+
+step("⑨ cwd → 工作区注册表 → 绑定 → 项目");
+let loc = await service.locate({ cwd: "E:\\develop\\code\\plugin\\dsh_plugin\\dsh-project-sync\\src" });
+assert.equal(loc.located, false); assert.equal(loc.reason, "unbound-workspace");
+loc = await service.locate({ cwd: "E:/develop/code/plugin/dsh_plugin/" });
+assert.equal(loc.located, true); assert.equal(loc.matchedBy, "workspace"); assert.equal(loc.project.code, "SMK");
+assert.equal((await service.projectByCode("smk")).id, project.id);
+ok("定位顺序正确");
+
+step("⑩ agent 工具（假 ctx 注册，直接调用）");
+const defs = new Map();
+registerTools({ tools: { register(t) { defs.set(t.name, t); return () => {}; } } }, service);
+const names = [...defs.keys()].filter((n) => n.startsWith("pm_")).sort();
+assert.deepEqual(names, [
+  "pm_break_down_tasks", "pm_create_requirements", "pm_get_context", "pm_get_doc", "pm_get_specs",
+  "pm_handoff", "pm_link_session", "pm_list_projects", "pm_plan_modules", "pm_plan_phases",
+  "pm_propose_plan", "pm_review_report", "pm_review_start", "pm_session_read", "pm_set_dependencies",
+  "pm_update_doc", "pm_update_requirement", "pm_update_spec", "pm_update_task"
+]);
+assert.equal(names.length, 19);
+ok(names.length + " 个工具已注册");
+const exec = { agent: { id: "sess-smoke-1" } }; // Host 契约：Agent 只有 id
+const run = (name, args) => defs.get(name).execute(args, exec);
+
+let out = await run("pm_list_projects", {});
+assert.equal(out.projects.length, 1); assert.equal(out.projects[0].workspace, "dsh_plugin");
+out = await run("pm_get_context", {});
+assert.equal(out.matchedBy, "device"); assert.equal(out.stage.steps.length, 5);
+assert.ok(out.modeSuggestion.mode && out.modeSuggestion.signals.length);
+assert.ok(Array.isArray(out.summary.readyTasks) && Array.isArray(out.summary.openReviews));
+assert.ok(out.requirements.every((r) => "docSyncPending" in r));
+out = await run("pm_break_down_tasks", { requirementCode: "REQ-003", items: "x" });
+assert.match(out.error, /未找到需求/);
+out = await run("pm_propose_plan", { requirements: "对账单导出 | 对账中心 | 1) 导出 Excel 2) 含手续费\n对账复核 | 对账中心 | 1) 复核通过 / 驳回", questions: ["手续费口径？"] });
+assert.equal(out.created.length, 2); assert.equal(out.created[0].code, "REQ-003");
+assert.equal(out.modules.length, 1); assert.equal(out.proposal, "P-2");
+out = await run("pm_break_down_tasks", { requirementCode: "REQ-003", items: "对账导出任务" });
+assert.match(out.error, /尚未定稿/, "工具层同样拒绝草稿拆任务");
+out = await run("pm_update_requirement", { code: "REQ-003", status: "rejected", rejectNote: "先确认手续费口径" });
+assert.equal(out.requirement.status, "rejected");
+out = await run("pm_update_requirement", { code: "REQ-003", status: "confirmed" });
+assert.match(out.error, /已打回/, "打回的需求不能直接确认（工具返回结构化错误）");
+out = await run("pm_update_requirement", { code: "REQ-003", acceptance: "1) 导出 Excel 2) 含手续费 3) 可按月筛选", changeNote: "补充按月筛选", moduleName: "对账中心" });
+assert.equal(out.requirement.status, "draft");
+out = await run("pm_update_requirement", { code: "REQ-003", status: "confirmed" });
+assert.equal(out.requirement.status, "confirmed");
+out = await run("pm_break_down_tasks", { requirementCode: "REQ-003", module: "对账中心", phase: "M1 核心链路", items: "对账单导出 | 管理员 | 4\n对账复核 | | 6" });
+assert.equal(out.created.length, 2); assert.equal(out.created[0].code, "TASK-003");
+out = await run("pm_set_dependencies", { target: "task", code: "TASK-003", dependsOn: ["TASK-002"] });
+assert.deepEqual(out.blockedBy, ["TASK-002"]);
+out = await run("pm_set_dependencies", { target: "task", code: "TASK-002", dependsOn: ["TASK-003"] });
+assert.match(out.error, /环形依赖/);
+out = await run("pm_update_task", { code: "TASK-003", claim: true });
+assert.match(out.error, /被阻塞/);
+out = await run("pm_update_task", { code: "TASK-002", claim: true });
+assert.equal(out.updated.status, "review", "TASK-002 已通过会话审核处于待验收；认领不改变状态");
+out = await run("pm_review_start", { taskCode: "TASK-002", type: "working-tree" });
+assert.match(out.review, /^REV-/); assert.equal(out.status, "requested");
+out = await run("pm_review_start", { taskCode: "TASK-002", type: "working-tree" });
+assert.equal(out.created, false, "幂等");
+out = await run("pm_review_report", { code: out.review, verdict: "pass", conformance: "yes", findings: [], summary: "符合。" });
+assert.equal(out.status, "passed"); assert.equal(out.task.status, "review");
+out = await run("pm_review_report", { code: out.review, verdict: "fail" });
+assert.match(out.error, /不能再提交/);
+out = await run("pm_session_read", { sessionId: "sess-1" });
+assert.equal(out.available, false);
+out = await run("pm_get_specs", {});
+assert.equal(out.specs.length, 1);
+out = await run("pm_update_spec", { title: "提交规范", category: "commit", content: "feat: ..." });
+assert.equal(out.created, true);
+out = await run("pm_update_spec", { title: "提交规范", content: "feat(scope): ..." });
+assert.match(out.error, /必须填写原因/);
+out = await run("pm_update_spec", { title: "提交规范", content: "feat(scope): ...", reason: "补充 scope" });
+assert.equal(out.created, false); assert.equal(out.spec.revisions, 2);
+out = await run("pm_plan_modules", { modules: "通知中心\n站内信 | | 通知中心" });
+assert.equal(out.created[1].parent, "通知中心");
+out = await run("pm_link_session", { summary: "讨论了 [[REQ-001]] 的拆分", decisions: "按工时加权", mode: "design", expectations: ["先做登录"] });
+assert.equal(out.linked, true); assert.equal(out.mode, "design"); assert.equal(out.sessionId, "sess-smoke-1"); assert.equal(out.resolvedBy, "exec");
+assert.deepEqual(out.refs, ["REQ-001"]);
+out = await run("pm_update_task", { code: "TASK-999" });
+assert.match(out.error, /未找到任务/);
+out = await run("pm_break_down_tasks", { projectCode: "NOPE", items: "x" });
+assert.match(out.error, /未找到项目 NOPE/);
+ok("19 个工具主路径与错误路径通过");
+
+step("⑪ /pm 斜杠命令（假 agents：记录 followup）");
+const followups = [];
+const agents = { get(id) { return id === "sess-smoke-1" ? { followup(msg) { followups.push(msg.content[0].text); } } : null; } };
+const inv = (rawInput) => ({ rawInput, agent: { id: "sess-smoke-1" } });
+let cmd = await runPmCommand(inv("context"), service, agents);
+assert.equal(cmd.kind, "success"); assert.match(cmd.text, /建议模式/); assert.match(cmd.text, /可开工任务/);
+cmd = await runPmCommand(inv(""), service, agents);
+assert.match(cmd.text, /\/pm context/);
+cmd = await runPmCommand(inv("plan"), service, agents);
+assert.equal(cmd.kind, "success"); assert.equal(followups.length, 1); assert.match(followups[0], /pm-plan/);
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.sessions.find((s) => s.sessionId === "sess-smoke-1").mode, "design", "/pm plan 记录设计模式");
+cmd = await runPmCommand(inv("confirm REQ-004"), service, agents);
+assert.match(cmd.text, /已定稿|已是定稿/);
+cmd = await runPmCommand(inv("reject REQ-004 缺少异常处理"), service, agents);
+assert.match(cmd.text, /已打回/);
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.requirements.find((r) => r.code === "REQ-004").status, "rejected");
+cmd = await runPmCommand(inv("review TASK-002"), service, agents);
+assert.equal(cmd.kind, "success"); assert.equal(followups.length, 2); assert.match(followups[1], /pm-review-diff/);
+bundle = await service.projectOpen({ id: project.id });
+const openRev = bundle.reviews.find((r) => r.status === "requested");
+assert.ok(openRev, "/pm review 先落库 requested");
+cmd = await runPmCommand(inv("review " + openRev.code), service, agents);
+assert.equal(followups.length, 3, "按 REV 续审");
+cmd = await runPmCommand(inv("review-sessions sess-1"), service, agents);
+assert.equal(cmd.kind, "success"); assert.equal(followups.length, 4); assert.match(followups[3], /pm-review-sessions/);
+cmd = await runPmCommand(inv("handoff TASK-002 已完成分页接口"), service, agents);
+assert.match(cmd.text, /交接已记录/);
+cmd = await runPmCommand(inv("execute TASK-002"), service, agents);
+assert.equal(followups.length, 5); assert.match(followups[4], /pm-execute/);
+cmd = await runPmCommand(inv("bogus"), service, agents);
+assert.equal(cmd.kind, "error");
+assert.equal(SKILLS.length, 4); assert.deepEqual(SKILLS.map((s) => s.name), ["pm-plan", "pm-execute", "pm-review-diff", "pm-review-sessions"]);
+assert.ok(SKILLS.every((s) => s.content.length > 200 && s.whenToUse));
+assert.ok(PROMPT_SECTION_TEXT.split("\n").length <= 10);
+ok("命令：context / plan / confirm / reject / review / review-sessions / handoff / execute 通过");
+
+step("⑫ 其它：动态、存储格式、超时审核");
+bundle = await service.projectOpen({ id: project.id });
+assert.ok(bundle.activity.length > 30 && bundle.activity.every((a) => a.projectId === project.id));
+assert.ok(bundle.activity.some((a) => a.entity === "review"));
+const store = JSON.parse(await fs.readFile(tmp, "utf8"));
+assert.equal(store.schemaVersion, defaultStore().schemaVersion);
+assert.equal(store.users.length, 1);
+assert.ok(store.reviews.length >= 5 && store.proposals.length >= 2);
+// 超时 → stale
+const staleOne = store.reviews.find((r) => r.status === "requested");
+staleOne.startedAt = new Date(Date.now() - 31 * 60 * 1000).toISOString();
+await saveStore(tmp, store);
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.reviews.find((r) => r.code === staleOne.code).stale, true, "超过 30 分钟推导为 stale");
+
+step("⑬ v3 → v4 迁移：旧数据补齐字段（幂等）");
+{
+  const legacy = defaultStore();
+  legacy.schemaVersion = 3;
+  legacy.reviews = undefined; legacy.proposals = undefined;
+  legacy.seq = 20;
+  legacy.projects = [{ id: 7, workspaceId: 0, code: "OLD", name: "旧项目", description: "", status: "creating", leadUserId: 1, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", version: 1 }];
+  legacy.requirements = [{ id: 11, projectId: 7, code: "REQ-001", title: "旧需求", detail: "", priority: "P2", status: "draft", source: "", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", version: 1 }];
+  legacy.modules = [{ id: 12, projectId: 7, parentId: null, name: "旧模块", description: "", ownerUserId: null, sort: 0, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }];
+  legacy.tasks = [{ id: 13, projectId: 7, code: "TASK-001", title: "旧任务", detail: "", parentTaskId: null, level: 1, requirementId: 11, moduleId: 12, phaseId: null, assigneeUserId: null, status: "todo", progress: 0, autoProgress: false, estHours: 1, startedAt: null, doneAt: null, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", version: 1 }];
+  legacy.specs = [{ id: 14, projectId: 7, category: "coding-style", title: "旧规范", content: "x", enabled: true, sort: 0, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", version: 1 }];
+  legacy.projectSessions = [{ id: 15, projectId: 7, sessionId: "s", title: "t", deviceName: "本机", summary: "s", decisions: "", outputs: "", refs: [], linkedBy: 1, linkedAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }];
+  legacy.bindings = [{ id: 8, projectId: 7, deviceName: "本机", dshWorkspaceName: "dsh_plugin", localPath: "", createdAt: "2026-01-01T00:00:00.000Z", lastSyncAt: "2026-01-01T00:00:00.000Z" }];
+  legacy.counters = { 7: { REQ: 1, TASK: 1, DOC: 0 } };
+  await fs.writeFile(tmp, JSON.stringify(legacy));
+  const migrated = await service.projectOpen({ id: 7 });
+  assert.equal(migrated.docs.length, 1, "回填总览文档");
+  const mreq = migrated.requirements[0];
+  assert.equal(mreq.kind, "feature"); assert.deepEqual(mreq.changeLog, []); assert.equal(mreq.status, "draft");
+  assert.equal(migrated.modules[0].depsReviewed, false); assert.deepEqual(migrated.modules[0].dependsOn, []);
+  const mtask = migrated.tasks[0];
+  assert.equal(mtask.layer, "fullstack"); assert.deepEqual(mtask.blockedBy, []);
+  assert.equal(migrated.specs[0].revisions.length, 1, "规范补历史版本");
+  assert.equal(migrated.sessions[0].mode, null);
+  assert.deepEqual(migrated.reviews, []); assert.deepEqual(migrated.proposals, []);
+  assert.equal(migrated.stage.steps[1].key, "proposal");
+  const again2 = await service.projectOpen({ id: 7 });
+  assert.equal(again2.specs[0].revisions.length, 1, "幂等：不重复补版本");
+  const raw = await loadStore(tmp);
+  assert.equal(raw.schemaVersion, 4);
+  ok("v3 数据自动补齐 v4 字段，schemaVersion=4");
+}
+
+await fs.rm(tmp, { force: true });
+console.log("\n全部通过 ✅  (临时数据已清理)");
