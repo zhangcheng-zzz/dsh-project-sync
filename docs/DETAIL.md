@@ -200,7 +200,7 @@
 | 需求 / 方案 | `requirement.create` · `requirement.update` · `requirement.delete` · `requirement.confirm` · `requirement.reject` · `requirement.sync-docs` · `propose.plan` · `proposal.answer` |
 | 模块 / 阶段 / 任务 | `module.create` · `module.update` · `module.delete` · `phase.create` · `phase.update` · `phase.delete` · `task.create` · `task.update` · `task.split` · `task.delete` · `task.handoff` |
 | 规范 | `spec.create` · `spec.update` · `spec.delete` · `spec.revisions` · `spec.rollback` |
-| 会话 | `workspace.sessions` · `session.link` · `session.unlink` · `session.mode` · `session.read` |
+| 会话 | `workspace.sessions` · `session.start` · `session.link` · `session.unlink` · `session.mode` · `session.read` |
 | 审核 | `review.start` · `review.report` · `review.decide` · `review.expire` |
 
 其中 `review.decide`（`accept / reject / ignore / apply_spec / close`）仅 UI 可通过 RPC 使用，agent 工具不暴露。
@@ -215,7 +215,7 @@
 - 阶段：里程碑卡片、完成度统计、标记完成、下一步提示；
 - 任务执行：任务树、状态筛选 / 搜索、行内主按钮（下一步）、审核入口、拆分、交接；任务抽屉含验收标准 / 阻塞项 / 审核意见 / 交接时间线 / 审核历史 / 依赖编辑；
 - 审核：审核记录表、发起（未提交代码 / 按会话记录审核）、详情（变更集快照、五维 findings 可忽略、会话要求对照、规范建议一键采纳、验收通过 / 打回、裁决历史）；
-- 会话：关联会话列表（模式徽标切换、纪要、要求清单、多选 → 按所选会话审核）、从工作区关联会话；
+- 会话：关联会话列表（模式徽标切换、纪要、要求清单、多选 → 按所选会话审核）、从工作区关联会话；**发起会话（通用）**（`session.start`：`kind=plan/execute/review/review-sessions/custom` 决定模式（design/fix）与插件内流程文件 `playbooks/<kind>.md`；提示词为 `按 <文件引用> 的流程执行（kind · 项目 CODE · 任务/审核号）`+ 可选补充。插件目录在工作区内时用工作区相对 `@` 引用（如 `@dsh-project-sync/playbooks/plan.md`），否则用绝对路径。后端在绑定工作区经宿主网关 `session.create` 新建会话（优先 `workspaceId` attach 到工作区、失败回退 `cwd`）→ 自动登记会话纪要 → 客户端经 `ctx.inject(["sessions","uiWorkspace"])` 等新会话出现在清单后 `uiWorkspace.openSession` 跳到会话页，并用 `ctx.inject(["conversation"])` 的 `conversation.input.for(scope)`：`setDraft` 写入短提示词后 `insertReference` 把文件引用替换为内置 `@` 文件 chip（显示 `plan.md`，模型收到 `@` 相对路径；无 chip 通道时保留纯文本短提示词），由用户确认发送；宿主无网关时降级为手动步骤 + 复制提示词）；
 - 规范：按分类分组、新增 / 编辑（必填原因）/ 启停 / 删除 / 版本历史与回滚；
 - 项目设置：默认模式、提验收审核要求、审核不通过是否自动回到进行中。
 

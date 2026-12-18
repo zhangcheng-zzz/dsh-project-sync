@@ -58,6 +58,8 @@ const FINDING_CATEGORIES = ["scope", "conformance", "spec-violation", "bug", "se
 const REVIEW_TIMEOUT_MS = 30 * 60 * 1000;
 const TASK_MAX_LEVEL = 3;
 const ACTIVITY_LIMIT = 2000;
+// 会话流程说明文件（插件内，不在工作区）：输入框只预填引用该文件 + 模式 id 的短提示词
+const PLAYBOOKS_DIR = fileURLToPath(new URL("./playbooks/", import.meta.url));
 
 function nowIso() { return new Date().toISOString(); }
 function cleanText(value, max = 200) { return String(value ?? "").trim().slice(0, max); }
@@ -693,6 +695,7 @@ function normalizeSpecSuggestions(value) {
 function createService(options) {
   const file = options.file;
   let sessionQuery = null; // 可选注入的会话查询服务（dsh-session-query）
+  let hostInvoke = null; // 可选注入的宿主网关调用（typertGateway：新建会话 / 派发命令 / 发消息）
   const settings = {
     deviceName: cleanText(options.deviceName, 60) || "本机",
     localWorkspaceName: cleanText(options.localWorkspaceName, 120),
@@ -700,6 +703,7 @@ function createService(options) {
   };
 
   const attachSessionQuery = (sq) => { sessionQuery = sq || null; };
+  const attachHostGateway = (fn) => { hostInvoke = typeof fn === "function" ? fn : null; };
 
   // 当前会话：Host 契约 Agent = { id: SessionId }
   const resolveSessionIdFromExec = (exec) => {
@@ -864,8 +868,9 @@ function createService(options) {
 
   const service = {
     settings,
-    // 供 apply() 挂载可选的会话查询服务
+    // 供 apply() 挂载可选的会话查询服务 / 宿主网关
     attachSessionQuery,
+    attachHostGateway,
 
     // ---- 工作区与绑定 ----
     async workspaceList() {
@@ -1909,6 +1914,118 @@ function createService(options) {
         .slice(0, 30);
       return { available: true, workspace: { title: ws.title, path: ws.path }, sessions };
     },
+    // 发起会话（通用）：在项目绑定的本机工作区新建 DSH 会话并登记；按 kind 生成对应提示词，由客户端跳到会话后预填进输入框
+    async sessionStart(args) {
+      const projectId = Number(args.projectId);
+      if (!projectId) fail("缺少项目", 422);
+      const kindRaw = cleanText(args.kind, 32) || "custom";
+      const kind = ["plan", "execute", "review", "review-sessions", "custom"].includes(kindRaw) ? kindRaw : "custom";
+      const taskCode = cleanText(args.taskCode, 32).toUpperCase();
+      const reviewCode = cleanText(args.reviewCode, 32).toUpperCase();
+      const sessionIds = Array.isArray(args.sessionIds) ? args.sessionIds.map((s) => cleanText(s, 120)).filter(Boolean).slice(0, 20) : [];
+      const extra = String(args.prompt ?? "").trim().slice(0, 2000);
+      const snap = await readStore(file, (store) => {
+        const project = findOr404(store.projects, projectId, "项目");
+        const binding = store.bindings.find((b) => b.projectId === projectId && b.deviceName === settings.deviceName) || null;
+        if (taskCode && !store.tasks.some((t) => t.projectId === projectId && t.code === taskCode)) fail(`未找到任务 ${taskCode}`, 404);
+        if (reviewCode && !(store.reviews || []).some((r) => r.projectId === projectId && r.code === reviewCode)) fail(`未找到审核 ${reviewCode}`, 404);
+        return { project: { code: project.code, name: project.name }, binding: binding ? { ...binding } : null };
+      });
+      const { project, binding } = snap;
+      if (!binding || !binding.dshWorkspaceName) {
+        fail(`项目尚未绑定本机工作区（设备 ${settings.deviceName}）：请先在项目右上角 ⋯ 菜单「绑定本机工作区」`, 409);
+      }
+      const wsName = binding.dshWorkspaceName;
+      let ws = null;
+      try { ws = (await dshWorkspaceList()).workspaces.find((w) => w.title === wsName) || null; } catch { ws = null; }
+      const cwd = cleanText((ws && ws.path) || binding.localPath, 512);
+      if (!cwd || !path.isAbsolute(cwd)) {
+        fail(`无法解析本机工作区「${wsName}」的目录路径：请在项目 ⋯ 菜单重新绑定工作区`, 409);
+      }
+      const labelMap = { plan: "规划会话", execute: "执行会话", review: "审核会话", "review-sessions": "审核会话", custom: "新会话" };
+      const label = labelMap[kind];
+      const modeMap = { plan: "design", execute: "fix", review: "fix", "review-sessions": "fix" };
+      let mode = pick(args.mode, MODES, kind === "custom" ? null : modeMap[kind]);
+      let title;
+      if (kind === "plan") title = `规划会话 · ${project.code}`;
+      else if (kind === "execute") title = `执行会话 · ${taskCode || project.code}`;
+      else if (kind === "review") title = `审核会话 · ${reviewCode || taskCode || project.code}`;
+      else if (kind === "review-sessions") title = `审核会话 · ${project.code}`;
+      else title = `新会话 · ${project.code}`;
+      // 详细流程在插件 playbooks/<kind>.md 中；输入框只预填「文件引用 chip + 模式 id + 项目/任务/审核号」
+      const playbookFile = path.join(PLAYBOOKS_DIR, `${kind}.md`);
+      const parts = [kind, `项目 ${project.code}`];
+      if (taskCode) parts.push(`任务 ${taskCode}`);
+      if (reviewCode) parts.push(`审核 ${reviewCode}`);
+      if (kind === "review-sessions" && sessionIds.length) parts.push(`会话 ${sessionIds.join("、")}`);
+      const playbookRelRaw = path.relative(cwd, playbookFile);
+      const playbookInWorkspace = Boolean(playbookRelRaw) && !playbookRelRaw.startsWith("..") && !path.isAbsolute(playbookRelRaw);
+      const mention = playbookInWorkspace ? `@${playbookRelRaw.replace(/\\/g, "/")}` : null;
+      const refText = mention || playbookFile;
+      const before = "按 ";
+      const after = ` 的流程执行（${parts.join(" · ")}）` + (extra ? `\n补充：${extra}` : "");
+      const promptText = before + refText + after;
+      const composer = {
+        before, after,
+        ref: refText,
+        label: `${kind}.md`,
+        clipboardText: mention || playbookFile,
+        ...(mention ? { appearance: "file" } : {})
+      };
+      const playbook = { path: playbookFile, name: `${kind}.md`, ref: refText, mention, inWorkspace: Boolean(mention) };
+      const manualHint = `请在左侧切到工作区「${wsName}」新建会话，并把下方提示词发送给 agent`;
+      if (!hostInvoke) {
+        return { available: false, workspace: wsName, prompt: promptText, composer, playbook, hint: `宿主未提供会话创建接口（typertGateway 不可用）；${manualHint}` };
+      }
+      // 优先 workspaceId：宿主会把会话 attach 到工作区，桌面侧栏/会话清单立即可见；不支持时回退 cwd
+      const requests = ws ? [{ workspaceId: ws.id }, { cwd }] : [{ cwd }];
+      let created = null;
+      let createError = null;
+      for (const request of requests) {
+        try { created = await hostInvoke("session", "create", { request }); createError = null; break; }
+        catch (error) { createError = error; }
+      }
+      if (!created) {
+        return {
+          available: false, workspace: wsName, prompt: promptText,
+          hint: `宿主创建会话失败：${createError instanceof Error ? createError.message : String(createError)}；${manualHint}`
+        };
+      }
+      const sessionId = typeof created.sessionId === "string" ? created.sessionId : "";
+      if (!sessionId) {
+        return { available: false, workspace: wsName, prompt: promptText, hint: `宿主新建会话未返回会话 ID；${manualHint}` };
+      }
+      return withStore(file, (store) => {
+        const prj = findOr404(store.projects, projectId, "项目");
+        if (!Array.isArray(store.projectSessions)) store.projectSessions = [];
+        const summary = `（一键发起的${label}，输入框已预填提示词，发送后由 agent 继续；完成后可用 pm_link_session 补充纪要）`;
+        let record = store.projectSessions.find((s) => s.projectId === prj.id && s.sessionId === sessionId);
+        const createdRecord = !record;
+        if (!record) {
+          record = {
+            id: nextId(store), projectId: prj.id, sessionId, title, deviceName: settings.deviceName,
+            summary, decisions: "", outputs: "", refs: [], mode, expectations: [], reviewRefs: [],
+            linkedBy: settings.defaultUserId, linkedAt: nowIso(), updatedAt: nowIso()
+          };
+          store.projectSessions.push(record);
+        } else {
+          if (!record.title || record.title === sessionId.slice(0, 24)) record.title = title;
+          if (!record.summary || record.summary.startsWith("（会话开始时记录模式")) record.summary = summary;
+          record.mode = record.mode || mode;
+          record.updatedAt = nowIso();
+        }
+        logActivity(store, {
+          projectId: prj.id, userId: settings.defaultUserId,
+          entity: "session", entityId: record.id, action: createdRecord ? "link" : "start",
+          summary: `一键发起${label}（工作区 ${wsName}，已预填提示词）`
+        });
+        return {
+          available: true, sessionId, cwd, workspace: wsName, kind,
+          title: record.title, mode: record.mode, prompt: promptText, composer, playbook,
+          hint: "会话已创建，将在会话输入框预填文件引用 chip + 短提示词"
+        };
+      });
+    },
     // 关联会话到项目：手动（工作台）或 agent 工具共用；同一会话重复关联即更新纪要
     async sessionLink(args) {
       const projectId = Number(args.projectId);
@@ -2453,6 +2570,7 @@ function createRpc(service) {
       case "session.link": return service.sessionLink(args);
       case "session.unlink": return service.sessionUnlink(args);
       case "session.mode": return service.sessionMode(args);
+      case "session.start": return service.sessionStart(args);
       case "session.read": return service.sessionRead(args);
       case "review.start": return service.reviewStart(args);
       case "review.report": return service.reviewReport(args);
@@ -3554,6 +3672,41 @@ function writeJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
+/** 调宿主 typertGateway（DSH 0.2.0+）：新建会话 / 派发命令 / 发消息；服务缺失或参数不合法时抛错 */
+async function hostGatewayInvoke(ctx, namespace, method, args) {
+  let gateway = null;
+  try { gateway = typeof ctx.get === "function" ? ctx.get("typertGateway") : null; } catch { gateway = null; }
+  if (!gateway || typeof gateway.invoke !== "function") {
+    const error = new Error("宿主未提供 typertGateway");
+    error.code = "gateway/unavailable";
+    throw error;
+  }
+  const request = { namespace, method, args };
+  try {
+    const connection = typeof ctx.get === "function" ? ctx.get("connection") : null;
+    const peer = connection && connection.browserPeer;
+    if (peer && typeof peer === "object") request.peer = peer;
+  } catch { /* 旧宿主没有 connection 服务：不带 peer */ }
+  try {
+    return await gateway.invoke(request);
+  } catch (error) {
+    // 宿主 strict codec 对多余参数回 gateway/arguments-invalid：按错误文案摘掉多余键重试一次
+    if (error && error.code === "gateway/arguments-invalid" && typeof error.message === "string" && error.message.includes("unexpected")) {
+      const clause = error.message.slice(error.message.indexOf("unexpected"));
+      const keys = [...clause.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+      const retryArgs = { ...args };
+      let removed = 0;
+      for (const key of keys) {
+        if (!Object.hasOwn(retryArgs, key)) continue;
+        delete retryArgs[key];
+        removed += 1;
+      }
+      if (removed) return gateway.invoke({ ...request, args: retryArgs });
+    }
+    throw error;
+  }
+}
+
 /** 可选服务挂载：服务缺失时静默跳过（profile 未启用该能力时不影响插件其余部分） */
 function mountOptional(ctx, deps, label, mount) {
   if (typeof ctx.inject !== "function") return;
@@ -3595,6 +3748,8 @@ function apply(ctx, suppliedConfig = {}) {
       return () => { service.attachSessionQuery(null); };
     }, "dsh-project-sync: sessionQuery attach");
   });
+  // 宿主网关（typertGateway）：工作台一键发起规划会话用；用 get 而非 inject（该服务由后装载的行提供，注入会让整行 pending）
+  service.attachHostGateway((namespace, method, args) => hostGatewayInvoke(ctx, namespace, method, args));
   // 技能：4 个运行时技能，模型按描述自动加载（无需每次指定）
   mountOptional(ctx, ["skills"], "skills", (c) => {
     if (typeof c.skills.register !== "function") return () => {};

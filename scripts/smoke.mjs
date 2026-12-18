@@ -224,6 +224,89 @@ assert.equal(mode.session.mode, "fix");
 assert.equal(mode.changed, true);
 ok("会话审核闭环 + 模式记录通过");
 
+step("⑧-2 发起会话（通用，宿主网关桩）：plan / execute / review / custom / playbook 短提示词 / workspaceId 回退 / 降级报错");
+// 流程说明文件在插件 playbooks/ 下（不在工作区），输入框只预填引用该文件 + 模式 id 的短提示词
+const playbooks = [["plan", /pm_propose_plan/], ["execute", /pm-execute/], ["review", /pm-review-diff/], ["review-sessions", /pm-review-sessions/], ["custom", /pm_get_context/]];
+for (const [file, re] of playbooks) {
+  const text = await fs.readFile(new URL(`../playbooks/${file}.md`, import.meta.url), "utf8");
+  assert.match(text, re, `playbooks/${file}.md 应包含流程说明`);
+}
+const noGateway = await service.sessionStart({ projectId: project.id, kind: "plan" });
+assert.equal(noGateway.available, false, "无宿主网关时降级");
+assert.match(noGateway.prompt, /playbooks[\\/]plan\.md/);
+const hubCalls = [];
+let autoSeq = 0;
+service.attachHostGateway(async (namespace, method, args) => {
+  hubCalls.push({ namespace, method, args });
+  if (namespace === "session" && method === "create") return { sessionId: "sess-auto-" + (++autoSeq), cwd: args.request.cwd || "" };
+  return {};
+});
+// 规划会话：design 模式，短提示词引用 playbooks/plan.md；优先 workspaceId（attach 到工作区，桌面侧栏/会话清单可见）
+const planSess = await service.sessionStart({ projectId: project.id, kind: "plan" });
+assert.equal(planSess.available, true);
+assert.equal(planSess.sessionId, "sess-auto-1");
+assert.equal(planSess.mode, "design");
+assert.equal(planSess.workspace, "dsh_plugin");
+assert.match(planSess.prompt, /playbooks[\\/]plan\.md/);
+assert.match(planSess.prompt, /plan · 项目 SMK/);
+assert.ok(planSess.prompt.length < 220, "输入框提示词应简短：" + planSess.prompt);
+assert.equal(planSess.playbook.inWorkspace, true, "插件在工作区内时可生成 @ 相对引用");
+assert.equal(planSess.composer.ref, "@dsh-project-sync/playbooks/plan.md", "模型收到 @ 相对引用");
+assert.equal(planSess.composer.label, "plan.md", "输入框 chip 只显示文件名");
+assert.equal(planSess.composer.appearance, "file");
+assert.equal(planSess.prompt, planSess.composer.before + planSess.composer.ref + planSess.composer.after);
+assert.equal(hubCalls.length, 1, "只创建会话，不代发消息（由用户在输入框确认发送）");
+assert.equal(hubCalls[0].namespace, "session"); assert.equal(hubCalls[0].method, "create");
+assert.ok(hubCalls[0].args.request.workspaceId, "优先传 workspaceId（宿主 attach 到工作区）");
+// 执行会话：fix 模式 + 任务号
+const execSess = await service.sessionStart({ projectId: project.id, kind: "execute", taskCode: t1.tasks[0].code, prompt: "优先完成接口" });
+assert.equal(execSess.mode, "fix");
+assert.equal(execSess.title, "执行会话 · " + t1.tasks[0].code);
+assert.match(execSess.prompt, /playbooks[\\/]execute\.md/);
+assert.match(execSess.prompt, new RegExp(t1.tasks[0].code));
+assert.match(execSess.prompt, /优先完成接口/);
+// 审核会话：fix 模式 + 审核记录编号
+const revSess = await service.sessionStart({ projectId: project.id, kind: "review", reviewCode: sessReview.review.code });
+assert.equal(revSess.mode, "fix");
+assert.equal(revSess.title, "审核会话 · " + sessReview.review.code);
+assert.match(revSess.prompt, /playbooks[\\/]review\.md/);
+assert.match(revSess.prompt, new RegExp(sessReview.review.code));
+// 通用会话：短提示词引用 playbooks/custom.md；补充内容附在后面
+const genericSess = await service.sessionStart({ projectId: project.id, kind: "custom" });
+assert.match(genericSess.prompt, /playbooks[\\/]custom\.md/);
+const customSess = await service.sessionStart({ projectId: project.id, kind: "custom", prompt: "只修登录页样式", mode: "fix" });
+assert.match(customSess.prompt, /playbooks[\\/]custom\.md/);
+assert.match(customSess.prompt, /只修登录页样式/);
+assert.equal(customSess.mode, "fix");
+bundle = await service.projectOpen({ id: project.id });
+const autoSess = bundle.sessions.find((s) => s.sessionId === "sess-auto-1");
+assert.ok(autoSess, "发起的会话自动关联到项目");
+assert.equal(autoSess.mode, "design");
+assert.match(autoSess.summary, /预填/);
+await fails(() => service.sessionStart({ projectId: project.id, kind: "execute", taskCode: "TASK-999" }), /未找到任务/, "任务号必须存在");
+// workspaceId 不被支持时回退 cwd
+const retryCalls = [];
+service.attachHostGateway(async (namespace, method, args) => {
+  retryCalls.push(args);
+  if (args.request && args.request.workspaceId) { const error = new Error("unexpected workspaceId"); error.code = "gateway/arguments-invalid"; throw error; }
+  return { sessionId: "sess-fallback" };
+});
+const fallbackSess = await service.sessionStart({ projectId: project.id, kind: "plan" });
+assert.equal(fallbackSess.available, true);
+assert.equal(retryCalls.length, 2, "workspaceId 失败后回退 cwd");
+assert.ok(retryCalls[1].request.cwd && path.isAbsolute(retryCalls[1].request.cwd));
+// 宿主创建会话失败 → 降级提示
+service.attachHostGateway(async () => { throw new Error("create boom"); });
+const failedCreate = await service.sessionStart({ projectId: project.id, kind: "plan" });
+assert.equal(failedCreate.available, false);
+assert.match(failedCreate.hint, /宿主创建会话失败/);
+// 未绑定本机工作区的项目 → 明确报错
+const unbound = await service.projectCreate({ code: "NOBIND", name: "未绑定项目" });
+await fails(() => service.sessionStart({ projectId: unbound.project.id, kind: "custom" }), /尚未绑定本机工作区/, "未绑定不能发起");
+await service.projectDelete({ id: unbound.project.id });
+service.attachHostGateway(null);
+ok("发起会话：plan/execute/review/custom 提示词与模式、workspaceId 优先/回退 cwd、关联与降级通过");
+
 step("⑨ cwd → 工作区注册表 → 绑定 → 项目");
 let loc = await service.locate({ cwd: "E:\\develop\\code\\plugin\\dsh_plugin\\dsh-project-sync\\src" });
 assert.equal(loc.located, false); assert.equal(loc.reason, "unbound-workspace");

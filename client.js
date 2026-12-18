@@ -4,6 +4,8 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = (() => { try { return require("react"); } catch { return null; } })();
     const h = React ? React.createElement : null;
+    // 宿主客户端服务引用（immediately 插件须经 ctx.inject 拿，ctx.get 取不到）：会话清单 / 打开会话 / 输入框
+    const hostServices = { sessions: null, uiWorkspace: null, conversation: null };
 
     const STYLE_ID = "dsh-project-sync-style";
     const ROOT_ID = "dsh-project-sync-root";
@@ -755,6 +757,150 @@ window.__ModuleLoader__.load({
         const next = B().stage && B().stage.current;
         if (next) goTab(((B().stage.steps || []).find((s) => s.key === next) || {}).tab || "overview");
       }
+
+      // ---- 发起会话（通用）：新建 DSH 会话 → 跳到会话页 → 输入框预填（流程文件用宿主内置 @ 引用 chip 折叠显示） ----
+      // 会话页挂载并绑定后，经 conversation.input 写入草稿并把 @playbook 引用替换为文件 chip（显示 plan.md）；
+      // 宿主无 chip 通道或拒绝插入时保留短提示词原文（含 @ 相对引用 / 绝对路径），不自动发送
+      function seedHostComposer(sessionId, res) {
+        const sessions = hostServices.sessions;
+        const conversation = hostServices.conversation;
+        if (!sessions || typeof sessions.scope !== "function" || !conversation || !conversation.input || typeof conversation.input.for !== "function") return false;
+        const composer = res && res.composer;
+        const plainText = (res && res.prompt) || "";
+        let attempts = 0;
+        let draftSets = 0;
+        const retry = () => { if (++attempts < 100) setTimeout(attempt, 100); };
+        const attempt = () => {
+          try {
+            const scope = sessions.scope(sessionId);
+            if (!scope) { retry(); return; }
+            const input = conversation.input.for(scope);
+            if (typeof input.setDraft !== "function") { retry(); return; }
+            if (!composer || !composer.ref) { input.setDraft(plainText); return; }
+            const fullText = composer.before + composer.ref + composer.after;
+            const snap = input.state && typeof input.state.getSnapshot === "function" ? input.state.getSnapshot() : null;
+            if (!snap) { retry(); return; }
+            if (snap.draft !== fullText) {
+              if (draftSets >= 3) return; // 宿主不接受该草稿：保留现状
+              draftSets += 1;
+              input.setDraft(fullText);
+              retry();
+              return;
+            }
+            if (typeof input.insertReference !== "function" || snap.draftRev === undefined) return; // 无 chip 通道：保留纯文本短提示词
+            const start = composer.before.length;
+            const chip = {
+              source: "reference",
+              ref: composer.ref,
+              label: composer.label || "playbook",
+              clipboardText: composer.clipboardText || composer.ref,
+              ...(composer.appearance ? { appearance: composer.appearance } : {})
+            };
+            const inserted = input.insertReference(chip, { draftRev: snap.draftRev, start, end: start + composer.ref.length });
+            if (!inserted) retry();
+          } catch { retry(); }
+        };
+        setTimeout(attempt, 100);
+        return true;
+      }
+      // 打开宿主会话：uiWorkspace.openSession（与宿主自身打开会话同一入口）；等新会话出现在清单后再打开
+      function openHostSession(sessionId, res, onFail) {
+        const sessions = hostServices.sessions;
+        const uiWorkspace = hostServices.uiWorkspace;
+        const open = uiWorkspace && typeof uiWorkspace.openSession === "function"
+          ? () => uiWorkspace.openSession(sessionId)
+          : (sessions && typeof sessions.open === "function" ? () => sessions.open(sessionId) : null);
+        if (!open) return false;
+        const listed = () => {
+          try {
+            const snap = sessions && sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
+            return !snap || !snap.byId ? true : Boolean(snap.byId[sessionId]);
+          } catch { return true; }
+        };
+        let settled = false;
+        let unsub = null;
+        let timer = null;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          if (unsub) { try { unsub(); } catch { /* ignore */ } unsub = null; }
+          let ok = true;
+          try { open(); } catch { ok = false; }
+          if (!ok) { if (typeof onFail === "function") onFail(); return; }
+          seedHostComposer(sessionId, res);
+        };
+        if (listed()) { finish(); return true; }
+        timer = setTimeout(finish, 6000);
+        try {
+          if (sessions && sessions.list && typeof sessions.list.subscribe === "function") {
+            unsub = sessions.list.subscribe(() => { if (listed()) finish(); });
+          }
+        } catch { /* ignore */ }
+        let ticks = 0;
+        const poll = () => {
+          if (settled) return;
+          if (listed()) { finish(); return; }
+          if (++ticks < 60) setTimeout(poll, 100);
+        };
+        setTimeout(poll, 100);
+        return true;
+      }
+      function sessionManualModal(hint, wsName, promptText) {
+        openDrawer((d) => {
+          d.append(el("h3", "", "手动发起会话"));
+          if (hint) d.append(el("div", "dps-callout warn", hint));
+          d.append(el("div", "dps-muted", `步骤：1) 左侧切到工作区「${wsName}」并新建会话；2) 把下方提示词粘贴到输入框并发送。`));
+          const ta = textareaEl("", promptText);
+          ta.readOnly = true;
+          ta.style.minHeight = "88px";
+          d.append(fieldEl("提示词", ta));
+          const actions = el("div", "dps-dialog-actions");
+          actions.append(
+            btn("复制提示词", "", () => { navigator.clipboard?.writeText(promptText).then(() => toast("已复制提示词")).catch(() => {}); }),
+            btn("关闭", "primary", closeDrawer)
+          );
+          d.append(actions);
+        });
+      }
+      function sessionCreatedModal(res) {
+        const promptText = res.prompt || "";
+        openDrawer((d) => {
+          d.append(el("h3", "", "会话已创建"));
+          d.append(el("div", "dps-callout", "已在本机工作区新建会话；请在左侧「工作区」列表打开它，并把提示词粘贴到输入框后发送。"));
+          d.append(el("div", "dps-muted", "会话 ID：" + res.sessionId));
+          const actions = el("div", "dps-dialog-actions");
+          actions.append(
+            btn("复制提示词", "", () => { navigator.clipboard?.writeText(promptText).then(() => toast("已复制提示词")).catch(() => {}); }),
+            btn("重新打开会话", "", () => { if (openHostSession(res.sessionId, res, () => toast("无法自动打开：请在左侧工作区列表点击该会话", true))) closeDrawer(); else toast("无法自动打开：请在左侧工作区列表点击该会话", true); }),
+            btn("关闭", "primary", closeDrawer)
+          );
+          d.append(actions);
+        });
+      }
+      // opts: { kind: plan | execute | review | review-sessions | custom, taskCode?, reviewCode?, sessionIds?, prompt?, mode? }
+      function startSession(opts) {
+        const project = B().project;
+        const binding = state.bindings.find((b) => b.projectId === project.id && b.deviceName === state.deviceName);
+        if (!binding) { toast("项目尚未绑定本机工作区：请先在右上角 ⋯ 菜单「绑定本机工作区」", true); return; }
+        const o = opts || {};
+        toast(o.toast || "正在新建会话…");
+        rpc("session.start", {
+          projectId: project.id,
+          kind: o.kind || "custom",
+          taskCode: o.taskCode || "",
+          reviewCode: o.reviewCode || "",
+          sessionIds: o.sessionIds || [],
+          prompt: o.prompt || "",
+          mode: o.mode || ""
+        }).then((res) => {
+          const promptText = res.prompt || "";
+          if (!res.available) { sessionManualModal(res.hint || "", binding.dshWorkspaceName, promptText); return; }
+          reloadBundle().then(renderAll);
+          if (!openHostSession(res.sessionId, res, () => sessionCreatedModal(res))) sessionCreatedModal(res);
+        }).catch((e) => toast(e instanceof Error ? e.message : String(e), true));
+      }
+      function startPlanSession() { startSession({ kind: "plan", toast: "正在新建规划会话…" }); }
       function renderProjectDetail(section) {
         const p = B().project;
         const stage = B().stage || { steps: [], current: null };
@@ -879,6 +1025,7 @@ window.__ModuleLoader__.load({
             const nextLine = el("div", "dps-meta-line");
             nextLine.append(el("span", "", stage.nextStep));
             nextLine.append(btn("去下一步", "dps-btn-sm primary", goNextStep));
+            nextLine.append(btn("发起规划会话", "dps-btn-sm", startPlanSession));
             statCard.append(nextLine);
           }
         }
@@ -977,9 +1124,10 @@ window.__ModuleLoader__.load({
           const total = B().stage && B().stage.checklist ? B().stage.checklist.length : 0;
           const unlinked = checklistUnlinkedCount();
           actions.append(btn(unlinked ? `功能清单 ${total} 条 → 生成需求（${unlinked} 待转）` : `功能清单 ${total} 条`, unlinked ? "" : "", checklistToRequirements));
+          actions.append(btn("发起规划会话", "primary", startPlanSession));
         }
         actions.append(
-          btn("编辑", "primary", () => { state.docMode = "edit"; renderAll(); }),
+          btn("编辑", doc.category === "overview" ? "" : "primary", () => { state.docMode = "edit"; renderAll(); }),
           btn("历史版本", "", () => { state.docMode = "history"; renderAll(); }),
           btn("新建子文档", "", () => docForm(doc)),
           btn("删除", "danger", () => {
@@ -1765,7 +1913,7 @@ window.__ModuleLoader__.load({
             state.selectedReviewId = res.review.id;
             const cs = res.changeSet || {};
             const scope = cs.available ? `${cs.stat}，HEAD ${cs.head}` : `变更集快照不可用（${cs.error || "未知原因"}）`;
-            toast(res.created ? `审核 ${res.review.code} 已落库（${scope}）→ 在会话中输入 /pm review ${res.review.code} 让 agent 分析` : `已有进行中的审核 ${res.review.code} → /pm review ${res.review.code}`);
+            toast(res.created ? `审核 ${res.review.code} 已落库（${scope}）→ 到审核详情点「发起审核会话」让 agent 分析` : `已有进行中的审核 ${res.review.code} → 到审核详情点「发起审核会话」`);
             reloadBundle().then(() => goTab("reviews"));
           })
           .catch((e) => toast(e.message, true));
@@ -1958,6 +2106,7 @@ window.__ModuleLoader__.load({
             statusActs.append(el("span", "dps-muted", `父任务由子任务自动汇总（${children.filter((c) => c.status === "done").length}/${children.length} 完成）：全部完成后进入「待验收」`));
           }
           if (!["done", "cancelled"].includes(task.status)) {
+            statusActs.append(btn("执行会话", "", () => { closeDrawer(); startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }); }));
             statusActs.append(btn("取消任务", "danger", () => { closeDrawer(); updateTaskStatus(task, "cancelled"); }));
           }
           d.append(statusActs);
@@ -2186,6 +2335,11 @@ window.__ModuleLoader__.load({
         }
         card.append(box);
         if (["requested", "running"].includes(rv.status) && !rv.stale) {
+          const rvActs = el("div", "dps-dialog-actions");
+          rvActs.style.justifyContent = "flex-start";
+          rvActs.append(btn("发起审核会话", "primary dps-btn-sm", () => startSession({ kind: "review", reviewCode: rv.code, taskCode: rv.taskCode || "", toast: `正在新建审核会话（${rv.code}）…` })));
+          rvActs.append(el("span", "dps-muted", "会话输入框将预填 pm-review-diff 提示词，回车发送即可"));
+          card.append(rvActs);
           card.append(el("div", "dps-empty", "审核进行中：agent 完成分析后会用 pm_review_report 写回结论，任务状态与描述随之自动更新。"));
           return card;
         }
@@ -2334,14 +2488,18 @@ window.__ModuleLoader__.load({
           if (!state.selectedSessions.length) { toast("请先勾选会话", true); return; }
           pickTaskForReview(`选择要审核的任务（对照所选 ${state.selectedSessions.length} 个会话）`, (t) => startReview(t, "sessions", state.selectedSessions.slice()));
         }));
-        headActs.append(btn("从工作区会话关联", "primary dps-btn-sm", () => linkSessionsModal()));
+        headActs.append(btn("发起规划会话", "primary dps-btn-sm", startPlanSession));
+        const generic = btn("新建会话", "dps-btn-sm", () => startSession({ kind: "custom", toast: "正在新建会话…" }));
+        generic.title = "按项目上下文新建会话：agent 先 pm_get_context，再按建议模式开始工作";
+        headActs.append(generic);
+        headActs.append(btn("从工作区会话关联", "dps-btn-sm", () => linkSessionsModal()));
         head.append(headActs);
         card.append(head);
         const sessions = B().sessions || [];
         if (!sessions.length) {
           const empty = el("div", "dps-empty");
           empty.append(el("strong", "", "还没有关联会话"),
-            el("div", "", "两种方式：① 在对话里让 agent 调用 pm_link_session 自动登记当前会话纪要；② 点上方按钮从本机工作区的最近会话中挑选关联。"));
+            el("div", "", "三种方式：① 点上方「发起规划会话 / 新建会话」直接新建会话、跳到会话页并预填提示词；② 在对话里让 agent 调用 pm_link_session 自动登记当前会话纪要；③ 点「从工作区会话关联」从本机工作区的最近会话中挑选关联。"));
           card.append(empty);
         }
         sessions.forEach((s) => {
@@ -2714,6 +2872,29 @@ window.__ModuleLoader__.load({
           if (!existingStyle) style.remove();
         }, "dsh-project-sync: standalone preview");
         return;
+      }
+
+      // 宿主客户端服务：本插件 immediately 装载，ctx.get 取不到稍后提供的服务，须走 ctx.inject 注入
+      try {
+        ctx.inject(["sessions", "uiWorkspace"], (scope) => {
+          scope.effect(() => {
+            hostServices.sessions = scope.sessions || null;
+            hostServices.uiWorkspace = scope.uiWorkspace || null;
+            return () => { hostServices.sessions = null; hostServices.uiWorkspace = null; };
+          }, "dsh-project-sync: host session services");
+        });
+      } catch (error) {
+        console.warn("[dsh-project-sync] host session services skipped:", error instanceof Error ? error.message : error);
+      }
+      try {
+        ctx.inject(["conversation"], (scope) => {
+          scope.effect(() => {
+            hostServices.conversation = scope.conversation || null;
+            return () => { hostServices.conversation = null; };
+          }, "dsh-project-sync: host conversation service");
+        });
+      } catch (error) {
+        console.warn("[dsh-project-sync] host conversation service skipped:", error instanceof Error ? error.message : error);
       }
 
       // 主工作区表面：点击侧栏入口后整个主区域渲染本工作台

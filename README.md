@@ -148,7 +148,8 @@ flowchart LR
 ## 快速上手
 
 1. **新建项目**：打开「项目工作台」→ 新建项目（代号 / 名称），同一步可绑定本机 DSH 工作区；创建后直接进入总览文档。
-2. **让 agent 出拆分方案**：在已绑定工作区的会话里输入 `/pm plan`（或直接说「按需求文档拆一下功能」）。agent 会自动加载 `pm-plan` 技能，起草总览并调用 `pm_propose_plan` 落库草稿需求 + 模块依赖 + 待确认问题。
+2. **让 agent 出拆分方案**：在工作台总览文档 / 会话页点「发起规划会话」，会自动在绑定工作区新建会话、跳到该会话并在输入框预填短提示词：流程文件用宿主内置 `@` 文件引用 chip（只显示 `plan.md`），后面跟模式 id 与项目代号，即 `按 [plan.md] 的流程执行（plan · 项目 P1）`；回车发送即可。流程细节在插件 `playbooks/plan.md` 里，不占输入框。也可在已绑定工作区的会话里手动输入 `/pm plan`（或直接说「按需求文档拆一下功能」）。agent 会自动加载 `pm-plan` 技能，起草总览并调用 `pm_propose_plan` 落库草稿需求 + 模块依赖 + 待确认问题。
+   - 同类能力已泛化：会话页「新建会话」（`playbooks/custom.md`）、任务抽屉「执行会话」（`playbooks/execute.md` + 任务号）、审核详情「发起审核会话」（`playbooks/review.md` + 审核号）都会在绑定工作区新建会话、跳转并预填短提示词。
 3. **确认或打回**：在工作台「拆分方案」页逐条确认 / 打回（`/pm confirm REQ-001`、`/pm reject REQ-001 意见` 也可以）。
 4. **排期与拆任务**：让 agent 调用 `pm_plan_phases` 与 `pm_break_down_tasks`，每个功能模块建一个顶层任务，子任务按步骤拆；任务自动继承模块依赖。
 5. **执行与审核**：`/pm execute TASK-001` → agent 读验收标准与规范、认领、实现、写交接；提验收前用 `/pm review` 或任务行「审核」先发起审核，审核结论自动写回任务状态与描述。
@@ -235,6 +236,7 @@ node scripts/smoke.mjs
 dsh-project-sync/
 ├─ index.js            # Host 侧：数据层 + service + RPC + 19 个工具 + 4 个技能 + /pm 命令 + 提示区
 ├─ client.js           # 工作台 UI（原生 DOM，无构建步骤，宿主 React 挂载）
+├─ playbooks/          # 会话流程说明（plan / execute / review / review-sessions / custom）
 ├─ cordis.patch.yml    # DSH bundle 配置补丁（默认配置）
 ├─ locale/             # 中文 / 英文 插件标题与描述
 ├─ icon.svg            # 插件图标
