@@ -73,8 +73,8 @@ window.__ModuleLoader__.load({
       ".dps-title-cell{display:flex;align-items:center;gap:8px;min-width:0}.dps-title-cell .dps-code{color:var(--dps-muted);font-size:11.5px;font-family:ui-monospace,Menlo,Consolas,monospace;flex:none}.dps-title-cell .dps-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".dps-table-wrap{overflow-x:auto;border:1px solid var(--dps-line-strong);border-radius:12px}.dps-table-wrap>.dps-table{border:0;border-radius:0}",
       ".dps-actions-cell{display:flex;gap:4px;justify-content:flex-end;align-items:center;flex-wrap:nowrap}.dps-card-head>.dps-actions-cell{flex-wrap:wrap}",
-      // 文档树条目：分类图标按分类着色（--c 由 cat-* 类提供）；选中项左侧渐变竖条
-      ".dps-tree-item{position:relative;display:flex;align-items:center;gap:7px;width:100%;min-height:32px;padding:4px 8px;border:0;border-radius:9px;background:transparent;color:var(--dps-text);cursor:pointer;font:inherit;font-size:12.5px;text-align:left}.dps-tree-item:hover{background:var(--dps-hover)}.dps-tree-item.active{background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:600}.dps-tree-item.active::before{content:\"\";position:absolute;left:-10px;top:6px;bottom:6px;width:3px;border-radius:0 3px 3px 0;background:var(--dps-brand-grad)}.dps-tree-item .dps-i{color:var(--c,var(--dps-muted))}",
+      // 文档树条目：图标用中性色（选中时跟随品牌色）；选中项左侧渐变竖条
+      ".dps-tree-item{position:relative;display:flex;align-items:center;gap:7px;width:100%;min-height:32px;padding:4px 8px;border:0;border-radius:9px;background:transparent;color:var(--dps-text);cursor:pointer;font:inherit;font-size:12.5px;text-align:left}.dps-tree-item:hover{background:var(--dps-hover)}.dps-tree-item.active{background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:600}.dps-tree-item.active::before{content:\"\";position:absolute;left:-10px;top:6px;bottom:6px;width:3px;border-radius:0 3px 3px 0;background:var(--dps-brand-grad)}.dps-tree-item .dps-i{color:var(--dps-muted)}.dps-tree-item.active .dps-i{color:var(--dps-brand)}",
       ".dps-tree-caret{width:16px;flex:none;color:var(--dps-muted);font-size:10px;text-align:center}",
       ".dps-tree-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".dps-tabs{display:flex;gap:2px;flex-wrap:wrap;padding:3px;border-radius:10px;background:var(--dps-tag);margin-bottom:12px}.dps-tabs button{min-height:28px;padding:3px 12px;border:0;border-radius:8px;color:var(--dps-muted);background:transparent;cursor:pointer;font:inherit;font-size:12.5px;white-space:nowrap}.dps-tabs button:hover{color:var(--dps-text)}.dps-tabs button.active{color:var(--dps-brand);background:var(--dps-panel);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.08)}",
@@ -135,10 +135,7 @@ window.__ModuleLoader__.load({
       ".dps-doc-card{padding:0;overflow:hidden}.dps-doc-card::before{content:\"\";position:absolute;top:-132px;right:-132px;width:264px;height:264px;border-radius:50%;pointer-events:none;background:repeating-radial-gradient(circle at center,transparent 0 19px,var(--dps-deco) 19px 20.5px);-webkit-mask-image:radial-gradient(circle at center,#000 0 64px,transparent 130px);mask-image:radial-gradient(circle at center,#000 0 64px,transparent 130px)}",
       ".dps-doc-pad{padding:14px 18px}",
       ".dps-doc-hero{position:relative;display:flex;align-items:flex-start;gap:12px;padding:16px 18px 13px;background:radial-gradient(380px 150px at 0% 0%,var(--dps-brand-weak),transparent 74%)}",
-      ".dps-doc-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;border:1px solid color-mix(in srgb,var(--c,#4f46e5) 22%,transparent);background:color-mix(in srgb,var(--c,#4f46e5) 13%,transparent);color:var(--c,#4f46e5)}.dps-doc-icon .dps-i{width:22px;height:22px;stroke-width:1.6}.dps-doc-icon.cat-overview{color:#fff;border-color:transparent;background:var(--dps-brand-grad);box-shadow:0 6px 14px rgba(79,70,229,.3)}",
-      // 文档分类色（--c）：总览用品牌渐变，其余各一色；深色模式换亮色
-      ".cat-overview{--c:#4f46e5}.cat-feature{--c:#0284c7}.cat-design{--c:#7c3aed}.cat-api{--c:#0d9488}.cat-db{--c:#b45309}.cat-deploy{--c:#db2777}.cat-other{--c:#64748b}.dps-badge[class*=cat-]{color:var(--c);background:color-mix(in srgb,var(--c) 11%,transparent)}",
-      "@media(prefers-color-scheme:dark){.cat-overview{--c:#a5b4fc}.cat-feature{--c:#7dd3fc}.cat-design{--c:#c4b5fd}.cat-api{--c:#5eead4}.cat-db{--c:#fcd34d}.cat-deploy{--c:#f9a8d4}.cat-other{--c:#94a3b8}}",
+      ".dps-doc-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;border:1px solid color-mix(in srgb,var(--dps-brand) 22%,transparent);background:color-mix(in srgb,var(--dps-brand) 13%,transparent);color:var(--dps-brand)}.dps-doc-icon .dps-i{width:22px;height:22px;stroke-width:1.6}.dps-doc-icon.dps-ov{color:#fff;border-color:transparent;background:var(--dps-brand-grad);box-shadow:0 6px 14px rgba(79,70,229,.3)}",
       ".dps-doc-copy{flex:1;min-width:0;display:grid;gap:4px}.dps-doc-eyebrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--dps-muted);font-size:11.5px}.dps-code-chip{display:inline-flex;align-items:center;min-height:20px;padding:1px 8px;border-radius:6px;background:var(--dps-brand-weak);color:var(--dps-brand);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;font-weight:700}.dps-doc-title{margin:0;font-size:18px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       // 大纲：正文的二级标题列成 chips，点击滚到对应章节并高亮一下
       ".dps-doc-outline{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:3px}.dps-doc-outline-label{display:inline-flex;align-items:center;gap:4px;margin-right:2px;color:var(--dps-muted);font-size:12px}.dps-doc-outline-label .dps-i{width:13px;height:13px}.dps-doc-ol{display:inline-flex;align-items:center;padding:2px 9px;border:1px solid transparent;border-radius:999px;background:var(--dps-panel2);color:var(--dps-text);cursor:pointer;font:inherit;font-size:12px;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}.dps-doc-ol i{margin-right:5px;font-style:normal;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;font-weight:700;color:var(--dps-brand)}.dps-doc-ol:hover{border-color:color-mix(in srgb,var(--dps-brand) 35%,transparent);background:var(--dps-brand-weak);color:var(--dps-brand)}",
@@ -146,6 +143,10 @@ window.__ModuleLoader__.load({
       ".dps-doc-paper{counter-reset:dps-sec;padding:6px 18px 14px}.dps-doc-paper h1{display:flex;align-items:center;gap:10px;margin:.5em 0 .6em;font-size:17px;font-weight:700}.dps-doc-paper h1::after{content:\"\";width:34px;height:3px;border-radius:2px;background:var(--dps-brand-grad)}.dps-doc-paper h2{position:relative;margin:1.3em 0 .45em;padding-left:30px;border-radius:6px;font-size:15px;font-weight:700;counter-increment:dps-sec;scroll-margin:12px}.dps-doc-paper h2::before{content:counter(dps-sec,decimal-leading-zero);position:absolute;left:0;top:50%;transform:translateY(-50%);padding:1px 5px;border-radius:6px;background:var(--dps-brand-weak);color:var(--dps-brand);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;font-weight:700;line-height:1.35}.dps-doc-paper p{margin:.5em 0;line-height:1.75}.dps-doc-paper ul,.dps-doc-paper ol{margin:.35em 0 .6em;padding:0;list-style:none}.dps-doc-paper li{position:relative;margin:.3em 0;padding-left:18px;line-height:1.7}.dps-doc-paper li::before{content:\"\";position:absolute;left:4px;top:.74em;width:6px;height:6px;border-radius:1.5px;background:var(--dps-brand-grad);transform:rotate(45deg)}.dps-doc-paper ol{counter-reset:dps-li}.dps-doc-paper ol li{padding-left:24px}.dps-doc-paper ol li::before{content:counter(dps-li);counter-increment:dps-li;top:.56em;padding:0 5px;border-radius:999px;background:var(--dps-brand-weak);color:var(--dps-brand);font-size:10.5px;font-weight:700;line-height:1.5;transform:none}.dps-doc-paper .dps-doc-hint{color:var(--dps-muted);font-style:italic}.dps-doc-paper li.dps-doc-hint::before{background:transparent;border:1.5px dashed var(--dps-line-strong)}.dps-doc-paper hr{margin:1.2em 0;border:0;border-top:1px dashed var(--dps-line-strong)}.dps-doc-paper blockquote{border-left-color:var(--dps-brand);background:var(--dps-brand-weak);border-radius:0 8px 8px 0}.dps-doc-paper h2.flash{animation:dps-flash 1.5s ease-out}.dps-doc-paper .dps-empty{padding-top:66px;padding-bottom:22px}.dps-doc-paper .dps-empty::before,.dps-doc-paper .dps-empty::after{top:2px}",
       "@keyframes dps-flash{0%{background:var(--dps-brand-weak)}100%{background:transparent}}",
       ".dps-doc-foot{margin:0;padding:10px 18px;border-top:1px solid var(--dps-line);background:linear-gradient(180deg,var(--dps-panel2),var(--dps-panel))}",
+      // 文档信息编辑态：正文只读预览 + agent 文档会话入口（不提供手写 textarea）
+      ".dps-doc-ai-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:var(--dps-brand-weak);color:var(--dps-brand);font-size:12px;margin-bottom:8px}.dps-doc-ai-note .dps-spacer{flex:1}",
+      ".dps-doc-ro{max-height:360px;overflow:auto;padding:6px 14px 12px;border:1px solid var(--dps-line-strong);border-radius:12px;background:var(--dps-panel2);scrollbar-width:thin}",
+      ".dps-doc-ro-empty{padding:26px 10px;text-align:center}",
       // 系统开启「减弱动态效果」时关闭脉冲与高亮动画
       "@media(prefers-reduced-motion:reduce){.dps-step-item.current .dps-step-node::before,.dps-doc-paper h2.flash{animation:none!important}}",
       ".dps-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:var(--dps-brand-weak);color:var(--dps-brand);margin-bottom:12px;font-size:13px;border-left:3px solid currentColor}.dps-banner.ok{background:var(--dps-ok-weak);color:var(--dps-ok)}",
@@ -210,7 +211,6 @@ window.__ModuleLoader__.load({
       "file-plus": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/>',
       trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'
     };
-    const DOC_ICON = { overview: "overview", feature: "package", design: "pen", api: "plug", db: "db", deploy: "rocket", other: "file" };
     function icon(name, cls) {
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("class", "dps-i" + (cls ? " " + cls : ""));
@@ -297,7 +297,6 @@ window.__ModuleLoader__.load({
       phase: { planned: "未开始", in_progress: "进行中", done: "已完成" },
       project: { creating: "创建阶段", maintaining: "维护阶段", archived: "已归档" },
       doc: { draft: "草稿", published: "已发布" },
-      docCat: { overview: "总览", feature: "功能", design: "设计", api: "接口", db: "库表", deploy: "部署", other: "其他" },
       specCat: { "coding-style": "编码规范", "api-convention": "接口约定", "db-convention": "库表约定", commit: "提交规范", test: "测试规范", env: "环境约定", preference: "习惯偏好", lessons: "踩坑记录", other: "其他" },
       specSrc: { manual: "人工", review: "审核沉淀", retro: "阶段复盘" },
       prio: { P0: "P0", P1: "P1", P2: "P2", P3: "P3" },
@@ -539,6 +538,7 @@ window.__ModuleLoader__.load({
             } else if (f.type === "number") control = inputEl("number", f.placeholder, f.value ?? "");
             else if (f.type === "date") control = inputEl("date", "", f.value ?? "");
             else control = inputEl("text", f.placeholder, f.value ?? "");
+            if (f.readonly) control.readOnly = true;
             controls[f.key] = control;
             const field = fieldEl(f.label, control);
             if (f.suggestions && f.suggestions.length && "list" in control) {
@@ -595,7 +595,7 @@ window.__ModuleLoader__.load({
           }).catch(() => { state.dshWorkspaces = []; })
         ]);
       }
-      // opts.restore：恢复上次页签；opts.fresh：新建项目后直接进入总览文档编辑态
+      // opts.restore：恢复上次页签；opts.fresh：新建项目后直接进入总览文档（阅读态，正文由 agent 沟通后写入）
       function openProject(id, opts = {}) {
         return rpc("project.open", { id }).then((bundle) => {
           state.bundle = bundle;
@@ -605,12 +605,12 @@ window.__ModuleLoader__.load({
           const stage = bundle.stage || { steps: [] };
           const stepTabs = (stage.steps || []).map((s) => s.tab);
           const savedTab = opts.restore ? lsGet(LS_TAB) : null;
-          state.tab = (savedTab && (stepTabs.includes(savedTab) || ["overview", "docs", "proposal", "modules", "phases", "tasks", "reviews", "sessions", "specs", "activity"].includes(savedTab)))
+          state.tab = (savedTab && (stepTabs.includes(savedTab) || ["overview", "docs", "tasks", "reviews", "sessions", "activity"].includes(savedTab)))
             ? savedTab
             : (stage.current ? ((stage.steps || []).find((s) => s.key === stage.current) || {}).tab || "overview" : "overview");
           if (!opts.restore) state.taskOpen = new Set();
-          state.docSelectedId = bundle.docs.length ? (bundle.docs.find((d) => d.category === "overview") || bundle.docs[0]).id : null;
-          state.docMode = (opts.fresh && state.tab === "docs") ? "edit" : "read";
+          state.docSelectedId = bundle.docs.length ? (bundle.docs.find((d) => d.isOverview) || bundle.docs[0]).id : null;
+          state.docMode = "read";
           state.taskFilterStatus = "";
           state.taskFilterQ = "";
           state.breakdownOff = new Set();
@@ -629,7 +629,7 @@ window.__ModuleLoader__.load({
         return rpc("project.open", { id: state.bundle.project.id }).then((bundle) => {
           state.bundle = bundle;
           if (state.docSelectedId && !bundle.docs.some((d) => d.id === state.docSelectedId)) {
-            state.docSelectedId = bundle.docs.length ? bundle.docs[0].id : null;
+            state.docSelectedId = bundle.docs.length ? (bundle.docs.find((d) => d.isOverview) || bundle.docs[0]).id : null;
           }
         });
       }
@@ -782,14 +782,18 @@ window.__ModuleLoader__.load({
         formModal({
           title: `绑定「${project.name}」到本机工作区`,
           fields: [
-            { key: "deviceName", label: "设备名称", type: "text", value: existing ? existing.deviceName : state.deviceName },
+            { key: "deviceName", label: "设备名称（当前设备）", type: "text", value: state.deviceName, readonly: true },
             // 从左侧 DSH 工作区列表下拉选择，不手填；路径随注册表自动带上
             { key: "dshWorkspaceName", label: "本机工作区（来自左侧 DSH 工作区列表）", type: "select", options, value: existing ? existing.dshWorkspaceName : options[0].value }
           ],
           onSubmit: (v) => {
             const ws = state.dshWorkspaces.find((w) => w.title === v.dshWorkspaceName);
             return rpc("binding.save", { deviceName: v.deviceName, dshWorkspaceName: v.dshWorkspaceName, localPath: ws ? ws.path : "", projectId: project.id })
-              .then(() => { toast("绑定已保存：agent 在这个工作区里会自动定位到本项目"); refreshAll(); });
+              .then((res) => {
+                if (res && Array.isArray(res.bindings)) state.bindings = res.bindings;
+                toast("绑定已保存：agent 在这个工作区里会自动定位到本项目");
+                return refreshAll();
+              });
           }
         });
       }
@@ -808,8 +812,12 @@ window.__ModuleLoader__.load({
             const foot = el("div", "dps-handoff-head");
             foot.append(el("span", "", "绑定于 " + fmtTime(b.createdAt)));
             foot.append(btn("解绑", "dps-btn-sm danger", () => {
-              rpc("binding.delete", { id: b.id }).then(() => { closeDrawer(); refreshAll(); toast("已解绑"); })
-                .catch((e) => toast(e.message, true));
+              rpc("binding.delete", { id: b.id }).then((res) => {
+                if (res && Array.isArray(res.bindings)) state.bindings = res.bindings;
+                closeDrawer();
+                toast("已解绑");
+                return refreshAll();
+              }).catch((e) => toast(e.message, true));
             }));
             row.append(foot);
             d.append(row);
@@ -866,7 +874,7 @@ window.__ModuleLoader__.load({
             return rpc("project.create", { ...v, bind })
               .then(({ project: created }) => {
                 toast("项目已创建（自动生成「项目总览」文档）" + (bind ? "，已绑定本机工作区「" + bind.dshWorkspaceName + "」" : "") + "；先填总览文档");
-                return openProject(created.id, { fresh: true }).then(renderAll);
+                return loadMeta().then(() => openProject(created.id, { fresh: true })).then(renderAll);
               });
           }
         });
@@ -932,6 +940,25 @@ window.__ModuleLoader__.load({
       // ---- 发起会话（通用）：新建 DSH 会话 → 跳到会话页 → 输入框预填（流程文件用宿主内置 @ 引用 chip 折叠显示） ----
       // 会话页挂载并绑定后，经 conversation.input 写入草稿并把 @playbook 引用替换为文件 chip（显示 plan.md）；
       // 宿主无 chip 通道或拒绝插入时保留短提示词原文（含 @ 相对引用 / 绝对路径），不自动发送
+      // 宿主在草稿变更后不会主动把光标收尾：等输入框 DOM 文本与草稿一致后，聚焦并把光标放到末尾
+      function placeComposerCaretAtEnd(expectedDraft) {
+        let tries = 0;
+        const apply = () => {
+          let matches = [];
+          try {
+            matches = Array.from(document.querySelectorAll("[data-composer-card] textarea")).filter((t) => t.value === expectedDraft);
+          } catch { matches = []; }
+          const el = matches.find((t) => t.getClientRects().length > 0) || matches[0] || null;
+          if (!el) { if (++tries < 30) setTimeout(apply, 100); return; }
+          try {
+            const end = el.value.length;
+            el.focus({ preventScroll: true });
+            el.setSelectionRange(end, end);
+          } catch { /* ignore */ }
+        };
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => requestAnimationFrame(apply));
+        else setTimeout(apply, 0);
+      }
       function seedHostComposer(sessionId, res) {
         const sessions = hostServices.sessions;
         const conversation = hostServices.conversation;
@@ -947,7 +974,7 @@ window.__ModuleLoader__.load({
             if (!scope) { retry(); return; }
             const input = conversation.input.for(scope);
             if (typeof input.setDraft !== "function") { retry(); return; }
-            if (!composer || !composer.ref) { input.setDraft(plainText); return; }
+            if (!composer || !composer.ref) { input.setDraft(plainText); placeComposerCaretAtEnd(plainText); return; }
             const fullText = composer.before + composer.ref + composer.after;
             const snap = input.state && typeof input.state.getSnapshot === "function" ? input.state.getSnapshot() : null;
             if (!snap) { retry(); return; }
@@ -958,7 +985,10 @@ window.__ModuleLoader__.load({
               retry();
               return;
             }
-            if (typeof input.insertReference !== "function" || snap.draftRev === undefined) return; // 无 chip 通道：保留纯文本短提示词
+            if (typeof input.insertReference !== "function" || snap.draftRev === undefined) {
+              placeComposerCaretAtEnd(snap.draft); // 无 chip 通道：保留纯文本短提示词，光标同样收尾
+              return;
+            }
             const start = composer.before.length;
             const chip = {
               source: "reference",
@@ -968,7 +998,9 @@ window.__ModuleLoader__.load({
               ...(composer.appearance ? { appearance: composer.appearance } : {})
             };
             const inserted = input.insertReference(chip, { draftRev: snap.draftRev, start, end: start + composer.ref.length });
-            if (!inserted) retry();
+            if (!inserted) { retry(); return; }
+            const next = input.state && typeof input.state.getSnapshot === "function" ? input.state.getSnapshot() : null;
+            placeComposerCaretAtEnd(next ? next.draft : "");
           } catch { retry(); }
         };
         setTimeout(attempt, 100);
@@ -1049,24 +1081,29 @@ window.__ModuleLoader__.load({
           d.append(actions);
         });
       }
-      // opts: { kind: plan | execute | review | review-sessions | breakdown | custom, taskCode?, reviewCode?, sessionIds?, prompt?, mode?,
-      //         requirementCodes? / taskCodes?（breakdown：要拆分的需求 / 任务编号） }
+      // opts: { kind: execute | review | review-sessions | breakdown | doc | task | custom, taskCode?, reviewCode?, docCode?, sessionIds?, prompt? }
       function startSession(opts) {
         const project = B().project;
-        const binding = state.bindings.find((b) => b.projectId === project.id && b.deviceName === state.deviceName);
-        if (!binding) { toast("项目尚未绑定本机工作区：请先在右上角 ⋯ 菜单「绑定本机工作区」", true); return; }
         const o = opts || {};
+        const binding = state.bindings.find((b) => b.projectId === project.id && b.deviceName === state.deviceName);
+        if (!binding) {
+          if (o._refreshed) { toast("项目尚未绑定本机工作区：请先在右上角 ⋯ 菜单「绑定本机工作区」", true); return; }
+          // 绑定可能刚在服务端保存而前端状态尚未刷新：先拉一次最新绑定再判断
+          loadMeta()
+            .then(() => { renderAll(); startSession(Object.assign({}, o, { _refreshed: true })); })
+            .catch((e) => toast(e instanceof Error ? e.message : String(e), true));
+          return;
+        }
         toast(o.toast || "正在新建会话…");
         rpc("session.start", {
           projectId: project.id,
           kind: o.kind || "custom",
           taskCode: o.taskCode || "",
           reviewCode: o.reviewCode || "",
+          docCode: o.docCode || "",
           sessionIds: o.sessionIds || [],
           prompt: o.prompt || "",
-          mode: o.mode || "",
-          requirementCodes: o.requirementCodes || [],
-          taskCodes: o.taskCodes || []
+          mode: o.mode || ""
         }).then((res) => {
           const promptText = res.prompt || "";
           if (!res.available) { sessionManualModal(res.hint || "", binding.dshWorkspaceName, promptText); return; }
@@ -1074,23 +1111,22 @@ window.__ModuleLoader__.load({
           if (!openHostSession(res.sessionId, res, () => sessionCreatedModal(res))) sessionCreatedModal(res);
         }).catch((e) => toast(e instanceof Error ? e.message : String(e), true));
       }
-      function startPlanSession() { startSession({ kind: "plan", toast: "正在新建规划会话…" }); }
-      // 自动拆分：agent 读需求 / 文档 / 规范后拆分（需求 → 功能模块任务；任务 → 步骤子任务），人只确认与调整
+      // 大任务拆分设计：新建独立会话，落到任务页审批
       function startBreakdownSession(target) {
-        startSession({
-          kind: "breakdown",
-          requirementCodes: target.requirementCodes || [],
-          taskCodes: target.taskCodes || [],
-          toast: "正在新建拆分会话…"
-        });
+        const code = target && (target.taskCode || (Array.isArray(target.taskCodes) ? target.taskCodes[0] : ""));
+        if (!code) { toast("缺少要拆分设计的大任务编号", true); return; }
+        startSession({ kind: "breakdown", taskCode: code, toast: `正在新建拆分设计会话（${code}）…` });
+      }
+      // 文档会话：正文不由用户直接手写，先和 agent 沟通，由 agent 总结后通过 pm_update_doc 写入并留版
+      function startDocSession(doc) {
+        startSession({ kind: "doc", docCode: doc.code, toast: `正在新建文档会话（${doc.code}）…` });
       }
       function renderProjectDetail(section) {
         const p = B().project;
         const stage = B().stage || { steps: [], current: null };
-        // 全部完成 → 一键转维护阶段（只提示，不自动改状态；跳过可选阶段时按顶层任务+审核完成推导）
         if (stage.readyForMaintenance) {
           const banner = el("div", "dps-banner ok");
-          banner.append(el("span", "", B().phases.length ? "所有阶段已完成，创建阶段流程走完。" : "主流程任务与审核已全部完成，可转入维护阶段。"));
+          banner.append(el("span", "", "顶层任务与审核均已完成，可转入维护阶段。"));
           banner.append(el("span", "dps-spacer"));
           banner.append(btn("转入维护阶段", "accept dps-btn-sm", () => {
             rpc("project.update", { id: p.id, patch: { status: "maintaining" } })
@@ -1099,9 +1135,6 @@ window.__ModuleLoader__.load({
           }, "check"));
           section.append(banner);
         }
-        // 顶部步骤条（两行）：
-        //   第 1 行：概览 ｜ [阶段标签 + 4 步主流程（① 总览文档 → ② 拆分方案 → ③ 任务执行 → ④ 审核验收）]
-        //   第 2 行：左为「下一步」引导条 + 去处理主按钮；右为按需辅助入口（模块依赖·阶段 ｜ 会话·规范·动态）
         const bar = el("div", "dps-stepper");
         const tabBtn = (key, label, opt = {}) => {
           const b = el("button", "dps-step" + (state.tab === key ? " active" : ""), label);
@@ -1119,8 +1152,8 @@ window.__ModuleLoader__.load({
           main.append(el("span", "dps-stepper-sep"));
           const doneCount = steps.filter((s) => s.done).length;
           const tag = el("span", "dps-stage-tag");
-          tag.title = (stage.mode === "maintaining" ? "维护阶段" : "创建阶段") + `：已完成 ${doneCount}/${steps.length} 步`;
-          tag.append(icon("route"), el("span", "", stage.mode === "maintaining" ? "维护阶段" : "主流程"), el("b", "", `${doneCount}/${steps.length}`));
+          tag.title = "主流程：" + `已完成 ${doneCount}/${steps.length} 步`;
+          tag.append(icon("route"), el("span", "", "主流程"), el("b", "", `${doneCount}/${steps.length}`));
           const list = el("ol", "dps-steps");
           steps.forEach((s, i) => {
             const stateCls = s.done ? "done" : (stage.current === s.key ? "current" : "todo");
@@ -1139,15 +1172,10 @@ window.__ModuleLoader__.load({
         }
         const util = el("div", "dps-step-util");
         util.append(
-          tabBtn("modules", "模块依赖", { icon: "package", count: B().modules.length || "", title: "可选：管理模块依赖关系与可开工推导" }),
-          tabBtn("phases", "阶段", { icon: "target", count: B().phases.length || "", title: "可选：管理里程碑与阶段排期" }),
-          el("span", "dps-util-sep"),
           tabBtn("sessions", "会话", { icon: "sessions", title: "项目关联的会话纪要" }),
-          tabBtn("specs", "规范", { icon: "specs", title: "执行与审核前必读的项目规范" }),
           tabBtn("activity", "动态", { icon: "activity", title: "全项目变更时间线" })
         );
         bar.append(main, util);
-        // 「下一步」引导条：当前步的提示 + 一键前往（全部完成时为绿色提示）
         if (stage.nextStep) {
           const hasNext = Boolean(stage.current);
           const next = el("div", "dps-next" + (hasNext ? "" : " ok"));
@@ -1164,18 +1192,345 @@ window.__ModuleLoader__.load({
         }
         section.append(bar);
         const body = el("div");
-        ({ overview: renderOverview, docs: renderDocs, proposal: renderProposal, requirements: renderProposal, modules: renderModules,
-           phases: renderPhases, tasks: renderTasks, reviews: renderReviews, sessions: renderSessions, specs: renderSpecs, activity: renderActivity }[state.tab] || renderOverview)(body);
-        // 本步已就绪且紧邻的下一步未完成 → 给出向前推进的「下一步」按钮（不倒指前面步骤）
-        const stepIdx = steps.findIndex((s) => s.tab === state.tab);
-        if (stepIdx >= 0 && steps[stepIdx].done && stepIdx + 1 < steps.length && !steps[stepIdx + 1].done) {
-          const next = steps[stepIdx + 1];
-          const foot = el("div", "dps-step-foot");
-          foot.append(el("span", "", `✓ ${steps[stepIdx].label}已就绪`), el("span", "dps-spacer"));
-          foot.append(btn(`下一步：${next.label}`, "dps-btn-sm primary", () => goTab(next.tab), null, "arrow"));
-          body.append(foot);
-        }
+        ({ overview: renderOverviewV5, docs: renderDocs, tasks: renderTasksV5, reviews: renderReviews, sessions: renderSessions, activity: renderActivity }[state.tab] || renderOverviewV5)(body);
         section.append(body);
+      }
+
+      // ---- v0.5 概览 / 任务 / 审核（项目 = 固定概览文档 + 其他文档 + 任务 + 审核） ----
+      function renderOverviewV5(container) {
+        const summary = B().summary || { readyTasks: [], blockedTasks: [], pendingSplits: [], openReviews: [] };
+        const stats = el("div", "dps-stats");
+        const overview = B().docs.find((d) => d.isOverview) || null;
+        const doneTasks = B().tasks.filter((t) => t.status === "done").length;
+        const statsData = [
+          [B().docs.length, `文档（概览 ${overview ? 1 : 0}）`, "docs", "", "file", "docs"],
+          [B().tasks.length, `任务（完成 ${doneTasks}）`, "tasks", "", "tasks", "tasks"],
+          [summary.readyTasks.length, "可开工任务", "tasks", "", "play", "ready"],
+          [summary.pendingSplits.length, "待审批拆分", "tasks", summary.pendingSplits.length ? "warn" : "", "help", "split"],
+          [summary.openReviews.length, "未关闭审核", "reviews", summary.openReviews.length ? "warn" : "", "review", "review"],
+          [B().sessions.length, "会话纪要", "sessions", "", "messages", "session"]
+        ];
+        statsData.forEach(([num, label, tab, tone, ico, key]) => {
+          const s = el("button", "dps-stat k-" + key + (tone ? " " + tone : ""));
+          s.type = "button";
+          const top = el("div", "dps-stat-top");
+          const box = el("span", "dps-stat-ico"); box.append(icon(ico)); top.append(box);
+          const go = el("span", "dps-stat-go"); go.append(icon("arrow")); top.append(go);
+          s.append(top, el("b", "", String(num)), el("span", "dps-stat-label", label));
+          s.addEventListener("click", () => goTab(tab));
+          stats.append(s);
+        });
+        container.append(stats);
+        const card = el("div", "dps-card");
+        const head = el("div", "dps-card-head");
+        head.append(el("h3", "", "概览文档"), el("small", "", "概览保持简短：项目简介 / 项目规则 / 文档索引；细节看其他文档"));
+        const acts = el("div", "dps-actions-cell");
+        if (overview) acts.append(btn(overview.content ? "和 agent 沟通修改" : "和 agent 沟通撰写", "ai dps-btn-sm", () => startDocSession(overview), "sparkles"));
+        acts.append(btn("去文档页", "dps-btn-sm", () => goTab("docs"), null, "arrow"));
+        head.append(acts);
+        card.append(head);
+        if (overview && overview.content) {
+          const view = el("div", "dps-doc-view");
+          view.innerHTML = mdToHtml(overview.content);
+          card.append(view);
+        } else {
+          card.append(el("div", "dps-muted", "还没有概览文档内容，点右上角用文档会话让 agent 起草。"));
+        }
+        container.append(card);
+        if (summary.pendingSplits.length) {
+          const sp = el("div", "dps-card");
+          const spHead = el("div", "dps-card-head");
+          spHead.append(el("h3", "", "待审批拆分"), el("small", "", "大任务拆分结果需人工审批通过后，子任务才可执行"));
+          sp.append(spHead);
+          summary.pendingSplits.forEach((s) => {
+            const row = el("div", "dps-handoff");
+            const h = el("div", "dps-handoff-head");
+            h.append(el("b", "", `${s.code} ${s.title}`), badge(`${s.children} 个子任务`, "draft"));
+            h.append(el("span", "dps-spacer"), btn("去审批", "dps-btn-sm primary", () => { state.tab = "tasks"; renderAll(); openSplitReview(s.id); }, null, "arrow"));
+            row.append(h);
+            sp.append(row);
+          });
+          container.append(sp);
+        }
+        const top = B().tasks.filter((t) => !t.parentTaskId && t.status !== "cancelled");
+        const card2 = el("div", "dps-card");
+        const h2 = el("div", "dps-card-head");
+        h2.append(el("h3", "", "顶层任务"), el("small", "", "大部分任务直接执行；只有大任务需要先拆分设计并人工审批"));
+        h2.append(btn("去任务页", "dps-btn-sm", () => goTab("tasks"), null, "arrow"));
+        card2.append(h2);
+        if (!top.length) card2.append(el("div", "dps-muted", "还没有任务：到任务页新建，或执行 / 拆分一个任务。"));
+        top.slice(0, 8).forEach((t) => {
+          const row = el("div", "dps-handoff");
+          const h = el("div", "dps-handoff-head");
+          h.append(el("b", "", `${t.code} ${t.title}`), badge(L.task[t.status] || t.status, t.status));
+          if (t.splitStatus === "pending") h.append(badge("拆分待审批", "draft"));
+          if (t.splitStatus === "rejected") h.append(badge("拆分已打回", "rejected"));
+          h.append(el("span", "dps-spacer"), btn("查看", "dps-btn-sm", () => openTaskDrawerV5(t.id)));
+          row.append(h);
+          card2.append(row);
+        });
+        container.append(card2);
+      }
+
+      // ---- Tab：任务（v0.5） ----
+      const taskKidsV5 = (id) => B().tasks.filter((t) => t.parentTaskId === id && t.status !== "cancelled");
+      function mutateTaskV5(task, patch, msg, after) {
+        return rpc("task.update", { id: task.id, patch })
+          .then((data) => {
+            toast(msg || `${task.code} 已更新`);
+            if (data && data.statusHint) toast(data.statusHint);
+            return reloadBundle().then(renderAll).then(() => { if (after) after(); });
+          })
+          .catch((e) => toast(e.message, true));
+      }
+      // 任务页「审核」：先落库审核记录，再新建独立审核会话（绝不复用任务执行会话）
+      function startTaskReviewV5(task, type, sessionIds) {
+        const sid = sessionIds || [];
+        if (type === "sessions" && !sid.length) { toast("该任务还没有执行会话记录，无法按会话审核", true); return; }
+        rpc("review.start", { projectId: B().project.id, taskId: task.id, type: type || "working-tree", sessionIds: sid, createdBy: "user" })
+          .then((res) => {
+            state.selectedReviewId = res.review.id;
+            const cs = res.changeSet || {};
+            toast(res.created ? `审核 ${res.review.code} 已落库，正在新建独立审核会话…` : `审核 ${res.review.code} 已存在，正在新建独立审核会话…`);
+            reloadBundle().then(renderAll);
+            startSession({
+              kind: type === "sessions" ? "review-sessions" : "review",
+              reviewCode: res.review.code, taskCode: task.code, sessionIds: sid,
+              toast: `正在新建审核会话（${res.review.code}）…`
+            });
+          })
+          .catch((e) => toast(e.message, true));
+      }
+      function openSplitReview(taskId) {
+        const task = B().tasks.find((t) => t.id === taskId);
+        if (!task) return;
+        openDrawer((d) => {
+          const kids = taskKidsV5(task.id);
+          d.append(el("h3", "", `审批拆分 · ${task.code} ${task.title}`));
+          d.append(el("div", "dps-muted", "大任务拆分结果需人工审批；批准后子任务按依赖顺序排队执行，父任务仅作总任务汇总。"));
+          if (task.splitRejectNote) d.append(el("div", "dps-callout warn", "上次打回意见：" + task.splitRejectNote));
+          if (task.splitNote) {
+            const noteBox = el("div", "dps-handoff");
+            noteBox.append(el("div", "dps-handoff-head", "拆分说明"), el("div", "dps-handoff-body", task.splitNote));
+            d.append(noteBox);
+          }
+          if (!kids.length) d.append(el("div", "dps-empty", "没有待审批的子任务"));
+          kids.forEach((c, i) => {
+            const row = el("div", "dps-handoff");
+            const h = el("div", "dps-handoff-head");
+            h.append(el("b", "", `${i + 1}. ${c.code} ${c.title}`), badge(c.priority || "P2", c.priority === "P0" ? "p0" : c.priority === "P1" ? "p1" : "p2"));
+            if (c.splitPending) h.append(badge("待审批", "draft"));
+            const deps = (c.dependsOn || []).map((id) => (B().tasks.find((x) => x.id === id) || {}).code).filter(Boolean);
+            if (deps.length) h.append(el("span", "dps-muted", "依赖 " + deps.join("、")));
+            row.append(h);
+            if (c.detail) row.append(el("div", "dps-handoff-body", c.detail));
+            d.append(row);
+          });
+          const actions = el("div", "dps-dialog-actions");
+          actions.append(btn("关闭", "", closeDrawer));
+          if (task.splitStatus === "pending") {
+            actions.append(btn("打回拆分", "warn", () => {
+              formModal({
+                title: `打回 ${task.code} 的拆分`,
+                fields: [{ key: "note", label: "打回意见", type: "textarea", placeholder: "说明拆分哪里不合理、应该怎么调整" }],
+                submitLabel: "确认打回", submitCls: "danger-solid",
+                onSubmit: (v) => rpc("task.split.reject", { id: task.id, note: v.note })
+                  .then(() => { closeDrawer(); reloadBundle().then(renderAll); toast("已打回拆分，可让 agent 按意见修订"); })
+              });
+            }));
+            actions.append(btn("批准拆分", "accept", () => {
+              rpc("task.split.approve", { id: task.id })
+                .then(() => { closeDrawer(); reloadBundle().then(renderAll); toast(`已批准拆分：${kids.length} 个子任务按依赖排队执行`); })
+                .catch((e) => toast(e.message, true));
+            }, "check"));
+          } else if (task.splitStatus === "rejected") {
+            actions.append(btn("重新发起拆分设计", "ai", () => { closeDrawer(); startBreakdownSession({ taskCode: task.code }); }, "sparkles"));
+          }
+          d.append(actions);
+        });
+      }
+      function openTaskDrawerV5(taskId) {
+        const task = B().tasks.find((t) => t.id === taskId);
+        if (!task) return;
+        const kids = taskKidsV5(task.id);
+        const parent = task.parentTaskId ? B().tasks.find((t) => t.id === task.parentTaskId) : null;
+        const reviews = B().reviews.filter((r) => r.taskId === task.id);
+        const sessions = (task.sessionIds || []).map((id) => B().sessions.find((s) => s.sessionId === id)).filter(Boolean);
+        openDrawer((d) => {
+          const h = el("h3", "", `${task.code} · ${task.title}`);
+          d.append(h);
+          const meta = el("div", "dps-meta-line");
+          meta.append(badge(L.task[task.status] || task.status, task.status));
+          if (parent) meta.append(el("span", "dps-muted", "父任务 " + parent.code));
+          if (task.splitStatus === "pending") meta.append(badge("拆分待审批", "draft"));
+          if (task.splitStatus === "rejected") meta.append(badge("拆分已打回", "rejected"));
+          if (task.splitPending) meta.append(badge("拆分未审批不可执行", "draft"));
+          if ((task.blockedBy || []).length) meta.append(badge("被阻塞：" + task.blockedBy.join("、"), "blocked"));
+          d.append(meta);
+          if (task.detail) {
+            const detailBox = el("div", "dps-handoff");
+            detailBox.append(el("div", "dps-handoff-body", task.detail));
+            d.append(detailBox);
+          }
+          if (parent && parent.splitRejectNote && task.splitPending) d.append(el("div", "dps-callout warn", `父任务 ${parent.code} 的拆分被打回：${parent.splitRejectNote}`));
+          if (task.splitNote) {
+            const note = el("div", "dps-handoff");
+            note.append(el("div", "dps-handoff-head", "拆分说明"), el("div", "dps-handoff-body", task.splitNote));
+            d.append(note);
+          }
+          if ((task.handoffs || []).length) {
+            d.append(el("div", "dps-sub", "交接记录"));
+            task.handoffs.slice().reverse().forEach((hnd) => {
+              const box = el("div", "dps-handoff");
+              box.append(el("div", "dps-handoff-head", fmtTime(hnd.at) + " · " + (hnd.device || "")), el("div", "dps-handoff-body", hnd.content));
+              d.append(box);
+            });
+          }
+          if (sessions.length) {
+            d.append(el("div", "dps-sub", "执行会话"));
+            sessions.forEach((s) => d.append(btn(`${s.title} · ${s.sessionId.slice(0, 16)}…`, "dps-btn-sm", () => { closeDrawer(); openHostSession(s.sessionId, {}, () => toast("无法自动打开，请在左侧工作区列表点击该会话", true)); }, "messages")));
+          }
+          if (reviews.length) {
+            d.append(el("div", "dps-sub", "审核记录"));
+            reviews.forEach((rv) => {
+              const row = btn(`${rv.code} · ${L.reviewType[rv.type] || rv.type} · ${rv.stale ? "已过期" : (L.review[rv.status] || rv.status)}`, "dps-btn-sm", () => { closeDrawer(); state.selectedReviewId = rv.id; goTab("reviews"); });
+              row.style.marginBottom = "4px";
+              d.append(row);
+            });
+          }
+          if (kids.length) {
+            d.append(el("div", "dps-sub", `子任务（${kids.length}）`));
+            kids.forEach((c) => {
+              const dep = (c.dependsOn || []).map((id) => (B().tasks.find((x) => x.id === id) || {}).code).filter(Boolean);
+              const row = btn(`${c.code} ${c.title}${dep.length ? "（依赖 " + dep.join("、") + "）" : ""}`, "dps-btn-sm", () => { closeDrawer(); openTaskDrawerV5(c.id); });
+              row.style.justifyContent = "flex-start"; row.style.marginBottom = "4px";
+              row.append(badge(L.task[c.status] || c.status, c.status));
+              if (c.splitPending) row.append(badge("待审批", "draft"));
+              d.append(row);
+            });
+          }
+          const actions = el("div", "dps-dialog-actions");
+          if (parent && parent.splitStatus === "pending") actions.append(btn("审批父任务拆分", "primary", () => { closeDrawer(); openSplitReview(parent.id); }));
+          if (task.splitStatus === "pending") actions.append(btn("审批拆分", "primary", () => { closeDrawer(); openSplitReview(task.id); }, "check"));
+          if (!kids.length && !task.splitPending) {
+            if (task.status === "todo" && !(task.blockedBy || []).length) {
+              actions.append(btn("认领", "", () => { closeDrawer(); mutateTaskV5(task, { claim: true }, `${task.code} 已认领 → 进行中`); }, "check"));
+              actions.append(btn("执行会话", "ai", () => { closeDrawer(); startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }); }, "sparkles"));
+            }
+            if (task.status === "doing") {
+              actions.append(btn("执行会话", "ai", () => { closeDrawer(); startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }); }, "sparkles"));
+              actions.append(btn("标记待审核", "", () => { closeDrawer(); mutateTaskV5(task, { status: "review" }, `${task.code} → 待审核`); }));
+            }
+            if (task.status === "review" || task.status === "done" || (task.status === "doing" && (task.handoffs || []).length)) {
+              actions.append(btn("审核（新会话）", "primary", () => { closeDrawer(); startTaskReviewV5(task, "working-tree"); }, "review"));
+              if ((task.sessionIds || []).length) actions.append(btn("按执行记录审核（新会话）", "ai", () => { closeDrawer(); startTaskReviewV5(task, "sessions", task.sessionIds); }, "sessions"));
+            }
+            if (["todo", "doing", "review"].includes(task.status)) actions.append(btn("完成", "accept", () => { closeDrawer(); mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`); }, "check"));
+            if (task.status === "done" || task.status === "cancelled") actions.append(btn("重开", "", () => { closeDrawer(); mutateTaskV5(task, { status: "todo" }, `${task.code} 已重开`); }));
+            if (task.status !== "done" && task.status !== "cancelled") actions.append(btn("拆分设计（大任务）", "ai", () => { closeDrawer(); startBreakdownSession({ taskCode: task.code }); }, "sparkles"));
+          }
+          if (task.splitStatus === "rejected") {
+            actions.append(btn("重新发起拆分设计", "ai", () => { closeDrawer(); startBreakdownSession({ taskCode: task.code }); }, "sparkles"));
+          }
+          actions.append(btn("关闭", "", closeDrawer));
+          d.append(actions);
+        }, true);
+      }
+      function renderTasksV5(container) {
+        const summary = B().summary || { readyTasks: [], blockedTasks: [], pendingSplits: [] };
+        const card = el("div", "dps-card");
+        const head = el("div", "dps-card-head");
+        head.append(el("h3", "", "任务"), el("small", "", "和 agent 沟通创建任务（只写标题 + 说明）；执行 / 拆分设计 / 审核按需发起；完成后点「完成」确认"));
+        const acts = el("div", "dps-actions-cell");
+        const talkBtn = btn("和 agent 沟通", "ai dps-btn-sm", () => startSession({ kind: "task", toast: "正在新建任务沟通会话…" }), "sparkles");
+        talkBtn.title = "和 agent 沟通要做的事，由 agent 用 pm_create_task 创建任务（只写标题 + 说明）";
+        acts.append(talkBtn);
+        head.append(acts);
+        card.append(head);
+        const banner = el("div", "dps-meta-line");
+        banner.append(badge(`可开工 ${summary.readyTasks.length}`, "st-done"), badge(`被阻塞 ${summary.blockedTasks.length}`, summary.blockedTasks.length ? "warn" : ""), badge(`待审批拆分 ${summary.pendingSplits.length}`, summary.pendingSplits.length ? "draft" : ""));
+        card.append(banner);
+        if (summary.pendingSplits.length) {
+          summary.pendingSplits.forEach((s) => {
+            const row = flowRow(`${s.code}「${s.title}」的拆分成待审批（${s.children} 个子任务）`, btn("审批拆分", "primary dps-btn-sm", () => openSplitReview(s.id), "check"));
+            card.append(row);
+          });
+        }
+        const tasks = B().tasks || [];
+        if (!tasks.length) {
+          const empty = el("div", "dps-empty");
+          empty.append(el("strong", "", "还没有任务"), el("div", "", "点右上角「和 agent 沟通」，聊清楚要做的事后由 agent 创建任务。"));
+          card.append(empty);
+          container.append(card);
+          return;
+        }
+        const table = el("table", "dps-table");
+        const thead = el("thead");
+        const hr = el("tr");
+        ["编号", "标题", "状态", "依赖 / 拆分", "操作"].forEach((x) => hr.append(el("th", "", x)));
+        thead.append(hr);
+        table.append(thead);
+        const tbody = el("tbody");
+        const ids = new Set(tasks.map((t) => t.id));
+        const roots = tasks.filter((t) => !t.parentTaskId || !ids.has(t.parentTaskId)).sort((a, b) => a.id - b.id);
+        const renderRow = (task, depth) => {
+          const kids = taskKidsV5(task.id);
+          const parent = task.parentTaskId ? tasks.find((t) => t.id === task.parentTaskId) : null;
+          const splitPendingBlocked = task.splitPending && parent && parent.splitStatus !== "approved";
+          const tr = el("tr");
+          tr.append(el("td", "dps-nowrap", task.code));
+          const titleTd = el("td");
+          const tc = el("div", "dps-title-cell");
+          if (depth) tc.append(el("span", "dps-tree-caret", "└"));
+          const tb = el("button", "dps-btn dps-btn-sm", () => openTaskDrawerV5(task.id));
+          tb.style.padding = "1px 6px"; tb.style.minHeight = "22px"; tb.textContent = task.title;
+          tc.append(tb);
+          titleTd.append(tc);
+          tr.append(titleTd);
+          const stTd = el("td"); stTd.append(badge(L.task[task.status] || task.status, task.status)); tr.append(stTd);
+          const dTd = el("td");
+          if ((task.blockedBy || []).length) dTd.append(badge("阻塞：" + task.blockedBy.join("、"), "blocked"), " ");
+          if (task.splitStatus === "pending") dTd.append(badge("拆分待审批", "draft"), " ");
+          if (task.splitStatus === "rejected") dTd.append(badge("拆分已打回", "rejected"), " ");
+          if (splitPendingBlocked) dTd.append(badge("等待审批", "draft"), " ");
+          if (kids.length && depth === 0) dTd.append(el("span", "dps-muted", `${kids.length} 个子任务`));
+          if (!dTd.childNodes.length) dTd.append(el("span", "dps-muted", "-"));
+          tr.append(dTd);
+          const aTd = el("td");
+          const ac = el("div", "dps-actions-cell");
+          if (kids.length) {
+            if (task.splitStatus === "pending") ac.append(btn("审批拆分", "primary dps-btn-sm", () => openSplitReview(task.id), "check"));
+            else if (task.splitStatus === "rejected") ac.append(btn("重新拆分", "ai dps-btn-sm", () => startBreakdownSession({ taskCode: task.code }), "sparkles"));
+            else ac.append(btn("查看子任务", "dps-btn-sm", () => openTaskDrawerV5(task.id)));
+          } else if (splitPendingBlocked) {
+            ac.append(btn("审批父任务拆分", "dps-btn-sm", () => openSplitReview(parent.id)));
+          } else if (task.status === "todo") {
+            ac.append(btn("执行", "ai dps-btn-sm", () => startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }), "sparkles"));
+            ac.append(btn("拆分设计", "dps-btn-sm", () => startBreakdownSession({ taskCode: task.code }), "sparkles"));
+            ac.append(btn("完成", "accept dps-btn-sm", () => mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`), "check"));
+          } else if (task.status === "doing") {
+            ac.append(btn("执行会话", "ai dps-btn-sm", () => startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }), "sparkles"));
+            ac.append(btn("拆分设计", "dps-btn-sm", () => startBreakdownSession({ taskCode: task.code }), "sparkles"));
+            ac.append(btn("完成", "accept dps-btn-sm", () => mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`), "check"));
+          } else if (task.status === "review") {
+            ac.append(btn("审核", "primary dps-btn-sm", () => startTaskReviewV5(task, "working-tree"), "review"));
+            if ((task.sessionIds || []).length) ac.append(btn("按记录审核", "ai dps-btn-sm", () => startTaskReviewV5(task, "sessions", task.sessionIds), "sessions"));
+            ac.append(btn("完成", "accept dps-btn-sm", () => mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`), "check"));
+          } else if (task.status === "done") {
+            ac.append(btn("审核", "dps-btn-sm", () => startTaskReviewV5(task, "working-tree"), "review"));
+            ac.append(btn("重开", "dps-btn-sm", () => mutateTaskV5(task, { status: "todo" }, `${task.code} 已重开`)));
+          } else {
+            ac.append(btn("重开", "dps-btn-sm", () => mutateTaskV5(task, { status: "todo" }, `${task.code} 已重开`)));
+          }
+          aTd.append(ac);
+          tr.append(aTd);
+          tbody.append(tr);
+          kids.forEach((c) => renderRow(c, depth + 1));
+        };
+        roots.forEach((t) => renderRow(t, 0));
+        table.append(tbody);
+        card.append(tableWrap(table));
+        container.append(card);
       }
 
       // ---- Tab：概览 ----
@@ -1287,18 +1642,16 @@ window.__ModuleLoader__.load({
         const leftHead = el("div", "dps-card-head");
         leftHead.style.margin = "0 0 4px";
         leftHead.append(el("h3", "", "文档树"));
-        leftHead.append(btn("新建文档", "dps-btn-sm", () => docForm(null), "plus"));
         left.append(leftHead);
         const tree = docTree();
-        if (!tree.length) left.append(el("div", "dps-tree-hint dps-empty", "暂无文档"));
+        if (!tree.length) left.append(el("div", "dps-tree-hint dps-empty", "暂无文档：和 agent 沟通，由它创建并维护文档"));
         tree.forEach(({ d, depth }) => {
           const item = el("button", "dps-tree-item" + (d.id === state.docSelectedId ? " active" : ""));
           item.type = "button";
           item.style.paddingLeft = 8 + depth * 14 + "px";
           if (depth) item.append(el("span", "dps-tree-caret", "└"));
-          item.append(icon(DOC_ICON[d.category] || "file", "cat-" + d.category));
+          item.append(icon(d.isOverview ? "overview" : "file"));
           item.append(el("span", "dps-tree-name", `${d.title} (${d.code})`));
-          item.append(badge(L.docCat[d.category] || d.category, "cat-" + d.category));
           item.addEventListener("click", () => { state.docSelectedId = d.id; state.docMode = "read"; renderAll(); });
           left.append(item);
         });
@@ -1307,7 +1660,7 @@ window.__ModuleLoader__.load({
         const right = el("div", "dps-card dps-doc-card");
         const doc = B().docs.find((x) => x.id === state.docSelectedId);
         if (!doc) {
-          right.append(el("div", "dps-empty", "在左侧文档树选择一篇，或点「＋ 新建文档」新建"));
+          right.append(el("div", "dps-empty", "在左侧文档树选择一篇查看"));
           cols.append(right);
           container.append(cols);
           return;
@@ -1329,13 +1682,13 @@ window.__ModuleLoader__.load({
         h2.classList.add("flash");
       }
       function renderDocRead(right, doc) {
-        // 头部：分类图标 + 编号 / 分类 / 状态 / 版本 + 标题 + 大纲
+        // 头部：图标 + 编号 / 状态 / 版本 + 标题 + 大纲
         const hero = el("div", "dps-doc-hero");
-        const tile = el("div", "dps-doc-icon cat-" + doc.category);
-        tile.append(icon(DOC_ICON[doc.category] || "file"));
+        const tile = el("div", "dps-doc-icon" + (doc.isOverview ? " dps-ov" : ""));
+        tile.append(icon(doc.isOverview ? "overview" : "file"));
         const copy = el("div", "dps-doc-copy");
         const eyebrow = el("div", "dps-doc-eyebrow");
-        eyebrow.append(el("span", "dps-code-chip", doc.code), badge(L.docCat[doc.category] || doc.category, "cat-" + doc.category), badge(L.doc[doc.status], doc.status));
+        eyebrow.append(el("span", "dps-code-chip", doc.code), badge(L.doc[doc.status], doc.status));
         eyebrow.append(el("span", "", "更新 " + fmtTime(doc.updatedAt) + " · v" + doc.version));
         copy.append(eyebrow, el("h2", "dps-doc-title", doc.title));
         hero.append(tile, copy);
@@ -1365,69 +1718,72 @@ window.__ModuleLoader__.load({
           copy.append(outline);
         }
         right.append(view);
-        const overviewReady = Boolean(B().stage && B().stage.overviewReady);
         if (!doc.content) {
           const empty = el("div", "dps-empty");
-          empty.append(el("strong", "", "还是一篇空文档"), el("div", "", "直接编写内容，或发起规划会话让 agent 起草。"));
+          empty.append(el("strong", "", "还是一篇空文档"), el("div", "", "正文由 agent 在沟通后总结写入：和 agent 聊聊文档内容，由它起草并保存。"));
           const cta = el("div", "dps-empty-cta");
-          if (doc.category === "overview") cta.append(btn("发起规划会话", "ai", startPlanSession, "sparkles"));
-          cta.append(btn("开始编辑", doc.category === "overview" ? "" : "primary", () => { state.docMode = "edit"; renderAll(); }, "edit"));
+          cta.append(btn("和 agent 沟通撰写", "ai", () => startDocSession(doc), "sparkles"));
+          cta.append(btn("编辑信息", "", () => { state.docMode = "edit"; renderAll(); }, "edit"));
           empty.append(cta);
           view.append(empty);
         }
         const actions = el("div", "dps-dialog-actions dps-doc-foot");
-        if (doc.category === "overview") {
-          // ①→② 引导：左侧放 AI 规划与功能清单转草稿，右侧放文档编辑管理
-          const total = B().stage && B().stage.checklist ? B().stage.checklist.length : 0;
-          const unlinked = checklistUnlinkedCount();
-          if (unlinked) {
-            actions.append(btn(`功能清单转草稿 (${unlinked})`, "dps-btn-sm", checklistToRequirements, "tasks"));
-          } else if (total) {
-            actions.append(btn(`功能清单 ${total} 条`, "dps-btn-sm", checklistToRequirements, "tasks"));
-          }
-          const planBtn = btn("发起规划会话", "ai", startPlanSession, "sparkles");
-          planBtn.title = "在绑定工作区新建规划会话，由 agent 起草总览与拆分方案";
-          actions.append(planBtn);
+        actions.append(el("span", "dps-spacer"));
+        if (doc.content) {
+          const aiBtn = btn("和 agent 沟通修改", "ai", () => startDocSession(doc), "sparkles");
+          aiBtn.title = `在绑定工作区新建文档会话：和 agent 沟通后由它总结修改 ${doc.code} 正文（自动留版）`;
+          actions.append(aiBtn);
         }
         actions.append(
-          el("span", "dps-spacer"),
-          btn("编辑", doc.category === "overview" ? (overviewReady ? "" : "primary") : "primary", () => { state.docMode = "edit"; renderAll(); }, "edit"),
-          btn("历史版本", "", () => { state.docMode = "history"; renderAll(); }, "history"),
-          btn("新建子文档", "", () => docForm(doc), "file-plus"),
-          btn("删除", "danger", () => {
+          btn("编辑信息", "", () => { state.docMode = "edit"; renderAll(); }, "edit"),
+          btn("历史版本", "", () => { state.docMode = "history"; renderAll(); }, "history")
+        );
+        if (!doc.isOverview) {
+          actions.append(btn("删除", "danger", () => {
             confirmModal("删除文档", `确认删除文档 ${doc.code}「${doc.title}」及其子文档？`, () => {
               rpc("doc.delete", { id: doc.id }).then(() => { state.docSelectedId = null; closeDrawer(); reloadBundle().then(renderAll); toast("文档已删除"); });
             }, true, "删除");
-          }, "trash")
-        );
+          }, "trash"));
+        }
         right.append(actions);
       }
 
+      // 编辑态只改文档基本信息；正文由 agent 在会话中总结写入（不提供手写 textarea）
       function renderDocEdit(right, doc) {
         const meta = el("div", "dps-meta-line");
-        meta.append(el("span", "dps-pcard-code", doc.code), el("span", "", "编辑中 · 保存后自动留版本"));
+        meta.append(el("span", "dps-pcard-code", doc.code), el("span", "", "编辑信息 · 正文由 agent 沟通后总结写入"));
         const box = el("div", "dps-doc-pad");
         box.append(meta);
         const form = el("div", "dps-form");
         const title = inputEl("text", "", doc.title);
-        const category = selectEl(Object.entries(L.docCat).map(([value, label]) => ({ value, label })), doc.category);
         const status = selectEl(Object.entries(L.doc).map(([value, label]) => ({ value, label })), doc.status);
-        const content = textareaEl("支持 Markdown 与 [[DOC-001]] / [[REQ-001]] / [[TASK-001]] 交叉引用", doc.content);
-        content.style.minHeight = "260px";
         const row = el("div", "dps-form-row");
-        row.append(fieldEl("标题", title), fieldEl("分类", category));
-        // 文档 ↔ 模块互链：模块页会以 chip 回显关联文档
-        const moduleSel = selectEl([{ value: "", label: "（未关联模块）" }, ...moduleTree().map(({ m, depth }) => ({ value: m.id, label: (depth ? "└ " : "") + m.name }))], doc.relatedModuleId || "");
-        const row2 = el("div", "dps-form-row");
-        row2.append(fieldEl("状态", status), fieldEl("关联模块", moduleSel));
-        form.append(row, row2, fieldEl("正文（Markdown）", content));
+        row.append(fieldEl("标题", title), fieldEl("状态", status));
+        form.append(row);
+        // 正文：只读预览 + 文档会话入口（与 agent 沟通后由它总结并 pm_update_doc 写入）
+        const bodyField = el("div", "dps-field");
+        bodyField.append(el("label", "", "正文（Markdown · 由 agent 总结写入）"));
+        const note = el("div", "dps-doc-ai-note");
+        note.append(icon("sparkles"), el("span", "", "正文不支持直接手写：和 agent 沟通后由它总结写入并自动留版"));
+        note.append(el("span", "dps-spacer"));
+        note.append(btn(doc.content ? "和 agent 沟通修改" : "和 agent 沟通撰写", "ai dps-btn-sm", () => startDocSession(doc), "sparkles"));
+        const preview = el("div", "dps-doc-view dps-doc-paper dps-doc-ro");
+        if (doc.content) {
+          preview.innerHTML = mdToHtml(doc.content, { hints: true });
+          const firstH1 = preview.firstElementChild;
+          if (firstH1 && firstH1.tagName === "H1" && firstH1.textContent.trim() === String(doc.title).trim()) firstH1.remove();
+        } else {
+          preview.append(el("div", "dps-muted dps-doc-ro-empty", "暂无正文：和 agent 沟通后由它总结写入。"));
+        }
+        bodyField.append(note, preview);
+        form.append(bodyField);
         box.append(form);
         const actions = el("div", "dps-dialog-actions");
         actions.append(
           btn("取消", "", () => { state.docMode = "read"; renderAll(); }),
-          btn("保存", "primary", () => {
-            rpc("doc.update", { id: doc.id, patch: { title: title.value, category: category.value, status: status.value, content: content.value, relatedModuleId: moduleSel.value || null } })
-              .then(() => { toast("已保存（自动留版本）"); state.docMode = "read"; reloadBundle().then(renderAll); })
+          btn("保存信息", "primary", () => {
+            rpc("doc.update", { id: doc.id, patch: { title: title.value, status: status.value } })
+              .then(() => { toast("已保存"); state.docMode = "read"; reloadBundle().then(renderAll); })
               .catch((e) => toast(e.message, true));
           })
         );
@@ -1473,29 +1829,17 @@ window.__ModuleLoader__.load({
         }).catch((e) => toast(e.message, true));
       }
 
-      function docForm(parent) {
-        formModal({
-          title: parent ? `新建子文档（${parent.code} 下）` : "新建文档",
-          fields: [
-            { key: "title", label: "标题", type: "text" },
-            { key: "category", label: "分类", type: "select", options: Object.entries(L.docCat).map(([value, label]) => ({ value, label })), value: "feature" }
-          ],
-          onSubmit: (v) => rpc("doc.create", { ...v, projectId: B().project.id, parentId: parent ? parent.id : null, content: "" })
-            .then(({ doc }) => { state.docSelectedId = doc.id; state.docMode = "edit"; reloadBundle().then(renderAll); toast("文档已创建"); })
-        });
-      }
-
       function bindXref(scope) {
         scope.querySelectorAll(".dps-xref").forEach((node) => {
           node.addEventListener("click", () => {
             const code = node.getAttribute("data-code") || "";
             if (code.startsWith("TASK-")) {
               const task = B().tasks.find((t) => t.code === code);
-              if (task) { openTaskDrawer(task.id); return; }
+              if (task) { openTaskDrawerV5(task.id); return; }
             }
             if (code.startsWith("REQ-")) {
-              const req = B().requirements.find((r) => r.code === code);
-              if (req) { requirementForm(req); return; }
+              toast("需求 / 拆分方案已移除：请改为在文档中维护规则与说明，在任务页管理任务");
+              return;
             }
             if (code.startsWith("DOC-")) {
               const doc = B().docs.find((x) => x.code === code);
@@ -1518,8 +1862,14 @@ window.__ModuleLoader__.load({
             d.append(el("h3", "", "从总览「功能清单」生成需求"));
             if (!data.doc) { d.append(el("p", "", "项目还没有总览文档。"), btn("关闭", "", closeDrawer)); return; }
             if (!data.checklist.length) {
-              d.append(el("p", "", "总览文档的「## 功能清单」下还没有条目。先在「功能清单」标题下按「- 功能名」逐条列出，再来一键生成需求。"));
-              d.append(btn("去编辑总览文档", "primary", () => { closeDrawer(); state.docSelectedId = data.doc.id; state.docMode = "edit"; goTab("docs"); }));
+              d.append(el("p", "", "总览文档的「## 功能清单」下还没有条目。和 agent 沟通后由它把功能清单总结进总览文档，再来一键生成需求。"));
+              d.append(btn("和 agent 沟通补充功能清单", "ai", () => {
+                closeDrawer();
+                state.docSelectedId = data.doc.id;
+                state.docMode = "read";
+                goTab("docs");
+                startDocSession(data.doc);
+              }, "sparkles"));
               return;
             }
             d.append(el("div", "dps-meta-line", "勾选要转成需求的条目（已关联的只展示不可选）；生成后把 [[REQ-00x]] 回写到总览对应条目。"));
@@ -2272,21 +2622,26 @@ window.__ModuleLoader__.load({
         if (data.projectReady) toast("所有阶段已完成 → 可把项目转入维护阶段");
         if (data.statusHint) toast(data.statusHint);
       }
-      // 发起审核：先落库（REV 记录 + 变更集快照），再到审核页；agent 在会话中用 /pm review REV-xxx 或 pm-review-* 技能继续分析
+      // 发起审核：先落库（REV 记录 + 变更集快照），再新建独立审核会话（不复用任务会话）
       function startReview(task, type, sessionIds) {
-        rpc("review.start", { projectId: B().project.id, taskId: task.id, type, sessionIds: sessionIds || [], mode: "fix", createdBy: "user" })
+        rpc("review.start", { projectId: B().project.id, taskId: task.id, type, sessionIds: sessionIds || [], createdBy: "user" })
           .then((res) => {
             state.selectedReviewId = res.review.id;
             const cs = res.changeSet || {};
             const scope = cs.available ? `${cs.stat}，HEAD ${cs.head}` : `变更集快照不可用（${cs.error || "未知原因"}）`;
-            toast(res.created ? `审核 ${res.review.code} 已落库（${scope}）→ 到审核详情点「发起审核会话」让 agent 分析` : `已有进行中的审核 ${res.review.code} → 到审核详情点「发起审核会话」`);
+            toast(res.created ? `审核 ${res.review.code} 已落库（${scope}），正在新建独立审核会话…` : `已有进行中的审核 ${res.review.code}，正在新建独立审核会话…`);
             reloadBundle().then(() => goTab("reviews"));
+            startSession({
+              kind: type === "sessions" ? "review-sessions" : "review",
+              reviewCode: res.review.code, taskCode: task.code, sessionIds: sessionIds || [],
+              toast: `正在新建审核会话（${res.review.code}）…`
+            });
           })
           .catch((e) => toast(e.message, true));
       }
-      // 选一个任务作为审核对象（叶子任务，未完成）
+      // 选一个任务作为审核对象（任务结束后也可审核）
       function pickTaskForReview(title, cb) {
-        const list = B().tasks.filter((t) => !taskChildren(t.id).length && !["done", "cancelled"].includes(t.status));
+        const list = B().tasks.filter((t) => t.status !== "cancelled" && !t.splitPending);
         if (!list.length) { toast("没有可审核的任务", true); return; }
         openDrawer((d) => {
           d.append(el("h3", "", title));
@@ -2886,11 +3241,8 @@ window.__ModuleLoader__.load({
         };
         syncReviewSelBtn();
         headActs.append(reviewSelBtn);
-        const planSessBtn = btn("发起规划会话", "ai dps-btn-sm", startPlanSession, "sparkles");
-        planSessBtn.title = "在绑定工作区新建规划会话并预填 plan.md 提示词";
-        headActs.append(planSessBtn);
         const generic = btn("新建会话", "ai dps-btn-sm", () => startSession({ kind: "custom", toast: "正在新建会话…" }), "sparkles");
-        generic.title = "按项目上下文新建会话：agent 先 pm_get_context，再按建议模式开始工作";
+        generic.title = "按项目上下文新建会话：agent 先 pm_get_context，再按你的诉求工作";
         headActs.append(generic);
         head.append(headActs);
         card.append(head);
@@ -2898,9 +3250,8 @@ window.__ModuleLoader__.load({
         if (!sessions.length) {
           const empty = el("div", "dps-empty");
           empty.append(el("strong", "", "还没有关联会话"),
-            el("div", "", "点上方「发起规划会话 / 新建会话」一键启动，或在对话中由 agent 自动登记，也可从下方本机工作区最近会话中关联。"));
+            el("div", "", "可在文档 / 任务 / 审核页一键发起会话，或在对话中由 agent 自动登记，也可从下方本机工作区最近会话中关联。"));
           const cta = el("div", "dps-empty-cta");
-          cta.append(btn("发起规划会话", "ai dps-btn-sm", startPlanSession, "sparkles"));
           cta.append(btn("新建会话", "dps-btn-sm", () => startSession({ kind: "custom", toast: "正在新建会话…" }), "sparkles"));
           empty.append(cta);
           card.append(empty);

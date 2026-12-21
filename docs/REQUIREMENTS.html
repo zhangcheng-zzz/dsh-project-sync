@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dsh-project-sync · 项目工作台 需求文档（v0.4 草案）</title>
+<title>dsh-project-sync · 项目工作台 需求文档（v0.5）</title>
 <style>
 :root{--bg:#f5f6fa;--panel:#fff;--ink:#1f2430;--muted:#667085;--line:#e6e8ef;--brand:#4f46e5;--brand-weak:#eef0ff;--ok:#17754c;--ok-weak:#e6f6ee;--warn:#a56207;--warn-weak:#fff4e0;--bad:#c73e37;--bad-weak:#fdeceb;--info:#1f6fb2;--info-weak:#e8f2fb}
 *{box-sizing:border-box}
@@ -13,7 +13,7 @@ body{margin:0;font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFa
 .hero-inner{max-width:1180px;margin:0 auto}
 .eyebrow{opacity:.85;font-size:13px;letter-spacing:.08em}
 .hero h1{margin:8px 0 10px;font-size:34px;line-height:1.25;font-weight:700}
-.lead{max-width:860px;font-size:16px;opacity:.95}
+.lead{max-width:900px;font-size:16px;opacity:.95}
 .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .meta span{background:rgba(255,255,255,.18);padding:4px 11px;border-radius:999px;font-size:12.5px}
 .layout{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;padding:28px 24px 80px}
@@ -21,52 +21,37 @@ nav.toc{position:sticky;top:16px;align-self:start;font-size:13px;background:var(
 nav.toc b{display:block;padding:0 8px 6px;color:var(--muted);font-size:12px;letter-spacing:.06em}
 nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 8px;border-radius:8px;line-height:1.4}
 nav.toc a:hover{background:var(--brand-weak);color:var(--brand)}
-nav.toc a.sub{padding-left:22px;font-size:12.5px}
 main{min-width:0}
 section{background:var(--panel);border-radius:16px;padding:26px 28px;margin-bottom:22px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 6px 16px rgba(16,24,40,.05)}
 h2{margin:0 0 6px;font-size:23px;line-height:1.3}
 h2 .num{color:var(--brand);margin-right:8px}
-h3{margin:28px 0 8px;font-size:17.5px}
-h4{margin:20px 0 6px;font-size:15px}
+h3{margin:26px 0 8px;font-size:17px}
 p{margin:8px 0}
 ul,ol{padding-left:1.4em;margin:6px 0}
 li{margin:3px 0}
 code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:#f0f1f6;padding:1px 6px;border-radius:6px}
-pre{background:#0f172a;color:#e2e8f0;padding:14px 16px;border-radius:12px;overflow:auto;font-size:12.5px;line-height:1.6}
-pre code{background:none;color:inherit;padding:0}
 table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0}
 th,td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}
 th{background:#f7f8fb;font-weight:600;color:#475467;white-space:nowrap}
 tbody tr:hover{background:#fafbfe}
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;line-height:1.6}
 .p0{background:var(--bad-weak);color:var(--bad)}.p1{background:var(--warn-weak);color:var(--warn)}.p2{background:var(--info-weak);color:var(--info)}
-.ok{background:var(--ok-weak);color:var(--ok)}.part{background:var(--warn-weak);color:var(--warn)}.miss{background:var(--bad-weak);color:var(--bad)}
+.ok{background:var(--ok-weak);color:var(--ok)}.part{background:var(--warn-weak);color:var(--warn)}
 .callout{border-left:4px solid var(--brand);background:var(--brand-weak);padding:10px 14px;border-radius:10px;margin:12px 0}
 .callout.warn{border-color:var(--warn);background:var(--warn-weak)}
 .callout.ok{border-color:var(--ok);background:var(--ok-weak)}
-.callout.bad{border-color:var(--bad);background:var(--bad-weak)}
 .callout b{display:block;margin-bottom:2px}
-.stages{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:14px 0}
-.stage{background:#f7f8fb;border:1px solid var(--line);border-radius:12px;padding:10px 11px}
-.stage b{display:block;color:var(--brand);font-size:13.5px}
-.stage span{font-size:12.5px;color:var(--muted);line-height:1.5;display:block}
 .flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:10px 0}
-.flow .node{background:#f7f8fb;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;flex:1 1 130px;min-width:120px}
+.flow .node{background:#f7f8fb;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;flex:1 1 150px;min-width:130px}
 .flow .node b{display:block;font-size:13px}
 .flow .node small{color:var(--muted);display:block;line-height:1.45}
-.flow .node.done{border-color:#b7e4c7;background:var(--ok-weak)}
 .flow .node.act{border-color:#c7d2fe;background:var(--brand-weak)}
-.flow .node.sys{border-color:#cbd5e1;background:#f1f5f9}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .card{background:#f7f8fb;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-.card h4{margin-top:0}
 .kv{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:13.5px;margin:8px 0}
 .kv dt{color:var(--muted)}.kv dd{margin:0}
-.diagram{width:100%;height:auto;margin:8px 0}
 .small{font-size:12.5px;color:var(--muted)}
-.tag{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:0 7px;font-size:12px;background:#fff;color:#475467;margin:1px 2px}
-details summary{cursor:pointer;color:var(--brand);font-weight:600}
-@media(max-width:960px){.layout{grid-template-columns:1fr}nav.toc{position:static}.stages{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.hero h1{font-size:26px}}
+@media(max-width:960px){.layout{grid-template-columns:1fr}nav.toc{position:static}.two{grid-template-columns:1fr}.hero h1{font-size:26px}}
 @media print{.hero{background:#1f2430}nav.toc{display:none}.layout{display:block}section{box-shadow:none;border:1px solid var(--line)}}
 </style>
 </head>
@@ -75,13 +60,13 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600}
 <header class="hero">
   <div class="hero-inner">
     <div class="eyebrow">dsh-project-sync · 项目工作台 · 需求文档</div>
-    <h1>以「功能模块」为流程单元的全栈项目管理闭环</h1>
-    <p class="lead">把"需求 → 功能拆分 → 确认 → 依赖排期 → 执行 → 审核 → 沉淀规范"做成 agent 与人共用同一份数据的工作流：拆分结果先确认再执行，模块依赖显式可见，两种审核自动更新状态与描述，需求变更同步文档，规范调整留痕，并根据会话内容自动识别「设计」还是「修复」。</p>
+    <h1>以「固定概览文档 + 其他文档 + 任务 + 审核」为核心的项目工作台</h1>
+    <p class="lead">一个项目 = 一篇固定的概览文档（项目简介 / 整体规则 / 文档索引）+ 若干自由格式、无分类的其他文档 + 任务（含任务记录）+ 审核。大多数任务直接按内置流程执行；只有少数大任务先拆分设计，人工审批通过后再由父任务按依赖排队分发执行。审核必须新建独立会话，不复用任务执行会话。</p>
     <div class="meta">
-      <span>版本 v0.4 · 已实现（0.4.0）</span>
-      <span>日期 2026-12-18</span>
-      <span>适用：插件 dsh-project-sync（当前 0.4.0）</span>
-      <span>性质：需求基线（第 12 节为 0.3.0 时期差距审核，v0.4 已逐项落地）</span>
+      <span>版本 v0.5 · 当前实现基线</span>
+      <span>日期 2026-12-21</span>
+      <span>适用：插件 dsh-project-sync</span>
+      <span>性质：最终预期基线（仅保留当前有效需求）</span>
     </div>
   </div>
 </header>
@@ -89,558 +74,210 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600}
 <div class="layout">
 <nav class="toc">
   <b>目录</b>
-  <a href="#s1">1 文档说明</a>
-  <a href="#s2">2 产品定位与目标</a>
-  <a href="#s3">3 用户与场景</a>
-  <a href="#s4">4 核心概念与设计原则</a>
-  <a href="#s5">5 端到端工作流</a>
-  <a class="sub" href="#s5-1">5.1 总览</a>
-  <a class="sub" href="#s5-2">5.2 设计模式</a>
-  <a class="sub" href="#s5-3">5.3 修复模式</a>
-  <a class="sub" href="#s5-4">5.4 审核子流程</a>
-  <a class="sub" href="#s5-5">5.5 状态联动规则</a>
-  <a href="#s6">6 功能需求</a>
-  <a class="sub" href="#s6-1">6.1 模式识别</a>
-  <a class="sub" href="#s6-2">6.2 功能拆分与确认</a>
-  <a class="sub" href="#s6-3">6.3 执行</a>
-  <a class="sub" href="#s6-4">6.4 审核</a>
-  <a class="sub" href="#s6-5">6.5 文档与规范</a>
-  <a class="sub" href="#s6-6">6.6 触发与自动化</a>
-  <a href="#s7">7 状态机</a>
-  <a href="#s8">8 数据模型</a>
-  <a href="#s9">9 Agent 接口设计</a>
-  <a href="#s10">10 工作台 UI 调整</a>
-  <a href="#s11">11 非功能需求</a>
-  <a href="#s12">12 现状差距分析</a>
-  <a href="#s13">13 路线图</a>
-  <a href="#s14">14 待确认问题</a>
-  <a href="#s15">附录 A 审核输出格式</a>
+  <a href="#s1">1 产品定位</a>
+  <a href="#s2">2 核心模型</a>
+  <a href="#s3">3 页面与职责</a>
+  <a href="#s4">4 工作流</a>
+  <a href="#s5">5 功能需求</a>
+  <a href="#s6">6 状态与规则</a>
+  <a href="#s7">7 数据模型</a>
+  <a href="#s8">8 Agent 接口</a>
+  <a href="#s9">9 文档维护约定</a>
+  <a href="#s10">10 非目标与范围</a>
 </nav>
 
 <main>
 
-<!-- ===================================================== -->
 <section id="s1">
-<h2><span class="num">1</span>文档说明</h2>
+<h2><span class="num">1</span>产品定位</h2>
+<p>给 DSH 项目工作区提供一个轻量项目管理工作台，让人与 agent 围绕同一份项目数据协作：文档（规则与说明）、任务（执行与记录）、审核（对提交内容的检查与裁决）。</p>
 <dl class="kv">
-  <dt>目的</dt><dd>把口头描述的工作流整理为可实施、可验收的需求基线；作为 v0.4+ 的开发依据，同时给出当前 0.3.0 的差距审核结论（第 12 节）。</dd>
-  <dt>读者</dt><dd>项目所有者（唯一人类用户）、实施与执行 agent、后续审核者。</dd>
-  <dt>范围</dt><dd>dsh-project-sync 插件：Host 服务（数据 + RPC + agent 工具）、工作台 UI（client.js）、agent 侧触发层（技能 / 斜杠命令 / 提示区 / 事件钩子）。不含 MySQL 迁移、多账号权限、甘特图。</dd>
-  <dt>写法约定</dt><dd>需求 ID 形如 <code>FR-R2</code>；优先级 P0（本版必须）/ P1（本版应有）/ P2（可延后）；每条需求附验收标准；"现状"均指 0.3.0 代码。</dd>
+  <dt>核心目标</dt><dd>项目结构清晰、轻量：概览短小、细节下沉到其他文档；任务为主流程单元；审核独立进行并留存结果；每个结果都落在自己的页面。</dd>
+  <dt>使用者</dt><dd>项目所有者（人）与在绑定工作区工作的 coding agent。</dd>
+  <dt>范围</dt><dd>插件后端（数据 + RPC + Agent 工具 / 技能 / 命令）、工作台 UI、playbooks 内置流程提示词。</dd>
+  <dt>不做</dt><dd>多账号权限、MySQL 迁移、甘特图 / 看板、需求 / 模块 / 阶段 / 规范独立实体、项目级拆分方案确认门。</dd>
 </dl>
-<h3>术语</h3>
+</section>
+
+<section id="s2">
+<h2><span class="num">2</span>核心模型</h2>
+<div class="two">
+  <div class="card">
+    <h3>概览文档（项目固定一篇）</h3>
+    <p>每个项目固定一篇，随需求增加或修改而变动，保持简短，只包含三类内容：</p>
+    <ul>
+      <li><b>项目简介</b>：一两句话说明项目是什么、当前目标；</li>
+      <li><b>项目规则</b>：所有任务共同遵守的整体规则；</li>
+      <li><b>文档索引</b>：列出其他文档名称 + 用途 / 读者（人 / AI）；需求或功能的细节不写进概览，由索引指向对应文档。</li>
+    </ul>
+    <p class="small">概览不堆细节、固定存在不可删除；流程提示词内置在插件 playbooks 与文档体系里，不需要用户反复手输。</p>
+  </div>
+  <div class="card">
+    <h3>其他文档</h3>
+    <p>项目的具体说明文档（含需求细节、维护 / 改数据记录等），格式与内容随项目自由决定，不强制固定章节，也没有分类；可以给人看，也可以给 AI 看。</p>
+    <p>文档页展示文档的名称、编号、状态、版本与更新时间；点击查看正文（Markdown）。</p>
+    <p>工作台不提供新建文档按钮：文档由 agent 在文档会话中通过 <code>pm_update_doc</code> 创建与维护；用户需要自定义文档时可直接放在工作区目录，不强制纳入工作台。</p>
+    <p>正文由 agent 通过文档会话沟通后总结、调用 <code>pm_update_doc</code> 写入并自动留版；用户不直接手写正文。</p>
+  </div>
+</div>
+<div class="callout"><b>不再存在的实体</b>：需求（REQ）、拆分方案（P）、功能模块（module）、阶段（phase）、独立规范（spec）不再出现在工作台页面与 agent 工具中；项目规则由概览 / 文档承载。</div>
+</section>
+
+<section id="s3">
+<h2><span class="num">3</span>页面与职责</h2>
 <table>
-<tr><th>术语</th><th>定义</th></tr>
-<tr><td>功能模块（垂直切片）</td><td>一个可独立交付、端到端可验证的功能单元，包含它所需的接口、库表、后端逻辑与前端界面。<strong>顶层任务与功能模块一一对应</strong>，子任务是切片内的步骤，不是"前端 / 后端"两半。</td></tr>
-<tr><td>拆分方案</td><td>设计模式下 agent 产出的结构化提案：需求（草稿，含验收标准）+ 模块（含依赖）+ 建议阶段 + 待确认问题。只有经用户确认的部分才进入执行。</td></tr>
-<tr><td>依赖</td><td>模块 / 任务之间的"必须先完成"关系；系统据此自动推导 <em>可开工（ready）</em> 与 <em>被阻塞（blocked）</em>。</td></tr>
-<tr><td>审核记录（REV）</td><td>一次审核的落库实体：审核对象（未提交代码 / 指定会话记录）、变更集快照、要求清单、逐条结论、findings、判定与裁决历史。</td></tr>
-<tr><td>会话纪要</td><td>与项目关联的 DSH 会话的结构化记录（讨论 / 决策 / 产出 / 模式 / 要求清单 / 关联审核）。</td></tr>
-<tr><td>工作模式</td><td><code>design</code>（设计 / 规划）或 <code>fix</code>（修复 / 迭代）。决定加载哪套流程与审核清单。</td></tr>
-<tr><td>规范条目</td><td>替代本地 agent 文件的项目级约定；每次修改留版并记录原因，来源可为人工、审核发现或阶段复盘。</td></tr>
-<tr><td>变更记录</td><td>需求或规范被修改时追加的条目（时间、修改人、原因、影响），并同步追加到关联文档，自动留版。</td></tr>
+  <thead><tr><th>页面</th><th>职责</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>概览</td><td>项目概况、主流程进度、待审批拆分、顶层任务、最近动态</td><td>统计卡片可点击跳到对应页；概览文档可预览</td></tr>
+    <tr><td>文档</td><td>展示概览与全部其他文档的列表与正文</td><td>不固定文档格式、没有分类；不提供新建文档入口（文档由 agent 在文档会话中创建与维护）；支持编辑信息、历史版本与回滚、删除（概览文档固定存在，不可删除）；正文由文档会话写入</td></tr>
+    <tr><td>任务</td><td>任务列表 / 任务树 / 任务记录 / 任务操作</td><td>任务创建只保留「和 agent 沟通」入口：agent 沟通后用 <code>pm_create_task</code> 落库（只写标题 + 说明，不选优先级 / 执行 / 审核 / 拆分）；执行 / 拆分设计 / 审核按需发起；未完成任务由人点「完成」确认（agent 不得自行置 done）；任务详情包含说明、交接、执行会话、审核记录、子任务</td></tr>
+    <tr><td>审核</td><td>审核记录列表与详情</td><td>审核对象为任务的提交内容（未提交代码或指定执行会话记录）；结果留在审核页；支持验收通过、打回、忽略意见；审核会话独立新建</td></tr>
+    <tr><td>会话</td><td>项目关联的会话纪要</td><td>可新建通用会话、查看会话摘要、从本机工作区关联会话、按所选会话发起审核</td></tr>
+    <tr><td>动态</td><td>全项目变更时间线</td><td>文档、任务、拆分审批、审核、会话等操作留痕</td></tr>
+  </tbody>
 </table>
 </section>
 
-<!-- ===================================================== -->
-<section id="s2">
-<h2><span class="num">2</span>产品定位与目标</h2>
-<p><strong>一句话定位：</strong>在 DSH 内，让人和 agent 围绕同一份项目数据工作——agent 负责起草、拆分、实现、审核与记录，人只在关键确认点做决定；流程单元是功能模块，不是技术层。</p>
-<h3>目标</h3>
+<section id="s4">
+<h2><span class="num">4</span>工作流</h2>
+<div class="flow">
+  <div class="node act"><b>① 概览 + 文档</b><small>文档会话与 agent 沟通，写入简短概览（规则 + 文档索引）与其他文档（可由 agent 新建）</small></div>
+  <div class="node act"><b>② 任务</b><small>和 agent 沟通创建任务（标题 + 说明）；执行 / 拆分设计 / 审核按需发起；人点「完成」确认</small></div>
+  <div class="node act"><b>③ 审核</b><small>任务结束后点「审核」→ 落库 REV → 新建独立审核会话 → 结论写回 → 人验收</small></div>
+</div>
+<h3>4.1 任务创建与按需执行</h3>
+<ol>
+  <li>任务页只保留「和 agent 沟通」入口：新建任务沟通会话（<code>playbooks/task.md</code> + pm-task 技能），agent 与用户沟通后调用 <code>pm_create_task</code> 落库（每条只写标题 + 说明，可一次多条；不选优先级 / 执行 / 审核 / 拆分）。</li>
+  <li>简单任务（如改问题）改完即可：不需要执行会话或审核，完成后由用户在工作台点「完成」确认。</li>
+  <li>需要 agent 执行时点「执行」：在绑定工作区新建执行会话，内置提示词（<code>playbooks/execute.md</code>）让 agent 读取任务说明、交接与概览 / 其他相关文档，认领并实现，写交接，设置为「待审核」后停止。</li>
+  <li>执行会话内不写审核报告，不替用户把任务置为 done；agent 不得自行置 done（<code>pm_update_task</code> 传入 done 会被拒绝），完成由用户点「完成」确认。</li>
+</ol>
+<h3>4.2 大任务拆分设计（少数）</h3>
+<ol>
+  <li>任务页对大任务点「拆分设计」：新建拆分设计会话，内置提示词（<code>playbooks/breakdown.md</code> + pm-split 技能），用户不需要手输拆分规则。</li>
+  <li>agent 读取任务与文档，输出拆分子任务（标题、说明、依赖顺序、风险 / 冲突调整说明），调用 <code>pm_break_down_tasks</code> 落库。</li>
+  <li>拆分结果进入「待审批」：子任务在审批通过前不可认领 / 不可执行，父任务作为总任务等待审批。</li>
+  <li>人工在任务页批准或打回：<br>
+    - 批准：子任务解禁，按依赖顺序排队逐个执行；父任务作为总任务自动汇总进度与状态；<br>
+    - 打回：必须填写意见，agent 按意见修订后重新落库（覆盖上一版待审批子任务）。</li>
+  <li>子任务数量较多时由父任务统一排队分发：依赖未完成的子任务显示为被阻塞，完成前置任务后自动可开工；顺序 / 冲突通过任务依赖调整。</li>
+</ol>
+<h3>4.3 审核</h3>
+<ol>
+  <li>任务结束（待审核 / 已完成 / 执行中且有交接记录）后，在任务行或任务详情点「审核」。</li>
+  <li>后端先落库审核记录 <code>REV</code>（未提交代码快照：HEAD、文件、+/-、diff 哈希；或指定执行会话记录）。</li>
+  <li>**审核会话必须新建**：在工作区新建一个独立审核会话（<code>playbooks/review.md</code> / <code>review-sessions.md</code>），绝不复用或续用任务执行会话。</li>
+  <li>agent 读取任务说明、交接、概览规则、其他相关文档与改动 / 执行会话记录，按五维清单（范围 / 符合度 / 规则 / 质量 / 文档）分析并调用 <code>pm_review_report</code> 提交结论。</li>
+  <li>审核通过 → 任务进入 / 保持待验收，由人在审核页或任务页确认完成；审核不通过 → 任务自动回到进行中（按项目策略）。审核结果保留在审核页。</li>
+</ol>
+</section>
+
+<section id="s5">
+<h2><span class="num">5</span>功能需求</h2>
 <table>
-<tr><th>ID</th><th>目标</th><th>衡量方式</th></tr>
-<tr><td>G1</td><td>以功能模块推进</td><td>顶层任务默认 <code>fullstack</code>；按层拆分必须标记原因并可见。</td></tr>
-<tr><td>G2</td><td>先确认后执行</td><td>草稿需求不能拆出可执行任务；确认 / 打回有记录。</td></tr>
-<tr><td>G3</td><td>依赖显式、状态自动推导</td><td>任一时刻能回答"现在能做什么、什么被谁阻塞"。</td></tr>
-<tr><td>G4</td><td>审核是流程节点</td><td>两种审核都能一键发起，结果自动写回任务状态、任务描述、会话纪要与活动流。</td></tr>
-<tr><td>G5</td><td>知识沉淀不丢失</td><td>需求变更同步文档；规范修改有原因与版本；审核发现可一键沉淀为规范。</td></tr>
-<tr><td>G6</td><td>模式自适应</td><td>会话开始时自动给出 design / fix 建议并记录，流程按模式切换。</td></tr>
+  <thead><tr><th>编号</th><th>需求</th><th>优先级</th><th>验收标准</th></tr></thead>
+  <tbody>
+    <tr><td>FR-DOC-1</td><td>概览文档固定存在且保持简短：项目简介 / 项目规则 / 文档索引</td><td><span class="badge p0">P0</span></td><td>新建项目自动生成唯一概览文档；模板含这三节；索引列出其他文档名称与用途；概览文档不可删除，不参与分类</td></tr>
+    <tr><td>FR-DOC-2</td><td>其他文档格式自由、无分类，文档页展示名称与相关信息</td><td><span class="badge p0">P0</span></td><td>文档没有分类字段；不提供新建文档按钮，文档由 agent 经 <code>pm_update_doc(code: "new")</code> 创建；文档页可查看 / 改信息 / 历史回滚 / 删除；不强制固定章节；正文由 agent 经 <code>pm_update_doc</code> 写入并留版；用户自定义文档可直接放在工作区目录</td></tr>
+    <tr><td>FR-DOC-3</td><td>文档会话只写文档</td><td><span class="badge p0">P0</span></td><td><code>playbooks/doc.md</code> 与 pm-doc 明确禁止在文档会话中生成拆分方案 / 任务；只要求写概览时写完即停</td></tr>
+    <tr><td>FR-TASK-1</td><td>任务创建与任务记录</td><td><span class="badge p0">P0</span></td><td>任务创建只保留「和 agent 沟通」入口：agent 经 <code>pm_create_task</code> 落库（只写标题 + 说明，可多条；默认 todo、P2；不选优先级 / 执行 / 审核 / 拆分）；任务页支持按需发起执行会话、拆分设计、审核、完成、重开；任务详情含说明、交接、执行会话、审核记录、子任务</td></tr>
+    <tr><td>FR-TASK-2</td><td>任务按需执行与人工完成</td><td><span class="badge p0">P0</span></td><td>需要 agent 执行时点「执行」新建执行会话并预填 <code>execute.md</code> 简短提示词（含任务号与项目号）；agent 按 pm-execute 流程执行并置 review；简单任务可直接完成，不强制执行 / 审核；完成（done）由用户在工作台点「完成」确认，agent 不得自行置 done（<code>pm_update_task</code> 拒绝 done）</td></tr>
+    <tr><td>FR-TASK-3</td><td>大任务拆分设计 + 人工审批</td><td><span class="badge p0">P0</span></td><td>拆分落库后父任务 splitStatus=pending，子任务 splitPending=true 且不可认领；人工可批准 / 打回（必填意见）；打回后 agent 修订覆盖旧待审批子任务；批准后子任务按依赖排队可执行；父任务自动汇总进度与状态</td></tr>
+    <tr><td>FR-TASK-4</td><td>拆分提示词内置</td><td><span class="badge p1">P1</span></td><td>拆分设计会话预填 <code>playbooks/breakdown.md</code>；任务详情 / 任务页一键发起，用户无需手输拆分规则</td></tr>
+    <tr><td>FR-TASK-5</td><td>任务依赖与环检测</td><td><span class="badge p1">P1</span></td><td>任务可声明 dependsOn；被未完成依赖阻塞时不可认领；环形依赖拒绝保存；可开工 / 被阻塞自动推导</td></tr>
+    <tr><td>FR-REVIEW-1</td><td>任务结束后的审核按钮</td><td><span class="badge p0">P0</span></td><td>任务状态为待审核 / 已完成（或进行中且有交接）时，任务行与任务详情提供「审核」按钮</td></tr>
+    <tr><td>FR-REVIEW-2</td><td>审核会话必须新建</td><td><span class="badge p0">P0</span></td><td>任务页审核按钮、审核页发起审核会话、<code>/pm review</code> 均新建独立审核会话，不向任务执行会话 followup / 复用其 sessionId</td></tr>
+    <tr><td>FR-REVIEW-3</td><td>审核对象与结果页</td><td><span class="badge p1">P1</span></td><td>支持未提交代码（git 快照）与指定会话记录两类；审核结果（变更集、五维 findings、要求核对、裁决记录）保留在审核页</td></tr>
+    <tr><td>FR-UI-1</td><td>页面收敛</td><td><span class="badge p0">P0</span></td><td>项目页签为 概览 / 文档 / 任务 / 审核 / 会话 / 动态；不显示拆分方案、需求、模块、阶段、规范页签</td></tr>
+    <tr><td>FR-AGENT-1</td><td>Agent 工具收敛</td><td><span class="badge p0">P0</span></td><td>工具集为 13 个：pm_list_projects / pm_get_context / pm_create_task / pm_update_task / pm_handoff / pm_link_session / pm_session_read / pm_set_dependencies / pm_break_down_tasks / pm_review_start / pm_review_report / pm_get_doc / pm_update_doc；不再注册需求 / 拆分方案 / 模块 / 阶段 / 规范工具</td></tr>
+    <tr><td>FR-AGENT-2</td><td>技能与命令</td><td><span class="badge p1">P1</span></td><td>技能：pm-task / pm-doc / pm-execute / pm-split / pm-review-diff / pm-review-sessions；<code>/pm</code> 命令：context / doc / execute / review / review-sessions / handoff；不包含 plan / confirm / reject / spec</td></tr>
+  </tbody>
 </table>
-<h3>非目标（本期不做）</h3>
+</section>
+
+<section id="s6">
+<h2><span class="num">6</span>状态与规则</h2>
+<table>
+  <thead><tr><th>对象</th><th>状态 / 字段</th><th>规则</th></tr></thead>
+  <tbody>
+    <tr><td>任务状态</td><td><code>todo / doing / review / done / cancelled</code></td><td>认领：todo/cancelled → doing；被依赖阻塞或拆分未审批时拒绝；agent 完工后置 review，不得自行置 done；done 由用户在工作台任务页 / 审核页点「完成」确认（可从未完成状态直接完成）；父任务由子任务自动汇总（全部完成 → review）</td></tr>
+    <tr><td>拆分状态</td><td><code>splitStatus: none / pending / approved / rejected</code></td><td>pm_break_down_tasks → pending；人工批准 → approved 并解除子任务 splitPending；人工打回 → rejected + splitRejectNote；再次提交覆盖上一版待审批子任务</td></tr>
+    <tr><td>审核状态</td><td><code>requested / running / passed / failed / closed / stale</code></td><td>同任务同类型进行中审核幂等；超过 30 分钟推导为 stale；通过 → 任务进入待验收；不通过 → 按策略自动回到 doing；验收 / 打回 / 忽略意见由人裁决</td></tr>
+    <tr><td>会话</td><td>执行 / 审核 / 拆分设计 / 文档 / 任务沟通 / 通用</td><td>每次一键发起都新建独立会话并登记项目会话纪要；审核会话不复用任务执行会话；执行会话记入任务 sessionIds 供按记录审核</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="s7">
+<h2><span class="num">7</span>数据模型</h2>
+<p>本地 JSON 存储，<code>schemaVersion: 6</code>。活跃实体：<code>projects</code>、<code>docs</code>、<code>docRevisions</code>、<code>tasks</code>、<code>reviews</code>、<code>projectSessions</code>、<code>activity</code>、<code>bindings</code>、<code>workspaces</code>、<code>users</code>。</p>
+<table>
+  <thead><tr><th>实体</th><th>主要字段</th></tr></thead>
+  <tbody>
+    <tr><td>doc</td><td><code>code</code>（DOC-xxx）、<code>title</code>、<code>isOverview</code>（项目固定概览文档为 true，其余 false）、<code>content</code>、<code>status</code>（draft/published）、<code>version</code>；没有分类字段；每次保存写 docRevisions（上限 50）</td></tr>
+    <tr><td>task</td><td><code>code</code>、<code>title</code>、<code>detail</code>、<code>kind</code>、<code>priority</code>、<code>status</code>、<code>progress</code>、<code>parentTaskId</code>、<code>level</code>（最多 3 级）、<code>dependsOn</code>、<code>splitStatus</code>、<code>splitNote</code>、<code>splitRejectNote</code>、<code>splitPending</code>、<code>handoffs[]</code>、<code>sessionIds[]</code>、<code>reviewBlocks[]</code></td></tr>
+    <tr><td>review</td><td><code>code</code>（REV-xxx）、<code>type</code>（working-tree / sessions / commit-range 预留）、<code>taskId</code>、<code>status</code>、<code>verdict</code>、<code>conformance</code>、<code>sessionIds</code>、<code>changeSet</code>、<code>findings[]</code>、<code>expectations[]</code>、<code>summary</code>、<code>decisions[]</code></td></tr>
+    <tr><td>兼容数据</td><td>旧 v4 的 <code>requirements / modules / phases / specs / proposals</code> 保留在 JSON 文件中但不再读写，也不暴露给 UI / agent</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="s8">
+<h2><span class="num">8</span>Agent 接口</h2>
+<h3>8.1 工具（13 个）</h3>
+<table>
+  <thead><tr><th>工具</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>pm_list_projects</code></td><td>列出本设备绑定项目，标出当前工作区对应项目</td></tr>
+    <tr><td><code>pm_get_context</code></td><td>项目状态、概览与其他文档清单、任务（可开工 / 被阻塞 / 待审批拆分）、我的任务、交接、未关闭审核、最近动态</td></tr>
+    <tr><td><code>pm_create_task</code></td><td>创建任务（标题 + 说明，可一次多条）：默认 todo、P2；不选执行 / 审核 / 拆分流程；与用户沟通后落库</td></tr>
+    <tr><td><code>pm_update_task</code></td><td>认领 / 改状态 / 进度 / 说明 / 优先级 / 依赖，可带交接；完工置 review（传入 done 会被拒绝，完成由用户点「完成」）</td></tr>
+    <tr><td><code>pm_handoff</code></td><td>写任务交接记录</td></tr>
+    <tr><td><code>pm_break_down_tasks</code></td><td>大任务拆分设计落库：子任务待人工审批，note 写顺序 / 冲突说明</td></tr>
+    <tr><td><code>pm_set_dependencies</code></td><td>设置任务依赖（环检测），调整执行顺序 / 冲突</td></tr>
+    <tr><td><code>pm_review_start</code></td><td>发起审核并落库（working-tree 快照 / sessions 指定会话），幂等</td></tr>
+    <tr><td><code>pm_review_report</code></td><td>提交审核结论（verdict / conformance / findings / expectations / summary），联动任务状态</td></tr>
+    <tr><td><code>pm_get_doc</code> / <code>pm_update_doc</code></td><td>读文档清单 / 正文；整篇写入或追加（自动留版）；<code>code: "new"</code> 新建文档（无分类）</td></tr>
+    <tr><td><code>pm_link_session</code> / <code>pm_session_read</code></td><td>关联会话纪要 / 有界读取会话内容</td></tr>
+  </tbody>
+</table>
+<h3>8.2 运行时技能与 Playbooks</h3>
+<table>
+  <thead><tr><th>技能</th><th>Playbook</th><th>场景</th></tr></thead>
+  <tbody>
+    <tr><td><code>pm-task</code></td><td><code>playbooks/task.md</code></td><td>和 agent 沟通创建任务：整理成标题 + 说明并用 pm_create_task 落库，不执行 / 不拆分</td></tr>
+    <tr><td><code>pm-doc</code></td><td><code>playbooks/doc.md</code></td><td>写 / 改概览与文档（含新建）；只更新目标文档，不生成方案或任务</td></tr>
+    <tr><td><code>pm-execute</code></td><td><code>playbooks/execute.md</code></td><td>直接执行普通任务，写交接并置 review，不自行审核</td></tr>
+    <tr><td><code>pm-split</code></td><td><code>playbooks/breakdown.md</code></td><td>大任务拆分设计，落库待审批，不执行子任务</td></tr>
+    <tr><td><code>pm-review-diff</code></td><td><code>playbooks/review.md</code></td><td>独立审核会话：未提交代码审核</td></tr>
+    <tr><td><code>pm-review-sessions</code></td><td><code>playbooks/review-sessions.md</code></td><td>独立审核会话：按执行会话记录审核</td></tr>
+    <tr><td>（通用）</td><td><code>playbooks/custom.md</code></td><td>通用会话入口</td></tr>
+  </tbody>
+</table>
+<h3>8.3 斜杠命令</h3>
+<p><code>/pm context</code> · <code>/pm doc [DOC]</code> · <code>/pm execute [TASK]</code> · <code>/pm review [TASK|REV]</code>（落库并**新建**独立审核会话，不向当前会话 followup）· <code>/pm review-sessions &lt;会话id…&gt;</code>（同样新建独立审核会话）· <code>/pm handoff &lt;TASK&gt; &lt;文本&gt;</code>。</p>
+<h3>8.4 系统提示区</h3>
+<p>简述项目工作台地址与流程入口：无需求 / 模块 / 阶段；固定一篇简短的概览文档 + 其他文档自由格式、无分类；任务创建与 agent 沟通完成（pm_create_task），执行 / 拆分 / 审核按需发起，完成由用户点「完成」确认；审核会话必须新建；agent 不自行置 done。</p>
+</section>
+
+<section id="s9">
+<h2><span class="num">9</span>文档维护约定</h2>
 <ul>
-<li>多账号与权限体系（仍为单用户 admin，结构预留）；</li>
-<li>MySQL / HTTP API 存储切换（保持本地 JSON，schema 升级带迁移）；</li>
-<li>甘特图、看板拖拽、工时统计报表；</li>
-<li>自动提交代码 / 自动修复（审核给出 findings，修复由人或 agent 另行执行）。</li>
+  <li>不生成 <code>plan.md</code>；流程提示词只放在插件内置 playbooks / 技能中，不新增项目级 plan 文件。</li>
+  <li>每次用户提出的需求点、当前存在的问题或偏离方向记录到本文档；每次改动或讨论有结果后更新本文档。</li>
+  <li>文档只体现项目的最终预期：不记录中间修改过程；已处理完成的问题直接删除。</li>
+  <li>工作台不提供新建文档入口：文档由 agent 沟通创建与维护；用户自定义文档可直接放入工作区目录，不强制纳入工作台。</li>
 </ul>
 </section>
 
-<!-- ===================================================== -->
-<section id="s3">
-<h2><span class="num">3</span>用户与场景</h2>
-<h3>角色</h3>
-<table>
-<tr><th>角色</th><th>职责</th><th>主要入口</th></tr>
-<tr><td>项目所有者（人）</td><td>提供材料、确认 / 打回拆分方案、验收、裁决审核意见、维护规范。</td><td>工作台 UI、斜杠命令</td></tr>
-<tr><td>执行 agent</td><td>识别模式、起草文档、生成拆分方案、领取任务、实现、提验收前自审、写交接。</td><td>会话（技能 + 工具）</td></tr>
-<tr><td>审核 agent</td><td>按固定清单审核改动 / 对照会话记录，产出 findings 与判定，写回系统。</td><td>会话或子代理（技能 + 工具）</td></tr>
-<tr><td>工作台</td><td>展示与操作所有实体；提供确定性入口（按钮 → 落库 → 启动 agent）。</td><td>侧栏「项目工作台」</td></tr>
-</table>
-<h3>场景</h3>
-<table>
-<tr><th>场景</th><th>模式</th><th>描述</th></tr>
-<tr><td>S1 项目初期立项</td><td>design</td><td>拿到需求文档 / 原型，agent 起草总览并给出拆分方案；所有者逐条确认或打回调整；确认后自动排出依赖顺序与阶段。</td></tr>
-<tr><td>S2 执行期实现</td><td>fix / design</td><td>agent 从"可开工"列表领取功能模块，先读需求、文档与规范，端到端实现，提验收前触发审核。</td></tr>
-<tr><td>S3 代码审核</td><td>两者</td><td>针对当前未提交代码：检查是否有额外问题、是否符合任务 / 需求描述；结果自动联动任务状态与描述。</td></tr>
-<tr><td>S4 按会话审核</td><td>两者</td><td>所有者指定若干会话记录，agent 读取其内容，逐条核对改动是否符合这些会话里的要求。</td></tr>
-<tr><td>S5 需求变更</td><td>两者</td><td>调整需求时同步修改关联文档并留变更记录；相关任务显示"需求已变更"。</td></tr>
-<tr><td>S6 规范沉淀</td><td>fix</td><td>审核发现根因是约定缺失 → 一键沉淀为规范条目（带原因与来源），下次执行前被读取。</td></tr>
-<tr><td>S7 换设备续作</td><td>两者</td><td>新会话 <code>pm_get_context</code> 得到项目、模式建议、可开工任务、最近交接、未关闭审核。</td></tr>
-</table>
-</section>
-
-<!-- ===================================================== -->
-<section id="s4">
-<h2><span class="num">4</span>核心概念与设计原则</h2>
-<h3>4.1 两种工作模式</h3>
-<div class="two">
-  <div class="card">
-    <h4>design · 设计 / 规划</h4>
-    <p>适用：项目初期、新功能迭代、根据需求文档 / 原型做功能拆分。</p>
-    <ul>
-      <li>输入：需求文档、原型、口述；</li>
-      <li>产出：总览文档 → 拆分方案（需求 + 模块 + 依赖 + 阶段建议）→ 经确认 → 功能模块任务；</li>
-      <li>审核侧重：范围完整、切片端到端、与需求 / 文档一致。</li>
-    </ul>
-  </div>
-  <div class="card">
-    <h4>fix · 修复 / 迭代</h4>
-    <p>适用：执行期与维护期，处理报错、缺陷、审核意见、小调整。</p>
-    <ul>
-      <li>输入：问题现象、报错、审核 findings；</li>
-      <li>产出：关联到需求 / 任务的修复 → 审核 → 沉淀规范（如需要）；</li>
-      <li>审核侧重：根因是否解决、影响面、回归风险、是否需要补规范。</li>
-    </ul>
-  </div>
-</div>
-<p class="small">模式由会话内容自动识别（6.1），可手动切换；识别结果写入会话记录，供后续参考。</p>
-
-<h3>4.2 设计原则</h3>
-<table>
-<tr><th>#</th><th>原则</th><th>含义与落地</th></tr>
-<tr><td>1</td><td>功能模块即流程单元</td><td>顶层任务 = 功能模块（默认 <code>fullstack</code>）；子任务按"步骤"拆（接口设计 → 库表 → 后端 → 前端 → 联调自测），<strong>不按前端 / 后端拆成两个顶层任务</strong>。向导与技能都提示；确需按层拆分时必须标记 <code>split: by-layer</code> 并填写原因。</td></tr>
-<tr><td>2</td><td>先确认后执行</td><td>拆分方案全部以草稿 / 规划态落库；只有 <code>confirmed</code> 的需求才能拆出任务；打回必须附意见，agent 按意见重新生成并保留版本。</td></tr>
-<tr><td>3</td><td>依赖显式化</td><td>模块与任务都可声明 <code>dependsOn</code>；环形依赖拒绝保存；<em>ready / blocked</em> 由系统推导，不手工维护。</td></tr>
-<tr><td>4</td><td>审核是流程节点，不是聊天</td><td>审核必须先落库（REV 记录 + 变更集快照），再分析；结论写回审核记录、任务状态、任务描述、会话纪要与活动流——全部自动。</td></tr>
-<tr><td>5</td><td>人只在关键确认点</td><td>确认拆分、验收通过、打回、裁决审核条目、复核规范变更由人完成；agent 不能自验收。</td></tr>
-<tr><td>6</td><td>规范先行、变更留痕</td><td>执行前必须读取启用规范；规范修改必填原因并留版；审核发现可沉淀为规范。</td></tr>
-<tr><td>7</td><td>渐进披露</td><td>系统提示区只放 ≤10 行"知道有这套流程"；具体步骤放在按需加载的技能里，避免每轮都占上下文。</td></tr>
-</table>
-</section>
-
-<!-- ===================================================== -->
-<section id="s5">
-<h2><span class="num">5</span>端到端工作流</h2>
-
-<h3 id="s5-1">5.1 总览</h3>
-<div class="stages">
-  <div class="stage"><b>A 立项与上下文</b><span>新建项目 · 绑定工作区 · 材料入库 · 起草总览</span></div>
-  <div class="stage"><b>B 拆分与确认</b><span>拆分方案 · 逐条确认 / 打回 · 变更记录</span></div>
-  <div class="stage"><b>C 依赖与排期</b><span>模块 / 任务依赖 · ready / blocked · 阶段里程碑</span></div>
-  <div class="stage"><b>D 执行</b><span>领取可开工任务 · 读规范 · 端到端实现 · 交接</span></div>
-  <div class="stage"><b>E 审核</b><span>未提交代码审核 / 按会话记录审核 · 自动联动</span></div>
-  <div class="stage"><b>F 沉淀</b><span>需求变更同步文档 · 规范留版 · 阶段复盘</span></div>
-</div>
-
-<h3 id="s5-2">5.2 设计模式（design）</h3>
-<table>
-<tr><th>#</th><th>步骤</th><th>执行者</th><th>输入</th><th>动作</th><th>产出 / 状态变化</th><th>入口</th></tr>
-<tr><td>D0</td><td>识别模式</td><td>agent</td><td>会话首条消息、项目状态</td><td><code>pm_get_context</code> 读取 <code>suggestedMode</code> 与信号，确认为 design</td><td>会话记录 <code>mode=design</code></td><td>自动 / <code>/pm plan</code></td></tr>
-<tr><td>D1</td><td>材料入库</td><td>agent</td><td>需求文档 / 原型 / 口述</td><td>阅读材料，起草总览：背景、目标、范围（做 / 不做）、功能清单、术语、里程碑草案</td><td>总览文档留版</td><td><code>pm_update_doc</code></td></tr>
-<tr><td>D2</td><td>生成拆分方案</td><td>agent</td><td>总览 + 材料</td><td>输出结构化方案：需求（草稿，含验收标准）+ 模块（含依赖）+ 建议阶段 + 待确认问题；一次事务落库</td><td><code>REQ draft ×N</code>、模块 <code>planned</code>、<code>proposalId</code></td><td><code>pm_propose_plan</code></td></tr>
-<tr><td>D3</td><td>确认 / 调整</td><td>人</td><td>方案视图</td><td>逐条确认、编辑、合并、删除、改依赖；或整体 / 单条打回并填写意见</td><td><code>REQ confirmed</code> 或 <code>rejected</code>（附意见）</td><td>UI 按钮 / <code>/pm confirm</code></td></tr>
-<tr><td>D4</td><td>重新生成</td><td>agent</td><td>打回意见</td><td>按意见修订方案，保留上一版本与变更记录</td><td>方案新版本</td><td><code>pm_propose_plan(revise)</code></td></tr>
-<tr><td>D5</td><td>排期</td><td>人 + agent</td><td>依赖拓扑 + 优先级</td><td>生成阶段里程碑建议；模块按拓扑排序得到 ready 顺序</td><td>phases；模块 ready / blocked</td><td><code>pm_plan_phases</code></td></tr>
-<tr><td>D6</td><td>拆任务</td><td>agent</td><td>已确认需求</td><td>每个功能模块一个顶层任务（<code>fullstack</code>），子任务按步骤；任务继承模块依赖</td><td><code>TASK ×N</code></td><td><code>pm_break_down_tasks</code></td></tr>
-<tr><td>D7</td><td>进入执行</td><td>—</td><td>—</td><td>切换到执行流程（5.3 的 F2–F6 同样适用）</td><td>—</td><td>—</td></tr>
-</table>
-
-<h3 id="s5-3">5.3 修复 / 迭代模式（fix）</h3>
-<table>
-<tr><th>#</th><th>步骤</th><th>执行者</th><th>输入</th><th>动作</th><th>产出 / 状态变化</th><th>入口</th></tr>
-<tr><td>F0</td><td>识别模式</td><td>agent</td><td>会话内容、进行中任务、最近交接</td><td>判定为 fix；若同时存在 design 信号且无法区分，用一次 <code>ask_user_question</code> 确认</td><td>会话记录 <code>mode=fix</code></td><td>自动</td></tr>
-<tr><td>F1</td><td>定位归属</td><td>agent</td><td>问题现象 / 报错 / 审核意见</td><td>挂到现有任务；或新建 <code>kind=fix</code> 需求 + 任务，关联来源审核记录</td><td>REQ / TASK 关联 <code>sourceReviewId</code></td><td><code>pm_update_task</code> / <code>pm_create_requirements</code></td></tr>
-<tr><td>F2</td><td>读规范与描述</td><td>agent</td><td>任务、需求、关联文档、启用规范</td><td><code>pm_get_context</code> 一次取回；技能要求"先读后做"</td><td>—</td><td><code>pm_get_context</code></td></tr>
-<tr><td>F3</td><td>领取与修复</td><td>agent</td><td>—</td><td><code>claim</code>（依赖阻塞时拒绝）→ 修改代码 → 写交接（根因 / 改动 / 自测）</td><td>TASK <code>doing</code>，handoff</td><td><code>pm_update_task</code></td></tr>
-<tr><td>F4</td><td>审核</td><td>agent</td><td>未提交代码 / 指定会话</td><td>见 5.4；提验收前必须有一次审核记录（可配置为仅提示）</td><td>REV 记录；任务联动</td><td><code>/pm review</code> / 按钮</td></tr>
-<tr><td>F5</td><td>沉淀</td><td>agent → 人复核</td><td>审核 findings</td><td>根因属于约定缺失时，新增 / 修订规范条目（原因、来源审核）</td><td>规范新版本</td><td><code>pm_update_spec</code></td></tr>
-<tr><td>F6</td><td>提验收 / 验收</td><td>agent → 人</td><td>—</td><td>审核通过后 <code>status: review</code>；人验收通过 → <code>done</code></td><td>任务状态流转</td><td><code>pm_update_task</code> / UI</td></tr>
-</table>
-
-<h3 id="s5-4">5.4 审核子流程</h3>
-<svg class="diagram" viewBox="0 0 1040 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="审核闭环流程图">
-  <defs>
-    <marker id="ar" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#98a2b3"/></marker>
-    <marker id="arg" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#17754c"/></marker>
-    <marker id="arr" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c73e37"/></marker>
-  </defs>
-  <g font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="13">
-    <rect x="10" y="100" width="130" height="52" rx="10" fill="#eef0ff" stroke="#4f46e5"/><text x="75" y="122" text-anchor="middle" font-weight="600">发起审核</text><text x="75" y="141" text-anchor="middle" fill="#667085" font-size="11.5">按钮 / /pm review</text>
-    <rect x="170" y="100" width="150" height="52" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/><text x="245" y="122" text-anchor="middle" font-weight="600">pm_review_start</text><text x="245" y="141" text-anchor="middle" fill="#667085" font-size="11.5">REV 落库 · 快照变更集</text>
-    <rect x="350" y="100" width="160" height="52" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/><text x="430" y="122" text-anchor="middle" font-weight="600">agent 读取与核对</text><text x="430" y="141" text-anchor="middle" fill="#667085" font-size="11.5">描述 + 规范 + diff / 会话</text>
-    <rect x="540" y="100" width="160" height="52" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/><text x="620" y="122" text-anchor="middle" font-weight="600">pm_review_report</text><text x="620" y="141" text-anchor="middle" fill="#667085" font-size="11.5">findings · 符合度 · 摘要</text>
-    <rect x="730" y="100" width="120" height="52" rx="10" fill="#fff4e0" stroke="#a56207"/><text x="790" y="122" text-anchor="middle" font-weight="600">判定</text><text x="790" y="141" text-anchor="middle" fill="#667085" font-size="11.5">passed / failed</text>
-    <rect x="880" y="20" width="150" height="52" rx="10" fill="#e6f6ee" stroke="#17754c"/><text x="955" y="42" text-anchor="middle" font-weight="600">通过</text><text x="955" y="61" text-anchor="middle" fill="#667085" font-size="11.5">任务停留 review · 可验收</text>
-    <rect x="880" y="180" width="150" height="52" rx="10" fill="#fdeceb" stroke="#c73e37"/><text x="955" y="202" text-anchor="middle" font-weight="600">不通过</text><text x="955" y="221" text-anchor="middle" fill="#667085" font-size="11.5">任务回 doing · 生成待修复项</text>
-    <line x1="140" y1="126" x2="168" y2="126" stroke="#98a2b3" stroke-width="1.5" marker-end="url(#ar)"/>
-    <line x1="320" y1="126" x2="348" y2="126" stroke="#98a2b3" stroke-width="1.5" marker-end="url(#ar)"/>
-    <line x1="510" y1="126" x2="538" y2="126" stroke="#98a2b3" stroke-width="1.5" marker-end="url(#ar)"/>
-    <line x1="700" y1="126" x2="728" y2="126" stroke="#98a2b3" stroke-width="1.5" marker-end="url(#ar)"/>
-    <path d="M850,110 L878,60" stroke="#17754c" stroke-width="1.5" fill="none" marker-end="url(#arg)"/>
-    <path d="M850,142 L878,196" stroke="#c73e37" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
-    <path d="M880,206 L20,206 L20,156" stroke="#c73e37" stroke-width="1.2" fill="none" stroke-dasharray="4 3" marker-end="url(#arr)"/>
-    <text x="450" y="222" text-anchor="middle" fill="#c73e37" font-size="11.5">修复后再次发起（同一任务生成新的 REV，历史可追溯）</text>
-    <text x="955" y="12" text-anchor="middle" fill="#667085" font-size="11.5">自动写回任务描述 / 会话纪要 / 活动</text>
-  </g>
-</svg>
-
-<h4>流程 A · 未提交代码审核（working-tree）</h4>
-<table>
-<tr><th>#</th><th>步骤</th><th>执行者</th><th>说明</th></tr>
-<tr><td>R1</td><td>发起</td><td>人 / agent</td><td><code>pm_review_start({ type: 'working-tree', taskCode })</code>：创建 <code>REV-xxx</code>（<code>requested → running</code>），在 Host 侧执行 <code>git status --porcelain</code> 与 <code>git diff HEAD</code> 统计，记录文件列表、增删行数、diff 哈希与 HEAD 引用作为变更集快照。同一任务同一 diff 哈希已有 running 记录时返回该记录（幂等）。</td></tr>
-<tr><td>R2</td><td>读取描述</td><td>agent</td><td>任务 <code>detail</code> + 交接记录、需求 <code>detail</code> + 验收标准、关联文档段落、启用规范、（若有）关联会话纪要的要求清单。</td></tr>
-<tr><td>R3</td><td>读取改动</td><td>agent</td><td>通过 shell 执行 <code>git status</code> / <code>git diff</code>（含未跟踪文件），按快照核对范围一致。</td></tr>
-<tr><td>R4</td><td>分析</td><td>agent</td><td>按固定五维清单（6.4 FR-R4）逐项检查；每条 finding 带严重级别、分类、文件 / 行、说明与建议。</td></tr>
-<tr><td>R5</td><td>报告</td><td>agent</td><td><code>pm_review_report({ code, verdict, conformance, findings, summary, docSyncNeeded, specSuggestions })</code> → <code>running → passed | failed</code>。</td></tr>
-<tr><td>R6</td><td>联动</td><td>系统</td><td>按 5.5 规则自动更新任务状态 / 描述、会话纪要、活动流；提出文档同步与规范沉淀建议。</td></tr>
-<tr><td>R7</td><td>裁决</td><td>人</td><td>验收通过 / 打回 / 忽略某条意见 / 采纳规范建议；记录裁决人。</td></tr>
-</table>
-
-<h4>流程 B · 按会话记录审核（sessions）</h4>
-<table>
-<tr><th>#</th><th>步骤</th><th>执行者</th><th>说明</th></tr>
-<tr><td>S1</td><td>选择会话</td><td>人</td><td>会话页多选：已关联纪要，或工作区最近会话（未关联的自动关联到项目，保证可追溯）；也可 <code>/pm review-sessions &lt;id…&gt;</code>。</td></tr>
-<tr><td>S2</td><td>发起</td><td>系统</td><td><code>pm_review_start({ type: 'sessions', sessionIds, taskCode? })</code>；同时记录变更集快照（与流程 A 相同），便于对照。</td></tr>
-<tr><td>S3</td><td>读取</td><td>agent</td><td><code>pm_session_read(sessionId, { maxMessages, maxChars })</code> 有界读取每个会话的用户 / 助手文本消息（工具调用只返回名称），并附上已关联纪要。</td></tr>
-<tr><td>S4</td><td>抽取要求</td><td>agent</td><td>从会话内容抽取"要求清单（expectations）"：用户消息优先，助手承诺 / 决策作为补充，每条标注来源（会话 id、序号、角色）。</td></tr>
-<tr><td>S5</td><td>逐条核对</td><td>agent</td><td>对改动逐条判定 <code>met | partial | unmet | not-applicable</code>，给出证据（文件 / 行 / 说明）；再执行五维清单补充 findings。</td></tr>
-<tr><td>S6</td><td>报告 + 联动</td><td>agent / 系统</td><td><code>pm_review_report</code> 携带 <code>expectations[]</code>；联动规则同流程 A，并把结论追加到相关会话纪要的 <code>outputs</code>。</td></tr>
-</table>
-
-<h3 id="s5-5">5.5 审核结果的状态联动规则（自动）</h3>
-<table>
-<tr><th>事件</th><th>审核记录</th><th>任务状态</th><th>任务描述</th><th>会话纪要</th><th>活动流</th></tr>
-<tr><td>审核通过（passed）</td><td><code>passed</code></td><td>不变（保持 review）并提示"可验收"</td><td>追加"审核通过 · REV-xxx · 摘要"</td><td><code>outputs</code> 追加结论</td><td>记录</td></tr>
-<tr><td>审核不通过（failed）</td><td><code>failed</code></td><td><code>review → doing</code>（自动；可配置为仅提示）</td><td>追加"审核意见"块（findings 列表）</td><td><code>outputs</code> 追加结论</td><td>记录</td></tr>
-<tr><td>用户验收通过</td><td><code>closed</code></td><td><code>review → done</code></td><td>—</td><td>—</td><td>记录</td></tr>
-<tr><td>用户打回</td><td><code>changes_requested → closed</code></td><td><code>review → doing</code></td><td>追加打回意见</td><td>—</td><td>记录</td></tr>
-<tr><td>用户忽略某条 finding</td><td>该条 <code>ignored</code>（记录裁决人）</td><td>不变</td><td>—</td><td>—</td><td>记录</td></tr>
-<tr><td>采纳规范建议</td><td>该条 <code>applied</code></td><td>不变</td><td>—</td><td>—</td><td>记录 + 规范新版本</td></tr>
-<tr><td>审核超时 / 发起后无报告</td><td><code>stale</code></td><td>不变</td><td>—</td><td>—</td><td>记录</td></tr>
-<tr><td>任务在审核期间被改动（diff 哈希变化）</td><td>标记 <code>outdated</code>，提示重新发起</td><td>不变</td><td>—</td><td>—</td><td>记录</td></tr>
-</table>
-<div class="callout"><b>设计决策：哪些"自动"，哪些"人确认"</b>审核记录自身的状态流转与它引发的任务回退（failed → doing）是自动的；<code>done</code>（验收通过）与"忽略 finding"保留为人的动作。这与现有"阶段 / 项目状态只提示、一键确认"的哲学一致，也符合"授予权威的动作只能由人完成"的宿主约定。</div>
-</section>
-
-<!-- ===================================================== -->
-<section id="s6">
-<h2><span class="num">6</span>功能需求</h2>
-
-<h3 id="s6-1">6.1 模式识别与会话关联（MODE）</h3>
-<table>
-<tr><th>ID</th><th>需求</th><th>优先级</th><th>描述</th><th>验收标准</th></tr>
-<tr><td>FR-M1</td><td>工作模式定义</td><td><span class="badge p0">P0</span></td><td>会话记录增加 <code>mode: design | fix</code>（预留 <code>chore</code>）；项目设置可指定默认模式（creating → design，maintaining → fix）。</td><td>存储 schema 升级并迁移旧记录（<code>mode=null</code>）；UI 与工具均能读写。</td></tr>
-<tr><td>FR-M2</td><td>模式建议</td><td><span class="badge p0">P0</span></td><td><code>pm_get_context</code> 返回 <code>suggestedMode</code> 与 <code>signals</code>：项目状态、进行中任务与最近交接、最近会话模式、用户首条消息关键词（报错 / 修复 / bug vs 新增 / 设计 / 拆分 / 原型）。</td><td>给定两类典型消息，建议正确；返回中包含可解释的信号列表。</td></tr>
-<tr><td>FR-M3</td><td>模式确认与记录</td><td><span class="badge p0">P0</span></td><td>agent 在会话开始时确认模式并写入会话记录（<code>pm_link_session(mode)</code>）；信号冲突时用一次提问确认；工作台可手动切换。</td><td>会话页显示模式徽标；切换后活动流有记录。</td></tr>
-<tr><td>FR-M4</td><td>模式驱动流程</td><td><span class="badge p0">P0</span></td><td>design → 加载规划技能（5.2）；fix → 加载执行 / 修复技能（5.3）；审核清单按模式加权（6.4）。</td><td>技能 <code>whenToUse</code> 明确区分两类触发语。</td></tr>
-<tr><td>FR-M5</td><td>会话纪要增强</td><td><span class="badge p1">P1</span></td><td>纪要结构增加 <code>mode</code>、<code>expectations[]</code>、<code>reviewRefs[]</code>。</td><td>会话详情可见；<code>pm_link_session</code> 可写入。</td></tr>
-</table>
-
-<h3 id="s6-2">6.2 功能拆分与确认（PLAN）</h3>
-<table>
-<tr><th>ID</th><th>需求</th><th>优先级</th><th>描述</th><th>验收标准</th></tr>
-<tr><td>FR-P1</td><td>材料入库与总览起草</td><td><span class="badge p0">P0</span></td><td>支持需求文档 / 原型（文件或链接）作为文档树节点或对话材料；agent 起草总览：背景、目标、范围（做 / 不做）、功能清单、术语、里程碑草案。</td><td>总览模板新增"范围 / 不做"与"术语"节；起草后留版。</td></tr>
-<tr><td>FR-P2</td><td>拆分方案一次落库</td><td><span class="badge p0">P0</span></td><td><code>pm_propose_plan</code> 接收结构化方案（需求 + 验收标准、模块 + 依赖、阶段建议、待确认问题），在一个事务内创建 draft 需求、planned 模块与依赖，统一 <code>proposalId</code>。</td><td>任一条目非法则整体回滚；返回全部编号；方案视图可见。</td></tr>
-<tr><td>FR-P3</td><td>垂直切片约束</td><td><span class="badge p0">P0</span></td><td>顶层任务默认 <code>kind=feature, layer=fullstack</code>；拆分向导示例改为"功能模块 → 步骤"；按层拆分（frontend / backend）需标记原因；同一模块下出现两个不同层级的顶层任务时在工作台给出提示。</td><td>向导不再出现"登录页开发 / 登录接口联调"这类按层示例；提示文案可见。</td></tr>
-<tr><td>FR-P4</td><td>确认 / 打回</td><td><span class="badge p0">P0</span></td><td>需求行与方案视图提供"确认定稿""打回调整（附意见）"，支持批量；打回意见写入需求 <code>changeLog</code> 并通知 agent 重新生成。</td><td>draft 不能拆任务（工具拒绝并提示）；确认 / 打回均有活动记录。</td></tr>
-<tr><td>FR-P5</td><td>方案调整</td><td><span class="badge p1">P1</span></td><td>编辑、合并、删除、排序、改依赖均可调整方案，保留上一版本。</td><td>每次调整产生 changeLog 条目。</td></tr>
-<tr><td>FR-P6</td><td>依赖声明与推导</td><td><span class="badge p0">P0</span></td><td>模块与任务支持 <code>dependsOn</code>（编号数组）；保存时做环检测；自动推导 <code>ready / blocked</code> 与阻塞原因列表；任务继承所属模块依赖。</td><td>构造 A→B→C 与 A→B→A 两例：前者 blocked 原因正确，后者被拒绝。</td></tr>
-<tr><td>FR-P7</td><td>下一项推荐</td><td><span class="badge p0">P0</span></td><td><code>pm_get_context</code> 返回 <code>readyTasks</code>（依赖满足、未认领、按优先级与阶段排序）与 <code>blockedTasks</code>（含阻塞项）。</td><td>执行 agent 不询问即可得到可领取任务。</td></tr>
-<tr><td>FR-P8</td><td>需求变更门</td><td><span class="badge p1">P1</span></td><td>已拆任务的需求若 <code>detail</code> / 验收标准被修改，相关任务标记"需求已变更"，提验收前提示重新审核。</td><td>任务抽屉与审核报告中可见。</td></tr>
-</table>
-
-<h3 id="s6-3">6.3 执行（EXEC）</h3>
-<table>
-<tr><th>ID</th><th>需求</th><th>优先级</th><th>描述</th><th>验收标准</th></tr>
-<tr><td>FR-E1</td><td>领取校验</td><td><span class="badge p1">P1</span></td><td><code>claim</code> 时若任务被阻塞则拒绝并返回阻塞项；可配置为允许强行领取。</td><td>阻塞任务 claim 返回明确原因。</td></tr>
-<tr><td>FR-E2</td><td>先读后做</td><td><span class="badge p0">P0</span></td><td>执行技能要求：<code>pm_get_context</code> 一次取回任务、需求（含验收标准）、关联文档、启用规范、最近交接，再开始修改。</td><td>技能正文含强制步骤；<code>pm_get_context</code> 返回上述字段。</td></tr>
-<tr><td>FR-E3</td><td>提验收前自审</td><td><span class="badge p1">P1</span></td><td>提验收（<code>status: review</code>）时若无通过的审核记录：默认提示，可配置为拒绝（守卫）。</td><td>两种配置下行为可验证。</td></tr>
-<tr><td>FR-E4</td><td>交接与描述结构化</td><td><span class="badge p0">P0</span></td><td>交接建议结构：已完成 / 自测 / 待确认；审核意见自动追加到任务描述的"审核意见"块。</td><td>抽屉可见；跨设备 <code>pm_get_context</code> 可读。</td></tr>
-<tr><td>FR-E5</td><td>任务类型与层级标签</td><td><span class="badge p1">P1</span></td><td>任务增加 <code>kind: feature | fix | chore</code>、<code>layer: fullstack | frontend | backend | infra | docs</code>。</td><td>列表可筛选；新建默认 feature / fullstack。</td></tr>
-</table>
-
-<h3 id="s6-4">6.4 审核（REVIEW）</h3>
-<table>
-<tr><th>ID</th><th>需求</th><th>优先级</th><th>描述</th><th>验收标准</th></tr>
-<tr><td>FR-R1</td><td>审核记录实体</td><td><span class="badge p0">P0</span></td><td><code>REV-xxx</code>：类型（working-tree / sessions / commit-range）、范围（HEAD / 会话 id 列表）、目标（任务 / 需求）、模式、状态、变更集快照（文件、增删行、diff 哈希、HEAD）、findings、要求清单、判定、裁决历史。</td><td>列表与详情页可见；数据完整落库。</td></tr>
-<tr><td>FR-R2</td><td>未提交代码审核</td><td><span class="badge p0">P0</span></td><td>三种触发：任务行"审核"按钮、<code>/pm review</code>、提验收自动（可配置）；按 5.4 流程 A 执行。</td><td>从发起到报告全程只需一次人工点击；报告包含 findings 与符合度。</td></tr>
-<tr><td>FR-R3</td><td>按会话记录审核</td><td><span class="badge p0">P0</span></td><td>会话页多选 → 发起；<code>pm_session_read</code> 有界读取；抽取要求并逐条核对（5.4 流程 B）。</td><td>报告含 <code>expectations[]</code> 与逐条证据。</td></tr>
-<tr><td>FR-R4</td><td>固定审核清单</td><td><span class="badge p0">P0</span></td><td>五维：范围（是否有额外改动）/ 符合度（是否实现描述的每一点）/ 规范（是否违反启用规范）/ 质量（缺陷、安全、性能）/ 文档（需求与文档是否需同步）。按模式加权：design 侧重范围与切片完整；fix 侧重根因、影响面与回归。</td><td>报告按五维分组输出；缺少任一维度视为不完整报告。</td></tr>
-<tr><td>FR-R5</td><td>自动状态联动</td><td><span class="badge p0">P0</span></td><td>按 5.5 规则自动更新审核状态、任务状态与描述、会话纪要、活动流。</td><td>failed 后任务自动回 doing，描述含 findings。</td></tr>
-<tr><td>FR-R6</td><td>人工裁决</td><td><span class="badge p0">P0</span></td><td>验收通过 / 打回 / 忽略 finding / 采纳规范建议，记录裁决人与时间；agent 不能调用裁决。</td><td>工具层不暴露裁决给 agent；UI 可完成全部裁决。</td></tr>
-<tr><td>FR-R7</td><td>幂等、并发与超时</td><td><span class="badge p1">P1</span></td><td>同一任务同一 diff 哈希只允许一个 running；超时（默认 30 分钟）置 stale；diff 变化标记 outdated。</td><td>重复发起返回已有记录。</td></tr>
-<tr><td>FR-R8</td><td>结果可追溯</td><td><span class="badge p0">P0</span></td><td>审核详情：变更集、findings（可忽略）、要求对照、裁决历史；任务抽屉显示最近一次审核摘要。</td><td>历史审核不删除、可对比。</td></tr>
-<tr><td>FR-R9</td><td>无 git 环境降级</td><td><span class="badge p2">P2</span></td><td>非 git 工作区：流程 A 退化为"按文件修改时间 + agent 读取"，流程 B 不受影响；报告注明范围来源。</td><td>降级时提示可见。</td></tr>
-</table>
-
-<h3 id="s6-5">6.5 文档同步与规范沉淀（DOC）</h3>
-<table>
-<tr><th>ID</th><th>需求</th><th>优先级</th><th>描述</th><th>验收标准</th></tr>
-<tr><td>FR-D1</td><td>需求 ↔ 文档关联</td><td><span class="badge p1">P1</span></td><td>需求增加 <code>docRefs[]</code>（文档编号 + 可选锚点 / 标题）。</td><td>需求抽屉可维护；<code>pm_get_context</code> 返回关联文档内容片段。</td></tr>
-<tr><td>FR-D2</td><td>变更记录与文档同步</td><td><span class="badge p0">P0</span></td><td>需求修改（<code>pm_update_requirement</code> 带 <code>changeNote</code>）写 <code>changeLog</code>，并把变更记录追加到每个关联文档的"变更记录"节（自动留版）。</td><td>修改一次需求 → 文档版本 +1 且含变更条目。</td></tr>
-<tr><td>FR-D3</td><td>同步状态可见</td><td><span class="badge p1">P1</span></td><td>需求更新时间晚于关联文档时显示"文档待同步"；<code>pm_get_context.docSyncPending</code>。</td><td>徽标与字段一致。</td></tr>
-<tr><td>FR-D4</td><td>规范留版与原因</td><td><span class="badge p0">P0</span></td><td>规范条目每次修改留版；<code>reason</code> 必填；<code>source</code> 标记人工 / 审核发现 / 阶段复盘（关联 REV 或阶段）；新增分类"习惯偏好"与"踩坑记录"。</td><td>历史可查看、可回滚；无原因保存被拒。</td></tr>
-<tr><td>FR-D5</td><td>规范注入执行</td><td><span class="badge p0">P0</span></td><td>执行 / 审核技能强制先读启用规范；规范变更进入活动流并在下次 <code>pm_get_context</code> 中以"最近变更的规范"提示。</td><td>技能含步骤；返回字段存在。</td></tr>
-<tr><td>FR-D6</td><td>阶段复盘沉淀</td><td><span class="badge p2">P2</span></td><td>阶段完成时 agent 汇总本阶段审核 findings，提出规范建议清单供人勾选采纳。</td><td>复盘产物可一键转为规范草稿。</td></tr>
-</table>
-
-<h3 id="s6-6">6.6 触发与自动化（AUTO）</h3>
-<table>
-<tr><th>ID</th><th>需求</th><th>优先级</th><th>描述</th><th>验收标准</th></tr>
-<tr><td>FR-A1</td><td>运行时技能注册</td><td><span class="badge p0">P0</span></td><td>插件在 Host 层用 <code>ctx.skills.register()</code> 注册 4 个技能（9.2），<code>modelInvocable: true</code>，描述中写清触发语，模型按需自动加载，<strong>用户无需每次指定</strong>。</td><td>新会话技能目录可见 4 个技能；典型请求能自动加载。</td></tr>
-<tr><td>FR-A2</td><td>斜杠命令</td><td><span class="badge p1">P1</span></td><td><code>/pm context | plan | confirm | execute | review | review-sessions | spec | handoff</code>；处理器先做确定性落库（如创建 REV、解析会话），再 <code>agent.followup()</code> 把启动提示交给 agent 并指明技能。</td><td>命令执行后记录已存在，agent 随后开始分析。</td></tr>
-<tr><td>FR-A3</td><td>系统提示感知区</td><td><span class="badge p0">P0</span></td><td><code>ctx.systemPrompt.section()</code> 注册 ≤10 行：当前项目与模式建议、技能名与一句话用途、design / fix 判定要点、禁止事项（不得自验收、不得跳过审核直接 done）。</td><td>首轮提示增量可控（&lt; 400 tokens）。</td></tr>
-<tr><td>FR-A4</td><td>事件钩子</td><td><span class="badge p2">P2</span></td><td><code>agent/created</code> 注入项目上下文摘要；<code>tools/pre-execute</code> 守卫"无通过审核却置 done"（可配置）；<code>agent/turn-stopping</code> 提醒写会话纪要。</td><td>守卫在配置开启时生效并给出可读提示。</td></tr>
-<tr><td>FR-A5</td><td>工作台入口</td><td><span class="badge p0">P0</span></td><td>任务行"审核"、会话页多选"按所选会话审核"、需求行"确认 / 打回"、审核页"验收 / 打回 / 忽略 / 采纳规范"。</td><td>全部按钮走同一 service 方法（与工具共用逻辑）。</td></tr>
-</table>
-</section>
-
-<!-- ===================================================== -->
-<section id="s7">
-<h2><span class="num">7</span>状态机</h2>
-<div class="two">
-<div class="card">
-<h4>需求（REQ）</h4>
-<p><code>draft</code> → <code>confirmed</code> → <code>in_progress</code> → <code>done</code>；<code>draft / confirmed</code> 可 → <code>rejected</code>（打回，附意见）→ 修改后回到 <code>draft</code>；任意未完成态可 → <code>dropped</code>。</p>
-<p class="small">新增 <code>rejected</code>；<code>in_progress</code> 由首个任务领取自动触发；<code>done</code> 由全部关联任务完成推导（只提示）。</p>
-</div>
-<div class="card">
-<h4>模块</h4>
-<p><code>planned</code> → <code>ready</code>（依赖全部完成，自动）→ <code>in_progress</code>（首个任务领取）→ <code>done</code>（全部任务完成）；<code>blocked</code> 为派生展示态（依赖未完成）。</p>
-<p class="small">依赖保存时做环检测；删除模块需先解除被依赖。</p>
-</div>
-<div class="card">
-<h4>任务（TASK）</h4>
-<p>沿用 <code>todo → doing → review → done</code>，新增派生态 <code>blocked</code>（依赖未满足，不可领取）；<code>review → doing</code> 可由审核 failed 自动触发。</p>
-<p class="small">父任务仍由子任务汇总；<code>done</code> 保留为人的动作（可直接点，也可在审核通过后点）。</p>
-</div>
-<div class="card">
-<h4>审核（REV）</h4>
-<p><code>requested</code> → <code>running</code> → <code>passed | failed</code> → <code>closed</code>；<code>running → stale</code>（超时）；<code>changes_requested</code>（人打回）→ <code>closed</code>；任一未关闭态可标 <code>outdated</code>（变更集已变化）。</p>
-<p class="small">findings 条目：open → ignored | fixed | applied（沉淀为规范）。</p>
-</div>
-</div>
-</section>
-
-<!-- ===================================================== -->
-<section id="s8">
-<h2><span class="num">8</span>数据模型变更（schemaVersion 3 → 4）</h2>
-<table>
-<tr><th>实体</th><th>新增 / 变更字段</th><th>说明</th></tr>
-<tr><td>projects</td><td><code>defaultMode</code>, <code>reviewPolicy: { onSubmit: 'suggest' | 'require' | 'off', autoReopen: boolean }</code></td><td>默认模式与审核策略（提验收时建议 / 强制 / 关闭；failed 是否自动回 doing）。</td></tr>
-<tr><td>requirements</td><td><code>kind</code>, <code>acceptance</code>, <code>docRefs[]</code>, <code>changeLog[]</code>, <code>dependsOn[]</code>, <code>proposalId</code>, <code>rejectNote</code>, 新状态 <code>rejected</code></td><td>拆分方案与确认门的载体；<code>detail</code> / <code>acceptance</code> 变更触发文档同步。</td></tr>
-<tr><td>modules</td><td><code>dependsOn[]</code>, <code>proposalId</code>, 派生 <code>readiness: planned | ready | blocked | in_progress | done</code></td><td>依赖与可开工推导。</td></tr>
-<tr><td>tasks</td><td><code>kind</code>, <code>layer</code>, <code>splitReason</code>, <code>dependsOn[]</code>, 派生 <code>blockedBy[]</code>, <code>lastReviewId</code>, <code>requirementChangedAt</code></td><td>切片标签、依赖、最近审核、需求变更提示。</td></tr>
-<tr><td>reviews（新）</td><td><code>code</code>, <code>type</code>, <code>scope</code>, <code>targetTaskId</code>, <code>targetRequirementId</code>, <code>mode</code>, <code>status</code>, <code>changeSet</code>, <code>expectations[]</code>, <code>findings[]</code>, <code>conformance</code>, <code>summary</code>, <code>specSuggestions[]</code>, <code>decisions[]</code>, <code>startedAt</code>, <code>finishedAt</code>, <code>createdBy</code></td><td>审核实体；<code>findings[]</code> 含 severity / category / file / line / title / detail / suggestion / state。</td></tr>
-<tr><td>specs</td><td><code>revisions[]</code>, <code>scope: global | module</code>, 新分类 <code>preference</code>（习惯偏好）、<code>lessons</code>（踩坑记录）</td><td>留版与原因；来源关联 REV。</td></tr>
-<tr><td>projectSessions</td><td><code>mode</code>, <code>expectations[]</code>, <code>reviewRefs[]</code></td><td>模式与审核关联。</td></tr>
-<tr><td>activity</td><td>entity 新增 <code>review</code>；action 新增 <code>review_passed / review_failed / review_decided / spec_revision / doc_sync</code></td><td>动态与 <code>pm_get_context</code> 使用。</td></tr>
-</table>
-<p class="small">迁移：旧数据字段缺省补 <code>null</code> / 空数组；<code>mode</code> 按项目状态回填；不改动既有 <code>counters</code>，新增 <code>REV</code> 计数器。</p>
-</section>
-
-<!-- ===================================================== -->
-<section id="s9">
-<h2><span class="num">9</span>Agent 接口设计：工具 · 技能 · 命令 · 提示区</h2>
-
-<h3>9.1 触发方式推荐（结论）</h3>
-<div class="callout ok"><b>结论：用"技能承载流程 + 斜杠命令做确定性入口 + 短提示区做感知"，三者分工，而不是二选一。</b>
-技能由模型按描述自动加载，所以<b>不需要每次发起时手动指定</b>；斜杠命令负责"先把状态落库再把活交给 agent"，保证审核记录一定先于分析存在；提示区只负责让 agent 知道有这套流程并能区分设计 / 修复。工具仍是所有状态变更的唯一出口。</div>
-<table>
-<tr><th>机制</th><th>适合承载</th><th>是否需要用户每次指定</th><th>在本项目中的角色</th></tr>
-<tr><td>工具（tools）</td><td>确定性的状态读写（已有 13 个 pm_* 工具）</td><td>否，模型按需调用</td><td>所有实体变更的唯一出口；返回值附带"下一步提示"。</td></tr>
-<tr><td>技能（skills）</td><td>多步骤流程知识：先做什么、读什么、输出什么格式、禁止什么</td><td><b>否</b>，模型按 <code>description / whenToUse</code> 自动加载</td><td>规划 / 执行 / 两种审核的"操作手册"，按模式与任务类型触发。</td></tr>
-<tr><td>斜杠命令（commands）</td><td>人主动发起的确定性动作</td><td>是（人输入），但一步到位</td><td><code>/pm review</code> 等：先落库再 <code>followup</code> 启动 agent。</td></tr>
-<tr><td>系统提示区（systemPrompt）</td><td>常驻的少量"元认知"</td><td>否</td><td>≤10 行：项目 / 模式建议、技能清单、判定要点、禁止事项。</td></tr>
-<tr><td>事件钩子（events）</td><td>自动化守卫与提醒</td><td>否</td><td><code>agent/created</code> 注入摘要；<code>tools/pre-execute</code> 守卫跳过审核；<code>agent/turn-stopping</code> 提醒纪要。</td></tr>
-<tr><td>工作台按钮（UI）</td><td>人工入口</td><td>是（点击）</td><td>与命令共用同一 service 方法；点击即落库并启动 agent。</td></tr>
-</table>
-<p class="small">依据：DSH 的 <code>ctx.skills.register()</code> 可由插件注册运行时技能并设为 <code>modelInvocable</code>；<code>ctx.commands.register()</code> 注册斜杠命令；<code>agent.followup()</code> 排队一条下一轮提示并唤醒 agent，<code>agent.inject()</code> 只注入上下文不唤醒；<code>ctx.systemPrompt.section()</code> 追加提示区。这些均为当前安装版本可用的 API。</p>
-
-<h3>9.2 技能清单（由插件注册，<code>runtime</code> 来源）</h3>
-<table>
-<tr><th>技能</th><th>何时加载（whenToUse）</th><th>流程大纲</th><th>强制工具调用</th><th>禁止</th></tr>
-<tr><td><code>pm-plan</code><br><span class="small">设计模式</span></td><td>用户要"根据需求文档 / 原型拆功能""规划模块 / 阶段""开始一个新项目或新功能"；项目处于创建阶段或建议模式为 design。</td><td>① 读总览与材料 → ② 起草 / 修订总览 → ③ 生成拆分方案（需求 + 验收标准 + 模块 + 依赖 + 待确认问题）→ ④ 呈现给人确认 → ⑤ 按打回意见修订 → ⑥ 确认后排期、拆功能模块任务（垂直切片）。</td><td><code>pm_get_context</code>、<code>pm_update_doc</code>、<code>pm_propose_plan</code>、<code>pm_update_requirement</code>、<code>pm_plan_phases</code>、<code>pm_break_down_tasks</code>、<code>pm_link_session(mode)</code></td><td>不得为 draft 需求拆任务；不得把同一功能模块按前端 / 后端拆成两个顶层任务；不得跳过确认直接执行。</td></tr>
-<tr><td><code>pm-execute</code><br><span class="small">执行 / 修复</span></td><td>用户要"开始做 TASK-xxx""继续上次""修一下这个报错""处理审核意见"；或建议模式为 fix。</td><td>① <code>pm_get_context</code> 取任务、需求、验收标准、关联文档、启用规范、交接 → ② 领取（阻塞则停止并说明）→ ③ 实现 → ④ 自测 → ⑤ 写结构化交接 → ⑥ 提验收前发起审核（或按策略）→ ⑦ 审核通过后置 review。</td><td><code>pm_get_context</code>、<code>pm_update_task</code>、<code>pm_review_start</code>、<code>pm_handoff</code></td><td>不得未读规范就修改；不得把未通过审核的任务置 done。</td></tr>
-<tr><td><code>pm-review-diff</code><br><span class="small">未提交代码审核</span></td><td>用户要"审核当前改动 / 未提交代码""看看有没有多余改动""提验收前自审"；或审核记录类型为 working-tree。</td><td>① <code>pm_review_start</code> 落库并取快照 → ② 读描述（任务 / 需求 / 文档 / 规范 / 会话纪要）→ ③ shell 读 <code>git status / diff</code> → ④ 五维清单 → ⑤ <code>pm_review_report</code> → ⑥ 按返回提示处理联动（失败项转为待修复）。</td><td><code>pm_review_start</code>、<code>pm_review_report</code>、shell（git）</td><td>不得先分析后落库；不得省略任一维度；不得替人验收。</td></tr>
-<tr><td><code>pm-review-sessions</code><br><span class="small">按会话记录审核</span></td><td>用户指定若干会话（纪要或 id）要"按这些对话检查改动是否符合"；或审核记录类型为 sessions。</td><td>① <code>pm_review_start(type: sessions)</code> → ② <code>pm_session_read</code> 逐个读取 → ③ 抽取要求清单（标注来源）→ ④ 逐条核对改动并给证据 → ⑤ 五维清单补充 → ⑥ 报告并写回纪要。</td><td><code>pm_review_start</code>、<code>pm_session_read</code>、<code>pm_review_report</code>、<code>pm_link_session</code></td><td>不得臆造会话内容；无法读取的会话必须显式列出。</td></tr>
-</table>
-
-<h3>9.3 斜杠命令</h3>
-<table>
-<tr><th>命令</th><th>处理器（确定性部分）</th><th>交给 agent 的提示（followup）</th></tr>
-<tr><td><code>/pm context</code></td><td>定位项目，读取 bundle，输出模式建议与可开工任务。</td><td>（可不启动 agent，直接显示摘要）</td></tr>
-<tr><td><code>/pm plan [材料]</code></td><td>确认项目与总览存在；写会话记录 mode=design。</td><td>"按 pm-plan 技能为项目 X 生成拆分方案，材料：…"</td></tr>
-<tr><td><code>/pm confirm &lt;REQ…&gt; | --all</code></td><td>把指定 draft 需求置 confirmed；打回用 <code>/pm reject &lt;REQ&gt; 意见</code>。</td><td>（确认后提示 agent 可排期 / 拆任务）</td></tr>
-<tr><td><code>/pm execute [TASK]</code></td><td>校验任务可领取（依赖、状态）。</td><td>"按 pm-execute 技能执行 TASK-xxx"</td></tr>
-<tr><td><code>/pm review [TASK]</code></td><td>创建 working-tree 审核记录并快照变更集。</td><td>"按 pm-review-diff 审核 REV-xxx"</td></tr>
-<tr><td><code>/pm review-sessions &lt;id…&gt;</code></td><td>解析会话 id（未关联的自动关联），创建 sessions 审核记录。</td><td>"按 pm-review-sessions 审核 REV-xxx"</td></tr>
-<tr><td><code>/pm spec &lt;add|edit&gt; …</code></td><td>校验分类；要求 reason。</td><td>"新增 / 修订规范条目并写明原因"</td></tr>
-<tr><td><code>/pm handoff &lt;TASK&gt; &lt;文本&gt;</code></td><td>直接写交接。</td><td>（无需 agent）</td></tr>
-</table>
-
-<h3>9.4 系统提示区草案（≤10 行）</h3>
-<pre><code>项目工作台：当前工作区绑定项目 {code}（{status}，建议模式 {mode}）。开始工作前先调用 pm_get_context。
-可用技能（按需自动加载）：pm-plan（设计/拆分）· pm-execute（执行/修复）· pm-review-diff（审核未提交代码）· pm-review-sessions（按会话记录审核）。
-判定：新增/设计/拆分/原型 → design；报错/修复/审核意见 → fix；无法判断时问一次。
-规则：功能模块 = 一个顶层任务（前后端一起）；draft 需求不得拆任务；提验收前先审核；不得自行验收通过；规范修改必须写原因。</code></pre>
-
-<h3>9.5 工具变更清单</h3>
-<table>
-<tr><th>工具</th><th>变更</th><th>说明</th></tr>
-<tr><td><code>pm_get_context</code></td><td>扩展</td><td>新增 <code>suggestedMode / signals</code>、<code>readyTasks / blockedTasks</code>、<code>openReviews</code>、<code>pendingConfirmations</code>（draft 需求）、<code>docSyncPending</code>、<code>recentSpecChanges</code>；任务项附需求验收标准、关联文档片段、启用规范（按任务需要裁剪）。</td></tr>
-<tr><td><code>pm_update_requirement</code></td><td>新增</td><td>改标题 / 详情 / 验收标准 / 优先级 / 依赖 / 状态；<code>changeNote</code> 写 changeLog 并同步关联文档（留版）；<code>reject</code> 附意见。</td></tr>
-<tr><td><code>pm_propose_plan</code></td><td>新增</td><td>一次事务写入拆分方案；<code>reviseOf</code> 指向上一版；返回编号映射与待确认问题。</td></tr>
-<tr><td><code>pm_set_dependencies</code></td><td>新增</td><td>为模块 / 任务设置 <code>dependsOn</code>，环检测，返回推导后的 ready / blocked。</td></tr>
-<tr><td><code>pm_break_down_tasks</code></td><td>扩展</td><td>items 支持 <code>kind / layer / dependsOn</code>；只允许为 confirmed 需求拆任务；顶层任务默认 feature / fullstack。</td></tr>
-<tr><td><code>pm_update_task</code></td><td>扩展</td><td><code>claim</code> 校验阻塞；<code>status: review</code> 时按策略检查审核记录；<code>status: done</code> 时校验存在通过审核（可配置）。</td></tr>
-<tr><td><code>pm_review_start</code></td><td>新增</td><td>创建审核记录 + 变更集快照（Host 侧 git）；幂等。</td></tr>
-<tr><td><code>pm_review_report</code></td><td>新增</td><td>写入 findings / expectations / 判定 / 摘要 / 规范建议；触发联动。</td></tr>
-<tr><td><code>pm_session_read</code></td><td>新增</td><td>有界读取会话消息（经 sessionQuery），附已关联纪要。</td></tr>
-<tr><td><code>pm_link_session</code></td><td>扩展</td><td><code>mode</code>、<code>expectations</code>、<code>reviewRefs</code>。</td></tr>
-<tr><td><code>pm_update_spec</code></td><td>扩展</td><td><code>reason</code> 必填、<code>source</code>、<code>scope</code>；留版。</td></tr>
-<tr><td><code>pm_review_decide</code></td><td>不暴露给 agent</td><td>裁决为人的动作，仅 RPC / UI。</td></tr>
-</table>
-</section>
-
-<!-- ===================================================== -->
 <section id="s10">
-<h2><span class="num">10</span>工作台 UI 调整</h2>
-<table>
-<tr><th>页签 / 位置</th><th>调整</th></tr>
-<tr><td>顶部步骤条</td><td>创建阶段改为 ① 总览文档 → ② 拆分方案（需求确认）→ ③ 模块与依赖 → ④ 阶段 → ⑤ 任务执行；新增「审核」页签；步骤判定：② 以"无 draft 需求且 ≥1 confirmed"为完成，③ 以"模块均有依赖声明或显式标记无依赖"为完成。</td></tr>
-<tr><td>概览</td><td>新增"模式建议"徽标、"待确认需求 N""未关闭审核 N""文档待同步 N"三个指标与直达按钮。</td></tr>
-<tr><td>需求</td><td>行内「确认定稿 / 打回」「变更记录」「文档同步状态」；方案视图：按模块分组展示 draft 需求、依赖与待确认问题，支持批量确认。</td></tr>
-<tr><td>模块</td><td>新增"依赖"列与 ready / blocked 徽标；依赖编辑抽屉（选择依赖模块，环检测提示）。</td></tr>
-<tr><td>任务</td><td>新增"阻塞"列、"审核"按钮、"最近审核"摘要徽标（通过 / 不通过 / 过期）；抽屉新增"审核意见"块与"审核历史"。</td></tr>
-<tr><td>审核（新）</td><td>列表（类型 / 目标 / 状态 / 时间）；详情：变更集、五维 findings（严重级别筛选、忽略）、要求对照表（会话审核）、联动按钮（验收通过 / 打回 / 采纳规范建议）。</td></tr>
-<tr><td>会话</td><td>多选 + "按所选会话审核当前改动"；模式徽标与切换；纪要显示要求清单与关联审核。</td></tr>
-<tr><td>规范</td><td>编辑时"修改原因"必填；历史版本抽屉；来源徽标（人工 / 审核 / 复盘）；新分类。</td></tr>
-<tr><td>项目设置</td><td>默认模式；审核策略（提验收时建议 / 强制 / 关闭；failed 是否自动回 doing）；强制切片提示开关。</td></tr>
-</table>
-</section>
-
-<!-- ===================================================== -->
-<section id="s11">
-<h2><span class="num">11</span>非功能需求</h2>
-<table>
-<tr><th>类别</th><th>要求</th></tr>
-<tr><td>数据与迁移</td><td>schemaVersion 4，启动迁移幂等；旧记录字段缺省可读；REV 计数独立。</td></tr>
-<tr><td>幂等与并发</td><td>审核发起按（任务，diff 哈希）幂等；报告只接受 running 记录；同一实体乐观锁字段继续保留。</td></tr>
-<tr><td>边界与性能</td><td>会话读取有界（默认 60 条 / 40k 字符，可配）；diff 快照只存统计与哈希，不存全文；审核列表分页；活动流沿用上限。</td></tr>
-<tr><td>安全与权限</td><td>agent 不能验收、不能裁决、不能删除审核记录；规范 reason 必填；git 命令在宿主侧只读执行（status / diff / rev-parse）。</td></tr>
-<tr><td>可观测</td><td>所有状态变更写 activity；审核记录带 createdBy 与时间戳；pm_get_context 暴露未关闭项。</td></tr>
-<tr><td>兼容</td><td>既有 13 个工具签名向后兼容（新增可选参数）；smoke 脚本扩展覆盖新工具与联动规则。</td></tr>
-<tr><td>国际化</td><td>zh / en locale 同步新增文案。</td></tr>
-</table>
-</section>
-
-<!-- ===================================================== -->
-<section id="s12">
-<h2><span class="num">12</span>现状差距分析（0.3.0 对照本需求）</h2>
-<p>结论先行：<strong>当前工作台的"骨架"与你的描述方向一致（文档先行 → 功能清单生成需求 → 模块 → 阶段 → 任务 → 认领 / 交接 / 验收，且有会话纪要与规范），但四个关键闭环缺失：① 没有"拆分方案 → 确认 / 打回"的门；② 没有模块 / 任务依赖与可开工推导；③ 完全没有审核实体与两种审核流程；④ 规范不留版、需求变更不同步文档、无设计 / 修复模式识别。</strong>另外，触发层目前只有工具，没有技能 / 命令 / 提示区。</p>
-<table>
-<tr><th>需求</th><th>状态</th><th>现状证据</th><th>差距与建议</th></tr>
-<tr><td>FR-M1–M4 模式识别</td><td><span class="badge miss">缺失</span></td><td>会话记录无 mode（index.js <code>sessionLink</code> 1267–1310）；无任何判定逻辑。</td><td>新增 mode 字段、<code>pm_get_context.suggestedMode</code>、技能分流。</td></tr>
-<tr><td>FR-P1 材料与总览起草</td><td><span class="badge part">部分</span></td><td>总览模板含背景 / 目标 / 功能清单 / 里程碑（index.js 89–105）；无"范围 / 不做 / 术语"节；起草依赖 agent 通用能力，无流程约定。</td><td>扩展模板；在 pm-plan 技能中固化起草步骤。</td></tr>
-<tr><td>FR-P2 拆分方案一次落库</td><td><span class="badge part">部分</span></td><td><code>pm_create_requirements(fromOverview)</code>、<code>pm_plan_modules</code>、<code>pm_plan_phases</code>、<code>pm_break_down_tasks</code> 可分别创建，但无事务、无 proposalId、无待确认问题。</td><td>新增 <code>pm_propose_plan</code>。</td></tr>
-<tr><td>FR-P3 垂直切片约束</td><td><span class="badge miss">缺失</span></td><td>任务无 kind / layer（<code>insertTasks</code> 344–379）；拆分向导示例是"登录页开发 / 登录接口联调"（client.js 1113、1574），实际在鼓励按层拆。</td><td>加标签与提示；改向导示例与文案。</td></tr>
-<tr><td>FR-P4 确认 / 打回</td><td><span class="badge part">部分</span></td><td>需求有 draft / confirmed 等状态（index.js 27）且 UI 可在表单里改状态（client.js 1237）；但无行内确认 / 打回按钮、无打回意见、无 <code>pm_update_requirement</code> 工具，agent 无法定稿需求。</td><td>新增 rejected 态、确认 / 打回入口与工具；draft 禁止拆任务（目前 <code>taskCreate</code> 不校验需求状态）。</td></tr>
-<tr><td>FR-P6/P7 依赖与推荐</td><td><span class="badge miss">缺失</span></td><td>模块仅树形 + 负责人（index.js 917–963）；任务无 dependsOn；<code>pm_get_context</code> 只列"我的任务"。</td><td>新增依赖字段、环检测、ready / blocked 推导、<code>readyTasks</code>。</td></tr>
-<tr><td>FR-E1–E4 执行</td><td><span class="badge part">部分</span></td><td>认领 → 交接 → 提验收 → 验收链路完整（client.js 1500–1519；index.js 1062–1136）；但无阻塞校验、无"先读规范"约定、交接为自由文本。</td><td>技能固化步骤；claim 校验；交接结构化。</td></tr>
-<tr><td>FR-R1–R8 审核</td><td><span class="badge miss">缺失</span></td><td>无 reviews 实体、无审核页签（client.js 766–767 仅 9 个页签）、无 <code>pm_review_*</code> 工具、无读取会话内容的工具（<code>workspaceSessions</code> 只列标题，1237–1265）；"验收通过"是纯人工点击。</td><td>本需求最大的新增模块；建议作为首个里程碑。</td></tr>
-<tr><td>FR-D1/D2 文档同步</td><td><span class="badge miss">缺失</span></td><td>文档有版本历史（index.js 191–204），但需求与文档无关联、需求修改不触发文档更新。</td><td>docRefs + changeLog + 自动追加变更记录。</td></tr>
-<tr><td>FR-D4 规范留版</td><td><span class="badge part">部分</span></td><td>规范可增删改查、启停、按分类（index.js 1192–1233）；<code>pm_update_spec</code> 按标题新增或更新（1986–2013）；但无历史、无原因、无来源，分类无"习惯 / 踩坑"。</td><td>revisions + reason 必填 + 新分类。</td></tr>
-<tr><td>FR-A1 技能注册</td><td><span class="badge miss">缺失</span></td><td><code>apply()</code> 只注册工具与 RPC（index.js 2049–2090），未调用 <code>ctx.skills.register</code>。</td><td>注册 4 个运行时技能。</td></tr>
-<tr><td>FR-A2 斜杠命令</td><td><span class="badge miss">缺失</span></td><td>未使用 <code>ctx.commands</code>。</td><td>注册 /pm 系列命令，处理器先落库再 followup。</td></tr>
-<tr><td>FR-A3 提示区</td><td><span class="badge miss">缺失</span></td><td>未使用 <code>ctx.systemPrompt.section()</code>；agent 只能从工具描述推断流程。</td><td>新增 ≤10 行感知区。</td></tr>
-<tr><td>会话纪要与定位（既有）</td><td><span class="badge ok">满足</span></td><td><code>pm_link_session</code> 结构化纪要 + 引用解析（1681–1720）；工作区 cwd → 绑定 → 项目定位链完整（1324–1380）；跨设备 <code>pm_get_context</code>。</td><td>保留；按 FR-M5 扩展字段。</td></tr>
-<tr><td>文档留版 / 回滚（既有）</td><td><span class="badge ok">满足</span></td><td>每次保存留版、上限 50、可回滚（index.js 731–795）。</td><td>复用于规范留版与变更记录。</td></tr>
-<tr><td>任务汇总与执行流（既有）</td><td><span class="badge ok">满足</span></td><td>父子任务加权汇总、每行一个主按钮（index.js 239–281；client.js 1500–1519）。</td><td>保留；叠加阻塞与审核联动。</td></tr>
-</table>
-<div class="callout warn"><b>与你的描述不一致的现有设计点</b>
+<h2><span class="num">10</span>非目标与范围</h2>
 <ul>
-<li>现有拆分向导的示例文案（"登录页开发 | 登录接口联调"）与"前后端一起、以功能模块为流程"相悖，需要改文案并加约束提示；</li>
-<li>现有流程里需求"定稿"只是表单里的一个下拉，agent 没有对应工具，无法完成"我确认后开始执行"的闭环；</li>
-<li>现有"只提示、一键确认"的哲学对阶段 / 项目状态是合理的，但审核需要更强的自动化——建议按 5.5 的边界：审核记录与任务回退自动，验收通过仍由人确认。</li>
-</ul></div>
+  <li>单用户、无登录与权限体系。</li>
+  <li>提交范围审核（commit-range）仅预留；不做看板 / 甘特图、整卷导出、MySQL 迁移。</li>
+  <li>旧 v4 数据（需求 / 模块 / 阶段 / 规范 / 拆分方案）不迁移到新模型，仅保留原始 JSON 数据不暴露。</li>
+</ul>
 </section>
-
-<!-- ===================================================== -->
-<section id="s13">
-<h2><span class="num">13</span>路线图（建议）</h2>
-<table>
-<tr><th>里程碑</th><th>主题</th><th>内容</th><th>交付判据</th></tr>
-<tr><td>M1</td><td>审核闭环</td><td>reviews 实体与迁移；<code>pm_review_start / report</code>、<code>pm_session_read</code>；两种审核技能；审核页签 + 任务行 / 会话页入口；状态联动；斜杠命令 <code>/pm review</code>、<code>/pm review-sessions</code>；提示区。</td><td>对一个任务完成"发起 → 报告 → failed 自动回 doing → 修复 → 再审 → 通过 → 验收"全链路；会话审核产出要求对照表。</td></tr>
-<tr><td>M2</td><td>确认门与依赖</td><td><code>pm_update_requirement</code>（确认 / 打回 / changeNote）、rejected 态、draft 禁止拆任务；<code>pm_propose_plan</code>；模块 / 任务依赖 + 环检测 + ready / blocked；<code>readyTasks</code>；切片标签与向导改造；pm-plan 技能。</td><td>方案 → 打回 → 修订 → 确认 → 自动排出可开工顺序；按层拆分被标记。</td></tr>
-<tr><td>M3</td><td>文档同步与规范沉淀</td><td>docRefs、changeLog、文档"变更记录"自动追加、待同步徽标；规范留版 + reason + 新分类；审核 findings 一键沉淀为规范；pm-execute 技能补"先读规范"。</td><td>修改需求一次，关联文档出现变更条目并留版；规范修改无原因被拒。</td></tr>
-<tr><td>M4</td><td>模式识别与自动化</td><td>suggestedMode 与信号、会话 mode、模式徽标与切换；<code>agent/created</code> 上下文注入；<code>tools/pre-execute</code> 守卫；<code>turn-stopping</code> 纪要提醒；阶段复盘。</td><td>两类典型开场自动得到正确模式；守卫在配置开启时拦截跳过审核的 done。</td></tr>
-</table>
-<p class="small">四个里程碑彼此依赖较弱，可按痛点调整顺序；每个里程碑都要扩展 <code>scripts/smoke.mjs</code> 覆盖新工具与联动规则。</p>
-</section>
-
-<!-- ===================================================== -->
-<section id="s14">
-<h2><span class="num">14</span>待确认问题</h2>
-<table>
-<tr><th>#</th><th>问题</th><th>建议</th></tr>
-<tr><td>Q1</td><td>审核由当前会话的 agent 执行，还是派独立子代理（独立上下文、无修改权限）？</td><td>M1 先用当前会话（简单、可直接读 git）；后续提供子代理模式以获得更独立的视角与更小的上下文污染。</td></tr>
-<tr><td>Q2</td><td>审核 failed 是否自动把任务打回 doing？</td><td>默认自动（符合"自动更新状态"），项目设置可关闭为仅提示。</td></tr>
-<tr><td>Q3</td><td>会话审核的"描述"以用户消息为准，还是也包含助手的承诺 / 决策？</td><td>两者都抽取并标注来源，用户消息优先级更高；冲突时在报告中显式指出。</td></tr>
-<tr><td>Q4</td><td>提验收时是否强制要求审核通过？</td><td>默认"提示"，可选"强制"（守卫拒绝无通过审核的 review / done）。</td></tr>
-<tr><td>Q5</td><td>需求变更是否必须同步文档才能确认？</td><td>不阻塞，显示"文档待同步"徽标并在 <code>pm_get_context</code> 中提示。</td></tr>
-<tr><td>Q6</td><td>"习惯偏好"与"踩坑记录"是否作为独立规范分类？</td><td>是，新增 <code>preference</code>、<code>lessons</code>；审核沉淀默认进 <code>lessons</code>。</td></tr>
-<tr><td>Q7</td><td>模式识别是否需要用户显式确认？</td><td>agent 自动判定并显示在会话记录中，工作台可手动改；仅信号冲突时问一次。</td></tr>
-<tr><td>Q8</td><td>技能正文放在哪里维护？</td><td>随插件打包为运行时技能（<code>ctx.skills.register</code>），内容与工具同步版本；项目级补充规则走规范条目而非改技能。</td></tr>
-</table>
-</section>
-
-<!-- ===================================================== -->
-<section id="s15">
-<h2><span class="num">A</span>附录 A · 审核报告输出格式（<code>pm_review_report</code> 入参）</h2>
-<pre><code>{
-  "code": "REV-003",
-  "verdict": "failed",              // passed | failed
-  "conformance": "partial",         // yes | partial | no —— 改动是否符合描述
-  "summary": "实现了列表分页，但额外改了全局请求拦截器，且未处理空态。",
-  "findings": [
-    {
-      "severity": "major",          // blocker | major | minor | info
-      "category": "scope",          // scope | conformance | spec-violation | bug | security | performance | style | docs
-      "file": "src/http/client.ts", "line": 42,
-      "title": "范围外改动：修改了全局请求拦截器",
-      "detail": "任务未要求改动拦截器；该改动会影响其他模块。",
-      "suggestion": "回退或在任务说明中补充并重新确认需求。"
-    },
-    {
-      "severity": "minor", "category": "conformance", "file": "src/pages/UserList.tsx", "line": null,
-      "title": "缺少空态", "detail": "验收标准要求列表为空时显示引导。", "suggestion": "补充空态组件。"
-    }
-  ],
-  "expectations": [                 // 仅 sessions 审核
-    { "text": "列表支持按姓名搜索", "source": { "sessionId": "s-1", "role": "user", "index": 3 },
-      "status": "met", "evidence": "src/pages/UserList.tsx:18" },
-    { "text": "分页默认 20 条", "source": { "sessionId": "s-2", "role": "assistant", "index": 7 },
-      "status": "partial", "evidence": "默认 10 条（src/api/list.ts:9）" }
-  ],
-  "docSyncNeeded": [{ "docCode": "DOC-002", "reason": "接口返回结构变化" }],
-  "specSuggestions": [{ "category": "lessons", "title": "范围外改动需先确认需求", "content": "…" }]
-}</code></pre>
-</section>
-
-<footer class="small" style="text-align:center;padding:0 24px 40px;color:#667085">
-dsh-project-sync · 需求文档 v0.4 草案 · 生成于 2026-12-18 · 现状对照版本 0.3.0
-</footer>
 
 </main>
 </div>
