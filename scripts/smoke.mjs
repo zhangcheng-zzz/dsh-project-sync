@@ -1,16 +1,36 @@
 // 服务层冒烟（v0.4）：临时数据文件跑通
 //   建项目+绑定 → 总览功能清单 → 拆分方案（草稿+模块依赖）→ 确认门 / 打回 / 变更同步文档 → 模块依赖与环检测
 //   → 从定稿需求拆功能模块任务（继承模块依赖、阻塞不可领取）→ 两种审核（落库→报告→自动联动→裁决→规范沉淀）
-//   → 会话模式 / 要求清单 → cwd 定位 → 20 个 agent 工具 + /pm 命令 → v3→v4 迁移。不触碰真实数据文件。
+//   → 会话模式 / 要求清单 → cwd 定位 → 20 个 agent 工具 + /pm 命令 → v3→v4 迁移。
+//   数据文件与工作区注册表（DSH_HOME 固件）均指向临时目录，不触碰本机真实数据。
 // 运行：node scripts/smoke.mjs
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createService, registerTools, defaultStore, runPmCommand, loadStore, saveStore, SKILLS, PROMPT_SECTION_TEXT } from "../index.js";
 
+const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
+const wsParent = path.dirname(repoRoot); // 插件所在工作区目录（工作区 = 插件目录的上级）
 const tmp = path.join(os.tmpdir(), `dps-smoke-${process.pid}.json`);
 await fs.rm(tmp, { force: true });
+// 工作区注册表固件：DSH_HOME 指向临时目录，不依赖本机 ~/.dsh（含嵌套工作区，覆盖最长前缀匹配）
+const home = path.join(os.tmpdir(), `dps-smoke-home-${process.pid}`);
+await fs.rm(home, { force: true, recursive: true });
+await fs.mkdir(path.join(home, "storages"), { recursive: true });
+await fs.writeFile(
+  path.join(home, "storages", "workspace.json"),
+  JSON.stringify({
+    tables: {
+      workspaces: {
+        "ws-plugin": { title: "dsh_plugin", path: wsParent },
+        "ws-sync": { title: "dsh-project-sync", path: repoRoot }
+      }
+    }
+  }, null, 2)
+);
+process.env.DSH_HOME = home;
 const service = createService({ file: tmp, deviceName: "本机" });
 const ok = (name) => console.log("  ✓", name);
 let section = "";
@@ -30,7 +50,7 @@ assert.ok(binding && binding.dshWorkspaceName === "dsh_plugin", "绑定应存在
 assert.ok(binding.localPath && binding.localPath.length > 0, "绑定应随动保存注册表路径：" + binding.localPath);
 let bundle = await service.projectOpen({ id: project.id });
 assert.equal(bundle.docs.length, 1, "自动生成总览文档");
-assert.deepEqual(bundle.stage.steps.map((s) => s.key), ["docs", "proposal", "modules", "phases", "tasks"], "创建阶段 5 步：含拆分方案");
+assert.deepEqual(bundle.stage.steps.map((s) => s.key), ["docs", "proposal", "tasks", "reviews"], "主流程 4 步：总览文档 → 拆分方案 → 任务执行 → 审核验收");
 assert.equal(bundle.stage.current, "docs");
 assert.equal(bundle.modeSuggestion.mode, "design", "创建阶段 + 无进行中任务 → 建议 design");
 assert.ok(bundle.modeSuggestion.signals.length >= 1);
@@ -70,6 +90,7 @@ assert.match(ov.content, /- 商品列表分页 \[\[REQ-002\]\]/);
 assert.ok(bundle.requirements.every((r) => r.status === "draft"), "方案全部为草稿");
 assert.equal(bundle.proposals[0].questions.length, 1);
 assert.equal(bundle.stage.current, "proposal", "当前步：拆分方案（有草稿待确认）");
+assert.equal(bundle.stage.steps[1].alert, true, "有草稿待确认时步骤条标 alert");
 ok("REQ-001/REQ-002 草稿 + 模块依赖 + 回写互链；current=proposal");
 
 step("④ 确认门：草稿不能拆任务 → 确认 / 打回（附意见，同步文档）→ 修订回到草稿");
@@ -119,7 +140,7 @@ const readiness = Object.fromEntries(bundle.modules.map((m) => [m.name, m.readin
 assert.equal(readiness["用户中心"], "planned");
 assert.equal(readiness["商品中心"], "blocked", "依赖未完成 → 被阻塞");
 assert.equal(readiness["订单中心"], "blocked");
-assert.equal(bundle.stage.steps[2].done, true, "所有模块已确认依赖 → 模块步完成");
+assert.equal(bundle.stage.current, "tasks", "模块与阶段不阻塞主流程：需求全部定稿后直接进入任务执行步");
 ok("依赖与就绪推导正确，环被拒绝");
 
 step("⑥ 阶段 + 从定稿需求拆功能模块任务（继承模块依赖，按层拆分需原因）");
@@ -137,9 +158,12 @@ await fails(() => service.taskUpdate({ id: t2.tasks[0].id, patch: { claim: true 
 await service.taskUpdate({ id: t1.tasks[0].id, patch: { claim: true } });
 bundle = await service.projectOpen({ id: project.id });
 assert.equal(bundle.requirements.find((r) => r.code === "REQ-001").status, "in_progress", "领取后需求进行中");
-assert.equal(bundle.stage.steps.every((s) => s.done), true, "5 步全部完成");
+assert.equal(bundle.stage.steps[0].done, true);
+assert.equal(bundle.stage.steps[1].done, true);
+assert.equal(bundle.stage.steps[2].done, false, "任务执行尚未全部完成");
+assert.equal(bundle.stage.steps[2].count, "0/2", "任务步显示完成/总数");
 assert.match(bundle.modeSuggestion.mode, /fix|design/);
-ok("拆任务 / 继承依赖 / 阻塞校验通过；steps 全 ✓");
+ok("拆任务 / 继承依赖 / 阻塞校验通过；任务步进行中 0/2");
 
 step("⑦ 审核 A：未提交代码 —— 落库 → 报告不通过自动回 doing → 规范沉淀 → 再审通过 → 验收");
 const started = await service.reviewStart({ projectId: project.id, taskId: t1.tasks[0].id, type: "working-tree", mode: "fix", createdBy: "agent", cwd: path.dirname(tmp) });
@@ -148,6 +172,10 @@ assert.equal(started.review.status, "requested");
 assert.equal(started.created, true);
 assert.equal(started.review.changeSet.available, false, "临时目录无 git → 快照降级并记录原因");
 assert.ok(started.review.changeSet.error);
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.stage.steps[3].done, false, "存在未关闭审核 → 审核验收步未完成");
+assert.equal(bundle.stage.steps[3].alert, true, "存在未关闭审核 → 步骤条标 alert");
+assert.equal(bundle.stage.steps[3].count, 1);
 const again = await service.reviewStart({ projectId: project.id, taskId: t1.tasks[0].id, type: "working-tree", cwd: "" });
 assert.equal(again.created, false, "幂等：返回进行中的审核");
 const failReport = await service.reviewReport({
@@ -186,6 +214,23 @@ bundle = await service.projectOpen({ id: project.id });
 assert.equal(bundle.tasks.find((t) => t.id === t1.tasks[0].id).status, "done", "验收通过 → 已完成");
 assert.equal(bundle.reviews.find((r) => r.code === "REV-002").status, "closed");
 assert.equal(bundle.reviews.find((r) => r.code === "REV-002").decisions[0].action, "accept");
+assert.equal(bundle.stage.steps[2].count, "1/2", "TASK-001 验收后任务进度 1/2");
+assert.equal(bundle.stage.steps[3].alert, true, "REV-001 仍未关闭 → 保持 alert");
+assert.equal(bundle.stage.steps[3].count, 1);
+assert.equal(bundle.stage.steps[3].done, false, "存在未关闭审核时审核验收步未完成");
+// 无阶段项目：全部顶层任务完成且无未关闭审核 → 允许转入维护阶段
+{
+  const np = await service.projectCreate({ code: "NOPH", name: "无阶段项目" });
+  const req = await service.requirementCreate({ projectId: np.project.id, title: "核心功能", status: "confirmed" });
+  const tk = await service.taskCreate({ projectId: np.project.id, requirementId: req.requirement.id, items: [{ title: "交付模块" }] });
+  let npBundle = await service.projectOpen({ id: np.project.id });
+  assert.equal(npBundle.phases.length, 0);
+  assert.equal(npBundle.stage.readyForMaintenance, false, "任务未完成不能转维护");
+  await service.taskUpdate({ id: tk.tasks[0].id, patch: { status: "done" } });
+  npBundle = await service.projectOpen({ id: np.project.id });
+  assert.equal(npBundle.stage.readyForMaintenance, true, "跳过阶段时全部顶层任务完成且无未关闭审核 → 可转维护阶段");
+  await service.projectDelete({ id: np.project.id });
+}
 // 打回路径
 const third = await service.reviewStart({ projectId: project.id, taskId: t2.tasks[0].id, type: "working-tree", cwd: "" });
 await service.reviewReport({ id: third.review.id, verdict: "pass", summary: "ok" });
@@ -226,7 +271,7 @@ ok("会话审核闭环 + 模式记录通过");
 
 step("⑧-2 发起会话（通用，宿主网关桩）：plan / execute / review / custom / playbook 短提示词 / workspaceId 回退 / 降级报错");
 // 流程说明文件在插件 playbooks/ 下（不在工作区），输入框只预填引用该文件 + 模式 id 的短提示词
-const playbooks = [["plan", /pm_propose_plan/], ["execute", /pm-execute/], ["review", /pm-review-diff/], ["review-sessions", /pm-review-sessions/], ["custom", /pm_get_context/]];
+const playbooks = [["plan", /pm_propose_plan/], ["breakdown", /pm_break_down_tasks\(requirementCode/], ["execute", /pm-execute/], ["review", /pm-review-diff/], ["review-sessions", /pm-review-sessions/], ["custom", /pm_get_context/]];
 for (const [file, re] of playbooks) {
   const text = await fs.readFile(new URL(`../playbooks/${file}.md`, import.meta.url), "utf8");
   assert.match(text, re, `playbooks/${file}.md 应包含流程说明`);
@@ -304,13 +349,25 @@ assert.match(failedCreate.hint, /宿主创建会话失败/);
 const unbound = await service.projectCreate({ code: "NOBIND", name: "未绑定项目" });
 await fails(() => service.sessionStart({ projectId: unbound.project.id, kind: "custom" }), /尚未绑定本机工作区/, "未绑定不能发起");
 await service.projectDelete({ id: unbound.project.id });
+// 自动拆分会话（breakdown）：需求编号 → 顶层任务；任务编号 → 子任务；编号归一去重；未知编号 / 缺少目标被拒绝
+service.attachHostGateway(async () => ({ sessionId: "sess-bd" }));
+const bdReq = await service.sessionStart({ projectId: project.id, kind: "breakdown", requirementCodes: ["req-001", "REQ-001"] });
+assert.equal(bdReq.available, true);
+assert.equal(bdReq.mode, "design");
+assert.equal(bdReq.title, "拆分会话 · " + project.code);
+assert.match(bdReq.prompt, /playbooks[\\/]breakdown\.md/);
+assert.match(bdReq.prompt, new RegExp("（breakdown · 项目 " + project.code + " · 需求 REQ-001）$"));
+const bdTask = await service.sessionStart({ projectId: project.id, kind: "breakdown", taskCodes: ["TASK-001", "task-001"] });
+assert.match(bdTask.prompt, new RegExp("（breakdown · 项目 " + project.code + " · 任务 TASK-001）$"));
+await fails(() => service.sessionStart({ projectId: project.id, kind: "breakdown", requirementCodes: ["REQ-999"] }), /未找到需求 REQ-999/, "未知需求编号");
+await fails(() => service.sessionStart({ projectId: project.id, kind: "breakdown" }), /缺少要拆分的需求或任务编号/, "缺少拆分目标");
 service.attachHostGateway(null);
-ok("发起会话：plan/execute/review/custom 提示词与模式、workspaceId 优先/回退 cwd、关联与降级通过");
+ok("发起会话：plan/execute/review/custom/breakdown 提示词与模式、workspaceId 优先/回退 cwd、关联与降级通过");
 
 step("⑨ cwd → 工作区注册表 → 绑定 → 项目");
-let loc = await service.locate({ cwd: "E:\\develop\\code\\plugin\\dsh_plugin\\dsh-project-sync\\src" });
+let loc = await service.locate({ cwd: path.join(repoRoot, "src") });
 assert.equal(loc.located, false); assert.equal(loc.reason, "unbound-workspace");
-loc = await service.locate({ cwd: "E:/develop/code/plugin/dsh_plugin/" });
+loc = await service.locate({ cwd: wsParent + path.sep });
 assert.equal(loc.located, true); assert.equal(loc.matchedBy, "workspace"); assert.equal(loc.project.code, "SMK");
 assert.equal((await service.projectByCode("smk")).id, project.id);
 ok("定位顺序正确");
@@ -333,7 +390,7 @@ const run = (name, args) => defs.get(name).execute(args, exec);
 let out = await run("pm_list_projects", {});
 assert.equal(out.projects.length, 1); assert.equal(out.projects[0].workspace, "dsh_plugin");
 out = await run("pm_get_context", {});
-assert.equal(out.matchedBy, "device"); assert.equal(out.stage.steps.length, 5);
+assert.equal(out.matchedBy, "device"); assert.equal(out.stage.steps.length, 4);
 assert.ok(out.modeSuggestion.mode && out.modeSuggestion.signals.length);
 assert.ok(Array.isArray(out.summary.readyTasks) && Array.isArray(out.summary.openReviews));
 assert.ok(out.requirements.every((r) => "docSyncPending" in r));
@@ -475,7 +532,10 @@ step("⑬ v3 → v4 迁移：旧数据补齐字段（幂等）");
   const raw = await loadStore(tmp);
   assert.equal(raw.schemaVersion, 4);
   ok("v3 数据自动补齐 v4 字段，schemaVersion=4");
+  // 旧数据里的草稿需求不能发起拆分会话（拆任务门；校验先于工作区 / 宿主网关）
+  await fails(() => service.sessionStart({ projectId: 7, kind: "breakdown", requirementCodes: ["REQ-001"] }), /尚未定稿（草稿），确认后才能拆分/, "草稿需求不能发起拆分");
 }
 
 await fs.rm(tmp, { force: true });
+await fs.rm(home, { force: true, recursive: true });
 console.log("\n全部通过 ✅  (临时数据已清理)");

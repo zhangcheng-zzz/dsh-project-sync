@@ -488,26 +488,30 @@ function writeBackChecklistRefs(store, projectId, created) {
   return docUpdated;
 }
 
-// 创建阶段步骤条：每步 done/count、当前步与下一步提示（maintaining 用简化三步；archived 无步骤）
-function deriveStage(project, docs, requirements, modules, phases, tasks) {
+// 4 步主流程步骤条：① 总览文档 → ② 拆分方案 → ③ 任务执行 → ④ 审核验收
+// 模块依赖与阶段改为按需辅助入口（拆方案/拆任务时由 agent 自动维护，不阻塞主流程）
+function deriveStage(project, docs, requirements, modules, phases, tasks, reviews = []) {
   const overview = docs.find((d) => d.category === "overview") || null;
   const checklist = overview ? parseOverviewChecklist(overview.content) : [];
   const overviewReady = Boolean(overview)
     && (overview.status === "published" || checklist.length > 0 || !/（项目背景说明）/.test(overview.content || ""));
   const confirmed = requirements.filter((r) => REQ_ACTIVE.includes(r.status)).length;
   const drafts = requirements.filter((r) => ["draft", "rejected"].includes(r.status)).length;
-  const topTasks = tasks.filter((t) => t.level === 1);
+  const activeTop = tasks.filter((t) => t.level === 1 && t.status !== "cancelled");
+  const topDone = activeTop.filter((t) => t.status === "done").length;
+  const allTopDone = activeTop.length > 0 && topDone === activeTop.length;
+  const openReviews = (reviews || []).filter((r) => !["closed", "stale"].includes(r.status)).length;
+  const closedReviews = (reviews || []).filter((r) => r.status === "closed").length;
   const defs = {
-    docs: { key: "docs", label: "总览文档", tab: "docs", done: overviewReady, count: checklist.length, hint: "填背景/目标/范围/功能清单，文档先行" },
-    proposal: { key: "proposal", label: "拆分方案", tab: "proposal", done: drafts === 0 && confirmed > 0, count: drafts || confirmed, hint: "逐条确认或打回 agent 生成的草稿需求，确认后才能拆任务" },
-    modules: { key: "modules", label: "模块与依赖", tab: "modules", done: modules.length > 0 && modules.every((m) => m.depsReviewed), count: modules.length, hint: "按功能域划分模块并确认依赖，可开工/被阻塞自动推导" },
-    phases: { key: "phases", label: "阶段", tab: "phases", done: phases.length > 0, count: phases.length, hint: "建里程碑 M1 / M2…，填目标与计划完成日期" },
-    tasks: { key: "tasks", label: "任务执行", tab: "tasks", done: topTasks.length > 0, count: topTasks.length, hint: "从已定稿需求拆出功能模块任务（前后端一起），大任务按步骤拆子任务" }
+    docs: { key: "docs", label: "总览文档", tab: "docs", done: overviewReady, count: checklist.length, hint: "填背景/目标/范围/功能清单，或发起规划会话让 agent 起草" },
+    proposal: { key: "proposal", label: "拆分方案", tab: "proposal", done: drafts === 0 && confirmed > 0, count: drafts || confirmed, alert: drafts > 0, hint: "逐条确认或打回草稿需求，定稿后即可拆成任务" },
+    tasks: { key: "tasks", label: "任务执行", tab: "tasks", done: allTopDone, count: activeTop.length ? `${topDone}/${activeTop.length}` : 0, hint: "从已定稿需求拆出功能模块任务（前后端一起），逐个认领推进" },
+    reviews: { key: "reviews", label: "审核验收", tab: "reviews", done: openReviews === 0 && (closedReviews > 0 || allTopDone), count: openReviews || closedReviews, alert: openReviews > 0, hint: openReviews ? `有 ${openReviews} 个未关闭审核待分析或验收` : "对未提交代码或会话记录发起审核，通过后人工验收" }
   };
   const status = project ? project.status : "creating";
   const steps = status === "maintaining"
-    ? [{ ...defs.proposal, label: "需求 / 缺陷" }, { ...defs.tasks }, { ...defs.phases, label: "排期" }]
-    : (status === "creating" ? [defs.docs, defs.proposal, defs.modules, defs.phases, defs.tasks] : []);
+    ? [{ ...defs.proposal, label: "需求 / 缺陷" }, { ...defs.tasks }, { ...defs.reviews }]
+    : (status === "creating" ? [defs.docs, defs.proposal, defs.tasks, defs.reviews] : []);
   const current = (steps.find((s) => !s.done) || {}).key || null;
   const next = current ? steps.find((s) => s.key === current) : null;
   return {
@@ -516,7 +520,7 @@ function deriveStage(project, docs, requirements, modules, phases, tasks) {
     current,
     nextStep: next
       ? `下一步「${next.label}」：${next.hint}`
-      : (steps.length ? "创建阶段各步已就绪，接下来推进任务执行" : null),
+      : (steps.length ? (status === "creating" ? "主流程 4 步已就绪，可继续迭代或推进收尾" : "当前迭代各步已就绪") : null),
     overviewReady,
     checklist
   };
@@ -544,15 +548,22 @@ function suggestMode(store, project) {
 // ---- 任务变更后的阶段 / 项目推进提示（只提示，由用户确认） ----
 function progressHints(store, task) {
   let phaseReady = false, projectReady = false, phaseName = null;
+  const projectPhases = store.phases.filter((p) => p.projectId === task.projectId);
+  const project = store.projects.find((p) => p.id === task.projectId);
   if (task.phaseId) {
     const top = store.tasks.filter((t) => t.phaseId === task.phaseId && t.level === 1 && t.status !== "cancelled");
     const phase = store.phases.find((p) => p.id === task.phaseId);
     phaseName = phase ? phase.name : null;
     phaseReady = Boolean(phase) && phase.status !== "done" && top.length > 0 && top.every((t) => t.status === "done");
-    const projectPhases = store.phases.filter((p) => p.projectId === task.projectId);
-    const project = store.projects.find((p) => p.id === task.projectId);
-    projectReady = Boolean(project) && project.status === "creating"
-      && projectPhases.length > 0 && projectPhases.every((p) => p.status === "done");
+  }
+  if (project && project.status === "creating") {
+    if (projectPhases.length > 0) {
+      projectReady = projectPhases.every((p) => p.status === "done");
+    } else {
+      const activeTop = store.tasks.filter((t) => t.projectId === task.projectId && t.level === 1 && t.status !== "cancelled");
+      const openReviews = (store.reviews || []).filter((r) => r.projectId === task.projectId && !["closed", "stale"].includes(r.status));
+      projectReady = activeTop.length > 0 && activeTop.every((t) => t.status === "done") && openReviews.length === 0;
+    }
   }
   return { phaseReady, phaseName, projectReady };
 }
@@ -826,15 +837,20 @@ function createService(options) {
           readyToComplete: p.status !== "done" && top.length > 0 && topDone === top.length
         };
       });
-    const stage = deriveStage(project, docs, requirements, modules, phases, tasks);
+    const stage = deriveStage(project, docs, requirements, modules, phases, tasks, reviews);
     const currentPhase = phases.find((p) => p.status !== "done") || null;
-    const allPhasesDone = phases.length > 0 && phases.every((p) => p.status === "done");
+    const activeTop = tasks.filter((t) => t.level === 1 && t.status !== "cancelled");
+    const allTopDone = activeTop.length > 0 && activeTop.every((t) => t.status === "done");
+    const openReviews = reviews.filter((r) => !["closed", "stale"].includes(r.status));
+    const allPhasesDone = phases.length > 0
+      ? phases.every((p) => p.status === "done")
+      : (allTopDone && openReviews.length === 0);
     const leafTasks = tasks.filter((t) => !tasks.some((c) => c.parentTaskId === t.id));
     const summary = {
       readyTasks: leafTasks.filter((t) => t.status === "todo" && !t.blockedBy.length).map((t) => t.code),
       blockedTasks: tasks.filter((t) => t.blockedBy.length && t.status !== "done" && t.status !== "cancelled").map((t) => ({ code: t.code, blockedBy: t.blockedBy })),
       pendingConfirmations: requirements.filter((r) => ["draft", "rejected"].includes(r.status)).map((r) => ({ code: r.code, title: r.title, status: r.status })),
-      openReviews: reviews.filter((r) => !["closed", "stale"].includes(r.status)).map((r) => ({ code: r.code, type: r.type, status: r.status, taskCode: r.taskCode })),
+      openReviews: openReviews.map((r) => ({ code: r.code, type: r.type, status: r.status, taskCode: r.taskCode })),
       docSyncPending: requirements.filter(requirementDocSyncPending).map((r) => ({ code: r.code, title: r.title }))
     };
     return {
@@ -1919,9 +1935,14 @@ function createService(options) {
       const projectId = Number(args.projectId);
       if (!projectId) fail("缺少项目", 422);
       const kindRaw = cleanText(args.kind, 32) || "custom";
-      const kind = ["plan", "execute", "review", "review-sessions", "custom"].includes(kindRaw) ? kindRaw : "custom";
+      const kind = ["plan", "execute", "review", "review-sessions", "breakdown", "custom"].includes(kindRaw) ? kindRaw : "custom";
       const taskCode = cleanText(args.taskCode, 32).toUpperCase();
       const reviewCode = cleanText(args.reviewCode, 32).toUpperCase();
+      // 自动拆分（breakdown）的目标：需求编号（→ 每个功能模块一个顶层任务）或任务编号（→ 按步骤拆子任务）
+      const codeList = (list) => [...new Set((Array.isArray(list) ? list : []).map((c) => cleanText(c, 32).toUpperCase()).filter(Boolean))].slice(0, 20);
+      const requirementCodes = codeList(args.requirementCodes);
+      const taskCodes = codeList(args.taskCodes);
+      if (kind === "breakdown" && !requirementCodes.length && !taskCodes.length) fail("缺少要拆分的需求或任务编号", 422);
       const sessionIds = Array.isArray(args.sessionIds) ? args.sessionIds.map((s) => cleanText(s, 120)).filter(Boolean).slice(0, 20) : [];
       const extra = String(args.prompt ?? "").trim().slice(0, 2000);
       const snap = await readStore(file, (store) => {
@@ -1929,6 +1950,15 @@ function createService(options) {
         const binding = store.bindings.find((b) => b.projectId === projectId && b.deviceName === settings.deviceName) || null;
         if (taskCode && !store.tasks.some((t) => t.projectId === projectId && t.code === taskCode)) fail(`未找到任务 ${taskCode}`, 404);
         if (reviewCode && !(store.reviews || []).some((r) => r.projectId === projectId && r.code === reviewCode)) fail(`未找到审核 ${reviewCode}`, 404);
+        for (const code of taskCodes) {
+          if (!store.tasks.some((t) => t.projectId === projectId && t.code === code)) fail(`未找到任务 ${code}`, 404);
+        }
+        // 拆任务门：草稿 / 已打回的需求先确认，agent 不能拆
+        for (const code of requirementCodes) {
+          const req = store.requirements.find((r) => r.projectId === projectId && r.code === code);
+          if (!req) fail(`未找到需求 ${code}`, 404);
+          if (!REQ_ACTIVE.includes(req.status)) fail(`需求 ${code} 尚未定稿（${labelOf({ draft: "草稿", rejected: "已打回" }, req.status)}），确认后才能拆分`, 409);
+        }
         return { project: { code: project.code, name: project.name }, binding: binding ? { ...binding } : null };
       });
       const { project, binding } = snap;
@@ -1942,15 +1972,16 @@ function createService(options) {
       if (!cwd || !path.isAbsolute(cwd)) {
         fail(`无法解析本机工作区「${wsName}」的目录路径：请在项目 ⋯ 菜单重新绑定工作区`, 409);
       }
-      const labelMap = { plan: "规划会话", execute: "执行会话", review: "审核会话", "review-sessions": "审核会话", custom: "新会话" };
+      const labelMap = { plan: "规划会话", execute: "执行会话", review: "审核会话", "review-sessions": "审核会话", breakdown: "拆分会话", custom: "新会话" };
       const label = labelMap[kind];
-      const modeMap = { plan: "design", execute: "fix", review: "fix", "review-sessions": "fix" };
+      const modeMap = { plan: "design", execute: "fix", review: "fix", "review-sessions": "fix", breakdown: "design" };
       let mode = pick(args.mode, MODES, kind === "custom" ? null : modeMap[kind]);
       let title;
       if (kind === "plan") title = `规划会话 · ${project.code}`;
       else if (kind === "execute") title = `执行会话 · ${taskCode || project.code}`;
       else if (kind === "review") title = `审核会话 · ${reviewCode || taskCode || project.code}`;
       else if (kind === "review-sessions") title = `审核会话 · ${project.code}`;
+      else if (kind === "breakdown") title = `拆分会话 · ${project.code}`;
       else title = `新会话 · ${project.code}`;
       // 详细流程在插件 playbooks/<kind>.md 中；输入框只预填「文件引用 chip + 模式 id + 项目/任务/审核号」
       const playbookFile = path.join(PLAYBOOKS_DIR, `${kind}.md`);
@@ -1958,6 +1989,8 @@ function createService(options) {
       if (taskCode) parts.push(`任务 ${taskCode}`);
       if (reviewCode) parts.push(`审核 ${reviewCode}`);
       if (kind === "review-sessions" && sessionIds.length) parts.push(`会话 ${sessionIds.join("、")}`);
+      if (kind === "breakdown" && requirementCodes.length) parts.push(`需求 ${requirementCodes.join("、")}`);
+      if (taskCodes.length) parts.push(`任务 ${taskCodes.join("、")}`);
       const playbookRelRaw = path.relative(cwd, playbookFile);
       const playbookInWorkspace = Boolean(playbookRelRaw) && !playbookRelRaw.startsWith("..") && !path.isAbsolute(playbookRelRaw);
       const mention = playbookInWorkspace ? `@${playbookRelRaw.replace(/\\/g, "/")}` : null;
@@ -3258,7 +3291,7 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_set_dependencies",
-    description: "设置模块或任务的依赖（必须先完成的对象），保存时检测环形依赖；模块首次设置依赖即视为已确认（步骤 ③ 完成条件）。",
+    description: "设置模块或任务的依赖（必须先完成的对象），保存时检测环形依赖；模块首次设置依赖即视为已确认。",
     parameters: {
       type: "object",
       additionalProperties: false,
