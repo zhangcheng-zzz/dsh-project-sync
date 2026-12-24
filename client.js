@@ -103,7 +103,7 @@ window.__ModuleLoader__.load({
       ".dps-card-head small{flex:1 1 200px;min-width:0;color:var(--dps-muted);font-size:12px}",
       ".dps-card-head>.dps-btn,.dps-card-head>.dps-actions-cell{margin-left:auto}",
       ".dps-badge{display:inline-flex;align-items:center;min-height:20px;padding:1px 7px;border-radius:5px;font-size:11.5px;font-weight:600;background:var(--dps-tag);color:var(--dps-muted);white-space:nowrap}",
-      ".dps-badge.st-todo{color:var(--dps-muted)}.dps-badge.st-doing{color:var(--dps-info);background:var(--dps-info-weak)}.dps-badge.st-review{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.st-done{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.st-cancelled{color:var(--dps-danger);background:var(--dps-danger-weak)}",
+      ".dps-badge.st-todo{color:var(--dps-muted)}.dps-badge.st-doing{color:var(--dps-info);background:var(--dps-info-weak)}.dps-badge.st-review{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.st-reviewing{color:var(--dps-brand);background:var(--dps-brand-weak)}.dps-badge.st-done{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.st-cancelled{color:var(--dps-danger);background:var(--dps-danger-weak)}",
       ".dps-badge.p0{color:var(--dps-danger);background:var(--dps-danger-weak)}.dps-badge.p1{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.p2{color:var(--dps-info);background:var(--dps-info-weak)}",
       ".dps-badge.creating{color:var(--dps-brand);background:var(--dps-brand-weak)}.dps-badge.maintaining{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.archived{color:var(--dps-muted)}",
       ".dps-badge.draft{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.published{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.confirmed{color:var(--dps-info);background:var(--dps-info-weak)}.dps-badge.rejected,.dps-badge.dropped{color:var(--dps-danger);background:var(--dps-danger-weak)}.dps-badge.blocked{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.ready{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.planned{color:var(--dps-muted)}.dps-badge.in_progress{color:var(--dps-info);background:var(--dps-info-weak)}",
@@ -584,7 +584,7 @@ window.__ModuleLoader__.load({
 
     // ---- 文案映射 ----
     const L = {
-      task: { todo: "待办", doing: "进行中", review: "待验收", done: "已完成", cancelled: "已取消", blocked: "被阻塞" },
+      task: { todo: "待办", doing: "进行中", reviewing: "审核中", review: "待验收", done: "已完成", cancelled: "已取消", blocked: "被阻塞" },
       req: { draft: "草稿", rejected: "已打回", confirmed: "已定稿", in_progress: "进行中", done: "已完成", dropped: "已放弃" },
       phase: { planned: "未开始", in_progress: "进行中", done: "已完成" },
       doc: { draft: "草稿", published: "已发布" },
@@ -1835,7 +1835,7 @@ window.__ModuleLoader__.load({
             const row = el("button", "dps-list-row");
             row.type = "button";
             const main = el("div", "dps-list-main");
-            main.append(el("span", "dps-code", t.code), el("span", "dps-list-title", t.title), badge(L.task[t.status] || t.status, t.status));
+            main.append(el("span", "dps-code", t.code), el("span", "dps-list-title", t.title), taskStatusBadge(t));
             if (t.splitStatus === "pending") main.append(badge("拆分待审批", "draft"));
             if (t.splitStatus === "rejected") main.append(badge("拆分已打回", "rejected"));
             taskAttentionBadges(t).forEach((b) => main.append(b));
@@ -1954,6 +1954,61 @@ window.__ModuleLoader__.load({
         if (pending.pendingRequests.length) out.push(badge(`待你提供 ${pending.pendingRequests.length}`, "st-review"));
         return out;
       }
+      // 审核是任务的并行状态维度：requested / running 且未超过 30 分钟视为「审核中」。
+      // 不改写 task.status（验收仍由用户决定）；审核出结论 / 过期后派生状态自然消失。
+      const REVIEW_OPEN_MS = 30 * 60 * 1000;
+      function taskActiveReview(task) {
+        if (!task) return null;
+        // 新 Host 在任务包上派生 activeReview（服务端时钟）；旧 Host 无该字段时按 reviews 兜底
+        if (task.activeReview) {
+          return (B().reviews || []).find((r) => r.id === task.activeReview.id) || task.activeReview;
+        }
+        if (task.activeReview === null) return null;
+        const now = Date.now();
+        const active = (B().reviews || []).filter((r) => {
+          if (!r || r.taskId !== task.id || !["requested", "running"].includes(r.status) || r.stale) return false;
+          const started = new Date(r.startedAt || "").getTime();
+          return !Number.isFinite(started) || now - started <= REVIEW_OPEN_MS;
+        });
+        if (!active.length) return null;
+        return active.find((r) => r.id === task.lastReviewId) || active[0];
+      }
+      function taskLatestPassedReview(task) {
+        return (B().reviews || []).filter((r) => r && r.taskId === task.id && r.verdict === "passed" && !r.stale && r.status !== "stale")
+          .sort((a, b) => String(b.startedAt || "").localeCompare(String(a.startedAt || "")))[0] || null;
+      }
+      function taskDisplayStatus(task) {
+        if (task.status !== "cancelled") {
+          const active = taskActiveReview(task);
+          if (active) {
+            return {
+              key: "reviewing", label: "审核中",
+              title: `${active.code} · ${L.review[active.status] || active.status}；原状态：${L.task[task.status] || task.status}`
+            };
+          }
+        }
+        return { key: task.status, label: L.task[task.status] || task.status };
+      }
+      function taskStatusBadge(task) {
+        const st = taskDisplayStatus(task);
+        const elBadge = badge(st.label, st.key);
+        if (st.title) elBadge.title = st.title;
+        return elBadge;
+      }
+      // 该审核已新建的审核会话（新数据看 reviewSessionIds；旧数据兼容从项目会话 refs 推导）
+      function reviewLinkedSessionIds(review) {
+        const sessions = B().sessions || [];
+        const ids = Array.isArray(review && review.reviewSessionIds) ? review.reviewSessionIds : [];
+        const legacyIds = sessions.filter((s) => s && Array.isArray(s.refs) && s.refs.includes(review.code) && /^审核会话/.test(String(s.title || "")))
+          .map((s) => s.sessionId);
+        return [...new Set([...ids, ...legacyIds].filter(Boolean))];
+      }
+      function openReviewDetail(review) {
+        if (!review) return;
+        closeDrawer();
+        state.selectedReviewId = review.id;
+        goTab("reviews");
+      }
       function continueDraft(task) {
         const replies = taskResultReplies(task);
         if (!replies.length || replies.every((r) => r.sentAt)) return "";
@@ -1969,12 +2024,26 @@ window.__ModuleLoader__.load({
           .catch((e) => toast(e.message, true));
       }
       // 任务页「审核」：先落库审核记录，再新建独立审核会话（绝不复用任务执行会话）
+      const reviewStartLocks = new Set();
       function startTaskReviewV5(task) {
+        const active = taskActiveReview(task);
+        if (active) {
+          toast(`审核 ${active.code} 已在进行中，已为你打开审核详情`);
+          openReviewDetail(active);
+          return;
+        }
+        if (reviewStartLocks.has(task.id)) return;
+        reviewStartLocks.add(task.id);
         rpc("review.start", { projectId: B().project.id, taskId: task.id, type: "working-tree", sessionIds: [], createdBy: "user" })
           .then((res) => {
             state.selectedReviewId = res.review.id;
-            const cs = res.changeSet || {};
-            toast(res.created ? `审核 ${res.review.code} 已落库，正在新建独立审核会话…` : `审核 ${res.review.code} 已存在，正在新建独立审核会话…`);
+            if (!res.created) {
+              toast(`审核 ${res.review.code} 已在进行中，已为你打开审核详情`);
+              return reloadBundle().then(() => goTab("reviews"));
+            }
+            const cs = (res.review && res.review.changeSet) || res.changeSet || {};
+            const scope = cs.available ? ` · ${cs.stat}` : "";
+            toast(`审核 ${res.review.code} 已落库${scope}，正在新建独立审核会话…`);
             reloadBundle().then(renderAll);
             startSession({
               kind: "review",
@@ -1982,7 +2051,8 @@ window.__ModuleLoader__.load({
               toast: `正在新建审核会话（${res.review.code}）…`
             });
           })
-          .catch((e) => toast(e.message, true));
+          .catch((e) => toast(e.message, true))
+          .finally(() => reviewStartLocks.delete(task.id));
       }
       // 「继续」：打开任务最近一次执行会话接着干（保留上下文）；还没有执行会话时新建执行会话
       function continueTask(task) {
@@ -2299,6 +2369,8 @@ window.__ModuleLoader__.load({
         const kids = taskKidsV5(task.id);
         const parent = task.parentTaskId ? B().tasks.find((t) => t.id === task.parentTaskId) : null;
         const reviews = B().reviews.filter((r) => r.taskId === task.id);
+        const activeReview = taskActiveReview(task);
+        const passedReview = task.status === "review" ? taskLatestPassedReview(task) : null;
         const sessions = (task.sessionIds || []).map((id) => B().sessions.find((s) => s.sessionId === id)).filter(Boolean);
         const latest = taskLatestHandoff(task);
         const result = task.result || {};
@@ -2338,6 +2410,13 @@ window.__ModuleLoader__.load({
           }
         } else if (state === "blocked") {
           banner = { tone: "danger", icon: "lock", title: "Agent 遇到阻塞", text: "需要你补充说明或调整后才能继续。", actions: [makeContinue()], showContinue: true };
+        } else if (activeReview) {
+          banner = {
+            tone: "", icon: "review", title: `审核中 · ${activeReview.code}`,
+            text: "审核结论提交后任务状态会自动更新；当前先查看审核进度，不要重复发起。",
+            actions: [],
+            showContinue: false
+          };
         } else if (state === "done" || task.status === "review") {
           const doneBtn = btn("完成", "accept dps-btn-sm", () => { closeDrawer(); mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`); }, "check");
           banner = { tone: "ok", icon: "check", title: "Agent 认为任务已完成，待你确认", text: "确认无误点「完成」；如发现问题，可点「继续沟通」打开执行会话继续处理。", actions: [doneBtn, makeContinue()], showContinue: true, showDone: true };
@@ -2345,7 +2424,7 @@ window.__ModuleLoader__.load({
         openDrawer((d) => {
           d.append(el("h3", "", `${task.code} · ${task.title}`));
           const meta = el("div", "dps-meta-line");
-          meta.append(badge(L.task[task.status] || task.status, task.status));
+          meta.append(taskStatusBadge(task));
           if (parent) meta.append(el("span", "dps-muted", "父任务 " + parent.code));
           if (task.splitStatus === "pending") meta.append(badge("拆分待审批", "draft"));
           if (task.splitStatus === "rejected") meta.append(badge("拆分已打回", "rejected"));
@@ -2415,7 +2494,7 @@ window.__ModuleLoader__.load({
           if (reviews.length) {
             d.append(el("div", "dps-sub", "审核记录"));
             reviews.forEach((rv) => {
-              const row = btn(`${rv.code} · ${L.reviewType[rv.type] || rv.type} · ${rv.stale ? "已过期" : (L.review[rv.status] || rv.status)}`, "dps-btn-sm", () => { closeDrawer(); state.selectedReviewId = rv.id; goTab("reviews"); });
+              const row = btn(`${rv.code} · ${L.reviewType[rv.type] || rv.type} · ${rv.stale ? "已过期" : (L.review[rv.status] || rv.status)}`, "dps-btn-sm", () => openReviewDetail(rv));
               row.style.marginBottom = "4px";
               d.append(row);
             });
@@ -2426,7 +2505,7 @@ window.__ModuleLoader__.load({
               const dep = (c.dependsOn || []).map((id) => (B().tasks.find((x) => x.id === id) || {}).code).filter(Boolean);
               const row = btn(`${c.code} ${c.title}${dep.length ? "（依赖 " + dep.join("、") + "）" : ""}`, "dps-btn-sm", () => { closeDrawer(); openTaskDrawerV5(c.id); });
               row.style.justifyContent = "flex-start"; row.style.marginBottom = "4px";
-              row.append(badge(L.task[c.status] || c.status, c.status));
+              row.append(taskStatusBadge(c));
               if (c.splitPending) row.append(badge("待审批", "draft"));
               d.append(row);
             });
@@ -2448,7 +2527,12 @@ window.__ModuleLoader__.load({
               cont.title = (task.sessionIds || []).length ? "打开最近一次执行会话继续（保留已有上下文与草稿）" : "还没有执行会话：新建执行会话继续";
               actions.append(cont);
             }
-            if (!waitingForUser && (task.status === "review" || task.status === "done" || (task.status === "doing" && (task.handoffs || []).length))) {
+            if (activeReview) {
+              // 进行中的审核不重复提供「发起」入口：只保留查看进度
+              actions.append(btn("查看审核", waitingForUser ? "" : "primary", () => { closeDrawer(); openReviewDetail(activeReview); }, "review"));
+            } else if (!waitingForUser && passedReview) {
+              actions.append(btn("重新审核", "", () => { closeDrawer(); startTaskReviewV5(task); }, "review"));
+            } else if (!waitingForUser && (task.status === "review" || task.status === "done" || (task.status === "doing" && (task.handoffs || []).length))) {
               actions.append(btn("审核（新会话）", "primary", () => { closeDrawer(); startTaskReviewV5(task); }, "review"));
             }
             if (!waitingForUser && ["todo", "doing", "review"].includes(task.status) && !(banner && banner.showDone)) actions.append(btn("完成", "accept", () => { closeDrawer(); mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`); }, "check"));
@@ -2471,6 +2555,9 @@ window.__ModuleLoader__.load({
         const allSent = taskAnswersSent(task);
         // 回答已提交（或 agent 只写了待处理 / 阻塞、没有待填项）后，下一步是回到会话继续
         const readyToContinue = Boolean(result.formatted) && ["needs_input", "blocked"].includes(result.state) && !needsAction;
+        const activeReview = taskActiveReview(task);
+        const passedReview = task.status === "review" ? taskLatestPassedReview(task) : null;
+        const viewReview = (rv, cls = "") => add("查看审核", cls, "review", () => openReviewDetail(rv));
         const primaryForActive = (fallback) => {
           if (needsAction) { add("去处理", "primary", "help", handle); return; }
           if (canSend) { add("发送给 Agent", "primary", "send", () => sendTaskAnswers(task, null)); return; }
@@ -2484,22 +2571,56 @@ window.__ModuleLoader__.load({
         } else if (splitPendingBlocked) {
           add("审批父任务拆分", "", null, () => openSplitReview(parent.id));
         } else if (task.status === "todo") {
-          primaryForActive(() => add("执行", "ai", "sparkles", exec));
-          if (!waitingForUser) add("完成", "accept", "check", finish);
+          if (activeReview) {
+            primaryForActive(() => viewReview(activeReview, "primary"));
+            if (!waitingForUser) {
+              add("执行", "ai", "sparkles", exec);
+              add("完成", "accept", "check", finish);
+            }
+          } else {
+            primaryForActive(() => add("执行", "ai", "sparkles", exec));
+            if (!waitingForUser) add("完成", "accept", "check", finish);
+          }
         } else if (task.status === "doing") {
-          primaryForActive(() => add("执行会话", "ai", "sparkles", exec));
-          if (!waitingForUser) {
-            add("标记待审核", "", null, () => mutateTaskV5(task, { status: "review" }, `${task.code} → 待审核`));
-            add("完成", "accept", "check", finish);
+          if (activeReview) {
+            primaryForActive(() => viewReview(activeReview, "primary"));
+            if (!waitingForUser) {
+              add("执行会话", "ai", "sparkles", exec);
+              add("标记待审核", "", null, () => mutateTaskV5(task, { status: "review" }, `${task.code} → 待审核`));
+              add("完成", "accept", "check", finish);
+            }
+          } else {
+            primaryForActive(() => add("执行会话", "ai", "sparkles", exec));
+            if (!waitingForUser) {
+              add("标记待审核", "", null, () => mutateTaskV5(task, { status: "review" }, `${task.code} → 待审核`));
+              add("完成", "accept", "check", finish);
+            }
           }
         } else if (task.status === "review") {
-          primaryForActive(() => add("审核", "primary", "review", () => startTaskReviewV5(task)));
-          if (!waitingForUser) {
-            if (!needsAction) add("继续", "", "play", () => continueTask(task));
-            add("完成", "accept", "check", finish);
+          if (activeReview) {
+            // 审核进行中：状态显示「审核中」，主操作改为查看审核，不再重复提供审核入口
+            primaryForActive(() => viewReview(activeReview, "primary"));
+            if (!waitingForUser) {
+              if (!needsAction) add("继续", "", "play", () => continueTask(task));
+              add("完成", "accept", "check", finish);
+            }
+          } else if (passedReview) {
+            // 审核已通过：下一步是人工验收（完成），重新审核收进 ⋯ 菜单
+            primaryForActive(() => add("完成", "accept", "check", finish));
+            if (!waitingForUser) {
+              if (!needsAction) add("继续", "", "play", () => continueTask(task));
+              add("重新审核", "", "review", () => startTaskReviewV5(task));
+            }
+          } else {
+            primaryForActive(() => add("审核", "primary", "review", () => startTaskReviewV5(task)));
+            if (!waitingForUser) {
+              if (!needsAction) add("继续", "", "play", () => continueTask(task));
+              add("完成", "accept", "check", finish);
+            }
           }
         } else if (task.status === "done") {
-          add("审核", "", "review", () => startTaskReviewV5(task));
+          if (activeReview) viewReview(activeReview, "primary");
+          else add("审核", "", "review", () => startTaskReviewV5(task));
           add("继续", "", "play", () => continueTask(task));
           add("重开", "", null, () => mutateTaskV5(task, { status: "todo" }, `${task.code} 已重开`));
         } else {
@@ -2528,7 +2649,7 @@ window.__ModuleLoader__.load({
         }
 
         const bar = el("div", "dps-filterbar");
-        const statusSel = selectEl([{ value: "", label: "全部状态" }, ...["todo", "doing", "review", "done", "cancelled"].map((value) => ({ value, label: L.task[value] }))], state.taskFilterStatus);
+        const statusSel = selectEl([{ value: "", label: "全部状态" }, ...["todo", "doing", "reviewing", "review", "done", "cancelled"].map((value) => ({ value, label: L.task[value] }))], state.taskFilterStatus);
         const search = inputEl("search", "搜索标题或编号", state.taskFilterQ);
         search.setAttribute("aria-label", "搜索任务");
         bar.append(statusSel, search, el("span", "dps-spacer"), el("span", "dps-muted", `可开工 ${summary.readyTasks.length} · 被阻塞 ${summary.blockedTasks.length}`));
@@ -2550,7 +2671,7 @@ window.__ModuleLoader__.load({
           const q = state.taskFilterQ.trim().toLowerCase();
           const st = state.taskFilterStatus;
           const filtered = Boolean(q || st);
-          const matches = (t) => (!st || t.status === st)
+          const matches = (t) => (!st || taskDisplayStatus(t).key === st)
             && (!q || String(t.title).toLowerCase().includes(q) || String(t.code).toLowerCase().includes(q));
           const tbody = el("tbody");
           const addRow = (task, depth) => {
@@ -2568,7 +2689,7 @@ window.__ModuleLoader__.load({
             titleTd.append(tc);
             tr.append(titleTd);
             const stTd = el("td");
-            stTd.append(badge(L.task[task.status] || task.status, task.status));
+            stTd.append(taskStatusBadge(task));
             taskAttentionBadges(task).forEach((b) => stTd.append(" ", b));
             tr.append(stTd);
             const dTd = el("td");
@@ -3711,14 +3832,71 @@ window.__ModuleLoader__.load({
         if (!data) return;
         if (data.statusHint) toast(data.statusHint);
       }
+      // 审核未提交代码（固定入口）：不选任务，固定审核当前工作区未提交的改动；确认后直接落库并新建独立审核会话
+      function confirmWorkspaceReview() {
+        confirmModal(
+          "审核未提交代码",
+          "将审核当前工作区未提交的代码改动：重点检查是否存在额外的问题、整体流程是否正常。确认后将落库审核记录并新建独立审核会话；不关联任务，不改变任务状态。",
+          () => startWorkspaceReview(),
+          false,
+          "确认并发起"
+        );
+      }
+      function startWorkspaceReview() {
+        const lockKey = "workspace:" + B().project.id;
+        if (reviewStartLocks.has(lockKey)) return;
+        reviewStartLocks.add(lockKey);
+        closeDrawer();
+        return rpc("review.start", { projectId: B().project.id, taskId: null, type: "working-tree", sessionIds: [], createdBy: "user" })
+          .then((res) => {
+            const review = res.review || {};
+            state.selectedReviewId = review.id;
+            const cs = review.changeSet || res.changeSet || {};
+            const scope = cs.available ? `${cs.stat}，HEAD ${cs.head}` : `变更集快照不可用（${cs.error || "未知原因"}）`;
+            return reloadBundle().then(() => {
+              goTab("reviews");
+              const current = (B().reviews || []).find((r) => r.id === review.id) || review;
+              const existing = reviewLinkedSessionIds(current);
+              if (!res.created && existing.length) {
+                toast(`审核 ${review.code} 已在进行中，已为你打开审核会话`);
+                if (!openHostSession(existing[0], {}, () => toast("无法自动打开审核会话，请在左侧工作区列表点击该会话", true))) {
+                  toast("无法自动打开审核会话，请在左侧工作区列表点击该会话", true);
+                }
+                return;
+              }
+              toast(res.created
+                ? `审核 ${review.code} 已落库（${scope}），正在新建独立审核会话…`
+                : `审核 ${review.code} 已在进行中，正在新建独立审核会话…`);
+              startSession({
+                kind: "review",
+                reviewCode: review.code, taskCode: "", sessionIds: [],
+                toast: `正在新建审核会话（${review.code}）…`
+              });
+            });
+          })
+          .catch((e) => toast(e.message, true))
+          .finally(() => reviewStartLocks.delete(lockKey));
+      }
       // 发起审核：先落库（REV 记录 + 变更集快照），再新建独立审核会话（不复用任务会话）
       function startReview(task, type, sessionIds) {
+        const active = taskActiveReview(task);
+        if (active) {
+          toast(`审核 ${active.code} 已在进行中，已为你打开审核详情`);
+          openReviewDetail(active);
+          return;
+        }
+        if (reviewStartLocks.has(task.id)) return;
+        reviewStartLocks.add(task.id);
         rpc("review.start", { projectId: B().project.id, taskId: task.id, type, sessionIds: sessionIds || [], createdBy: "user" })
           .then((res) => {
             state.selectedReviewId = res.review.id;
-            const cs = res.changeSet || {};
+            if (!res.created) {
+              toast(`审核 ${res.review.code} 已在进行中，已为你打开审核详情`);
+              return reloadBundle().then(() => goTab("reviews"));
+            }
+            const cs = (res.review && res.review.changeSet) || res.changeSet || {};
             const scope = cs.available ? `${cs.stat}，HEAD ${cs.head}` : `变更集快照不可用（${cs.error || "未知原因"}）`;
-            toast(res.created ? `审核 ${res.review.code} 已落库（${scope}），正在新建独立审核会话…` : `已有进行中的审核 ${res.review.code}，正在新建独立审核会话…`);
+            toast(`审核 ${res.review.code} 已落库（${scope}），正在新建独立审核会话…`);
             reloadBundle().then(() => goTab("reviews"));
             startSession({
               kind: type === "sessions" ? "review-sessions" : "review",
@@ -3726,19 +3904,20 @@ window.__ModuleLoader__.load({
               toast: `正在新建审核会话（${res.review.code}）…`
             });
           })
-          .catch((e) => toast(e.message, true));
+          .catch((e) => toast(e.message, true))
+          .finally(() => reviewStartLocks.delete(task.id));
       }
       // 选一个任务作为审核对象（任务结束后也可审核）
       function pickTaskForReview(title, cb) {
-        const list = B().tasks.filter((t) => t.status !== "cancelled" && !t.splitPending);
-        if (!list.length) { toast("没有可审核的任务", true); return; }
+        const list = B().tasks.filter((t) => t.status !== "cancelled" && !t.splitPending && !taskActiveReview(t));
+        if (!list.length) { toast("没有可发起审核的任务（进行中的审核可直接到审核页查看）", true); return; }
         openDrawer((d) => {
           d.append(el("h3", "", title));
           list.forEach((t) => {
             const row = btn(`${t.code}  ${t.title}`, "dps-btn", () => { closeDrawer(); cb(t); });
             row.style.justifyContent = "flex-start";
             row.style.marginBottom = "4px";
-            row.append(badge(L.task[t.status] || t.status, t.status), el("span", "dps-muted", (t.progress || 0) + "%"));
+            row.append(taskStatusBadge(t), el("span", "dps-muted", (t.progress || 0) + "%"));
             d.append(row);
           });
           d.append(btn("关闭", "", closeDrawer));
@@ -4063,13 +4242,13 @@ window.__ModuleLoader__.load({
 
       // ---- Tab：审核（先落库 → agent 分析 → 自动联动；验收 / 打回 / 忽略意见由人裁决） ----
       function renderReviews(container, headSlot) {
-        headSlot.append(pageHead("审核", "任务结束后发起审核：先落库，再新建独立审核会话；结论留在本页，由人验收或打回", [
+        headSlot.append(pageHead("审核", "审核未提交代码固定为当前工作区改动，确认后直接新建独立审核会话（不关联任务）；按会话记录审核需选会话与任务。结论留在本页，由人验收或打回", [
           btn("按会话记录审核", "", () => pickSessionsForReview(null), "sessions"),
-          btn("审核未提交代码", "primary", () => pickTaskForReview("选择要审核的任务（当前未提交代码）", (t) => startReview(t, "working-tree")), "review")
+          btn("审核未提交代码", "primary", () => confirmWorkspaceReview(), "review")
         ]));
         const reviews = (B().reviews || []).slice().sort((a, b) => String(b.startedAt || "").localeCompare(String(a.startedAt || "")));
         if (!reviews.length) {
-          container.append(emptyState("还没有审核记录", "在任务行点「审核」，或用右上角按钮发起审核；落库后一键启动独立审核会话让 agent 分析。", [
+          container.append(emptyState("还没有审核记录", "点右上角「审核未提交代码」确认后直接发起（不关联任务、不选任务），或在任务行点「审核」/ 按会话记录审核；落库后一键启动独立审核会话让 agent 分析。", [
             btn("前往任务页", "", () => goTab("tasks"), null, "arrow")
           ]));
           return;
@@ -4084,7 +4263,7 @@ window.__ModuleLoader__.load({
           top.append(el("b", "", rv.code), badge(rv.stale ? "已过期" : (L.review[rv.status] || rv.status), rv.stale ? "stale" : rv.status));
           item.append(
             top,
-            el("div", "dps-rv-title", rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : "（未关联任务）"),
+            el("div", "dps-rv-title", rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : "当前工作区未提交代码（不关联任务）"),
             el("div", "dps-rv-meta", `${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`)
           );
           item.addEventListener("click", () => { state.selectedReviewId = rv.id; renderAll(); });
@@ -4094,9 +4273,10 @@ window.__ModuleLoader__.load({
         container.append(cols);
       }
       function reviewDetail(rv) {
+        const task = B().tasks.find((t) => t.id === rv.taskId);
         const card = cardEl(
           `${rv.code} · ${L.reviewType[rv.type] || rv.type}`,
-          `对象 ${rv.taskCode ? `${rv.taskCode}「${rv.taskTitle || ""}」` : "-"} · 发起 ${fmtTime(rv.startedAt)}${rv.finishedAt ? " · 完成 " + fmtTime(rv.finishedAt) : ""} · 发起方 ${rv.createdBy === "agent" ? "agent" : "人"}`
+          `对象 ${rv.taskCode ? `${rv.taskCode}「${rv.taskTitle || ""}」` : "当前工作区未提交代码（不关联任务）"} · 发起 ${fmtTime(rv.startedAt)}${rv.finishedAt ? " · 完成 " + fmtTime(rv.finishedAt) : ""} · 发起方 ${rv.createdBy === "agent" ? "agent" : "人"}`
         );
         const st = el("div", "dps-meta-line");
         st.append(badge(rv.stale ? "已过期" : (L.review[rv.status] || rv.status), rv.stale ? "stale" : rv.status));
@@ -4132,9 +4312,21 @@ window.__ModuleLoader__.load({
           const rvActs = el("div", "dps-dialog-actions");
           rvActs.style.justifyContent = "flex-start";
           rvActs.style.marginTop = "10px";
-          const goAi = btn("发起审核会话", "ai", () => startSession({ kind: "review", reviewCode: rv.code, taskCode: rv.taskCode || "", toast: `正在新建审核会话（${rv.code}）…` }), "sparkles");
-          goAi.title = "在绑定工作区新建审核会话并预填 review.md 提示词";
-          rvActs.append(goAi, btn("复制 /pm 指令", "", copyCmd), el("span", "dps-muted", "发送后 agent 会按五维清单分析并自动写回结论"));
+          const existingSessionIds = reviewLinkedSessionIds(rv);
+          if (existingSessionIds.length) {
+            // 已发起过审核会话：不再显示「发起审核会话」主按钮，改为打开已有会话，避免重复新建
+            const openAi = btn("打开审核会话", "ai", () => {
+              if (!openHostSession(existingSessionIds[0], {}, () => toast("无法自动打开审核会话，请在左侧工作区列表点击该会话", true))) {
+                toast("无法自动打开审核会话，请在左侧工作区列表点击该会话", true);
+              }
+            }, "sparkles");
+            openAi.title = "打开已为该审核新建的审核会话，不再重复发起";
+            rvActs.append(openAi, el("span", "dps-muted", rv.taskCode ? "审核会话已发起；agent 提交结论后任务状态会自动更新" : "审核会话已发起；agent 提交结论后结果会显示在这里"));
+          } else {
+            const goAi = btn("发起审核会话", "ai", () => startSession({ kind: rv.type === "sessions" ? "review-sessions" : "review", reviewCode: rv.code, taskCode: rv.taskCode || "", sessionIds: rv.sessionIds || [], toast: `正在新建审核会话（${rv.code}）…` }), "sparkles");
+            goAi.title = "在绑定工作区新建审核会话并预填审核提示词";
+            rvActs.append(goAi, btn("复制 /pm 指令", "", copyCmd), el("span", "dps-muted", "发送后 agent 会按五维清单分析并自动写回结论"));
+          }
           card.append(rvActs);
           return card;
         }
@@ -4142,7 +4334,10 @@ window.__ModuleLoader__.load({
         if (rv.summary) {
           const s = el("div", "dps-callout " + (rv.status === "passed" ? "ok" : "warn"));
           s.style.marginTop = "10px";
-          s.append(el("b", "", rv.status === "passed" ? "审核通过：任务进入 / 保持待验收，等待你验收" : "审核不通过：任务已自动打回进行中，审核意见已写入任务描述"));
+          const verdictTitle = rv.status === "passed"
+            ? (task ? "审核通过：任务进入 / 保持待验收，等待你验收" : "审核通过：当前改动未发现阻断问题")
+            : (task ? "审核不通过：任务已自动打回进行中，审核意见已写入任务描述" : "审核不通过：当前改动存在问题，请按意见修复后重新审核");
+          s.append(el("b", "", verdictTitle));
           s.append(el("div", "", rv.summary));
           card.append(s);
         }
@@ -4207,14 +4402,16 @@ window.__ModuleLoader__.load({
             card.append(r);
           });
         }
-        // 人的动作：验收通过 / 打回；关闭与复制指令收进 ⋯ 菜单
-        const task = B().tasks.find((t) => t.id === rv.taskId);
+        // 人的动作：验收通过 / 打回（仅关联任务）；未关联任务可重新审核当前改动；关闭与复制指令收进 ⋯ 菜单
         const actions = el("div", "dps-dialog-actions");
         actions.style.marginTop = "14px";
+        if (!task && ["passed", "failed", "changes_requested"].includes(rv.status)) {
+          actions.append(btn("重新审核当前改动", "primary", () => confirmWorkspaceReview(), "review"));
+        }
         if (rv.status === "passed" && task && task.status === "review") {
           actions.append(btn("验收通过（任务 → 已完成）", "accept", () => decide(rv, "accept"), "check"));
         }
-        if (rv.status === "passed") {
+        if (rv.status === "passed" && task) {
           actions.append(btn("打回（任务 → 进行中）", "warn", () => formModal({
             title: `打回 ${task ? task.code : ""}`,
             submitLabel: "确认打回",

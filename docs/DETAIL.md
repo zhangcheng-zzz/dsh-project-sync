@@ -35,7 +35,10 @@
 
 ### 4. 审核（独立新建会话）
 - 任务行 / 任务详情在待审核、已完成或进行中且有交接时只提供一个「审核（新会话）」按钮：先 `review.start` 落库，再 `session.start(kind: review)` 新建独立审核会话（`playbooks/review.md` + REV + 任务号），绝不复用任务执行会话。任务详情不再单列「按执行记录审核」按钮。
-- 支持未提交代码（Host 侧只读 git 快照：HEAD、文件、+/-、diff 哈希）与按执行会话记录（`task.sessionIds` / 指定会话）审核。
+- 审核是任务的并行状态维度：`requested / running` 且未超过 30 分钟时，任务包附带 `activeReview`，界面显示「审核中」且主操作改为「查看审核」，不再显示任何「审核」/「审核（新会话）」入口；审核出结论（通过 / 不通过）或过期后派生状态消失。审核通过后待验收任务的下一步是「完成」，重新审核收进 ⋯ 菜单。`task.status` 仍只由提验收 / 验收 / 打回等动作驱动，审核开始不直接改写验收状态。
+- 审核会话创建后审核记录从 `requested` 进入 `running`，并把会话 id 写入 `reviewSessionIds`（旧数据从项目会话 refs 兼容推导）；审核页已有会话时只显示「打开审核会话」。`reviewStart` 对过期审核落库 `stale` 后允许重新发起；同任务同类型进行中审核幂等，`/pm review` 发现已有审核会话时不再新建。
+- 审核页右上角「审核未提交代码」是固定入口：不选择任务，点击先弹出确认提示（说明检查当前工作区未提交代码的额外问题与整体流程、不关联任务 / 不改任务状态），点「确认并发起」后直接 `review.start`（`taskId: null`）→ `session.start(kind: review, taskCode: "")`，使用固定提示词 `playbooks/review-workspace.md`（`review · 项目 X · 审核 REV-xxx`）。未关联任务的审核在 `taskId` 记 `null`，不写入任何任务的 `lastReviewId` / `activeReview`、不改变任务状态，也不允许 `review.decide` 的验收通过 / 打回（只可忽略意见、关闭或重新审核当前改动）；`review.start` 不传任务时仅接受 `working-tree`（`sessions` 仍必须带任务）。同一项目同一时间只有一条进行中的无任务 `working-tree` 审核，过期落库 `stale`；重复确认返回原记录，已有审核会话时直接打开已有会话、不重复新建，缺失会话时补建。审核会话用 `pm_get_context(reviewCode)` 读取完整审核记录与变更集快照，`pm_review_start` 在 `working-tree` 下可省略 `taskCode` 发起 / 取回该固定审核。
+- 支持未提交代码（Host 侧只读 git 快照：HEAD、文件、+/-、diff 哈希）与按执行会话记录（`task.sessionIds` / 指定会话）审核。任务页的「审核未提交代码 / 审核」仍按任务口径使用 `playbooks/review.md` 并关联任务；审核页顶部固定入口不关联任务。
 - agent 按五维清单（范围 / 符合度 / 项目规则 / 质量 / 文档）分析并 `pm_review_report`；通过 → 任务进入 / 保持待验收；不通过 → 按策略自动回到 doing；验收通过 / 打回 / 忽略意见由人在审核页裁决。
 - `/pm review` 与 `/pm review-sessions`、审核页「按会话记录审核」、会话页「按所选会话审核」都会通过 `session.start` 新建独立审核会话（`review-sessions` 仍用于按指定会话记录核对），不向当前任务会话 followup。
 
@@ -53,10 +56,10 @@
 
 ## 四、Agent 接口
 
-- 13 个工具：`pm_list_projects`、`pm_get_context`、`pm_create_task`、`pm_update_task`、`pm_handoff`、`pm_link_session`、`pm_session_read`、`pm_set_dependencies`、`pm_break_down_tasks`、`pm_review_start`、`pm_review_report`、`pm_get_doc`、`pm_update_doc`。
+- 13 个工具：`pm_list_projects`、`pm_get_context`（可选 `taskCode` / `reviewCode`）、`pm_create_task`、`pm_update_task`、`pm_handoff`、`pm_link_session`、`pm_session_read`、`pm_set_dependencies`、`pm_break_down_tasks`、`pm_review_start`（`working-tree` 可省略 `taskCode` 审核当前工作区）、`pm_review_report`（未关联任务只留档）、`pm_get_doc`、`pm_update_doc`。
 - 6 个运行时技能：`pm-task`、`pm-doc`、`pm-execute`、`pm-split`、`pm-review-diff`、`pm-review-sessions`。
 - `/pm` 命令：`context` / `doc [DOC]` / `execute [TASK]` / `review [TASK|REV]` / `review-sessions <id…>` / `handoff <TASK> <文本>`。
-- Playbooks：`playbooks/task.md`、`doc.md`、`docs-init.md`、`execute.md`、`review.md`、`review-sessions.md`、`custom.md`；无 `plan.md`、无独立拆分设计提示词（`pm-split` 为会话内按需加载的运行时技能）。
+- Playbooks：`playbooks/task.md`、`doc.md`、`docs-init.md`、`execute.md`、`review.md`、`review-workspace.md`（审核页固定入口的固定提示词：额外问题 + 整体流程）、`review-sessions.md`、`custom.md`；无 `plan.md`、无独立拆分设计提示词（`pm-split` 为会话内按需加载的运行时技能）。
 
 ## 五、RPC（POST /api/d-project-sync/rpc）
 
@@ -68,7 +71,7 @@
 - 概览：统计条、主流程进度与下一步、概览文档预览、待审批拆分、顶层任务、最近动态。
 - 任务：任务树（父子缩进）、状态 / 依赖与拆分局、状态筛选与搜索；任务创建只保留「和 agent 沟通」入口（无新建任务表单）；行内只放一个「下一步」按钮，其余操作收进 ⋯ 菜单（执行 / 审核 / 继续 / 完成 / 重开；无拆分设计入口）；结果卡待答时主按钮为「去处理」并打开详情；全部答完未发送时为「发送给 Agent」（点击即打开原执行会话并投递插件通知，聊天流显示为可折叠上下文注入行而非用户气泡）；发送后为「查看原会话」；等待用户输入期间菜单不提供「审核 / 标记待审核 / 完成」。状态列追加「待你选择 / 待你提供」徽标，侧栏任务页签与概览顶层任务也给出提醒。拆分审批抽屉、任务详情抽屉（说明 / 结果卡 / 历史交接 / 执行会话 / 审核记录 / 子任务）中：置顶「下一步」提示条（需作答 / 回答已记录待发送 / 已发送给 Agent / 阻塞 / Agent 认为已完成待确认 / 任务已完成 / 可审核），其下是最新结果卡（结论一句话加粗 + 要点列表 + 选项按钮 / 专用输入框；已回答项显示答案并可改答，分区转为中性样式，全部答完未发送时徽标「已回答」、发送后「已发送」；已完成 / 已取消时只回看结果并隐藏作答控件；旧纯文本超过 500 字折叠为「展开全文」）。等待用户输入时详情底部隐藏「审核（新会话）」「标记待审核」「完成」与新建执行会话入口。非等待状态操作区保留「审核（新会话）」，无「按执行记录审核」与「拆分设计」；待审核 / 已完成且有执行会话时提供「继续」；完成按钮对 todo / doing / review 均可用，agent 不得自行置 done。所有抽屉带 `role="dialog"` / `aria-modal`、打开时聚焦标题、Tab 焦点圈定、Esc 关闭并归还焦点；提示消息为 `aria-live`；窄面板下结果卡长文本可任意断行，粗指针设备放大选项与主要操作。
 - 弹层：`.dps-dialog` 不滚动，内容放在独立的 `.dps-dialog-body` 中滚动；右上角关闭按钮定位在弹窗外壳上，滚动详情时始终可见可点。
-- 审核：记录列表 + 详情（变更集、五维 findings、会话要求核对、裁决记录、验收 / 打回）。
+- 审核：记录列表 + 详情（变更集、五维 findings、会话要求核对、裁决记录、验收 / 打回）；页头「审核未提交代码」固定审核当前工作区未提交代码：先确认提示，确认后直接落库并新建独立审核会话，不选任务、不关联任务；未关联任务的记录对象显示「当前工作区未提交代码（不关联任务）」，结论只留档，不显示验收 / 打回，可「重新审核当前改动」或关闭记录。
 - 文档：不提供新建文档按钮，文档树与头部不显示分类；仅修改文档信息（标题 / 状态），正文由 agent 会话写入；概览文档固定存在，不显示删除；「和 agent 沟通修改 / 撰写」弹出文档多选清单（默认选中当前文档，可多选 / 全选 / 清空），一次会话可沟通多篇文档。
 - DSH 会话输入框：在绑定项目的工作区会话里输入 `@`，菜单先显示「项目文档」分组（编号 + 标题 + 项目代号，可按标题 / 编号过滤），选中后插入 `DOC-xxx 标题` 引用 chip，发送为 `[[DOC-xxx]]`；消息中显示为文档引用 chip。未绑定项目或无会话目录时不显示该分组，不影响宿主原有文件 / 会话引用。
 - 会话：会话纪要列表（关键决策与产出折叠），勾选后可按所选会话审核；本机工作区最近会话可关联。
@@ -81,4 +84,4 @@ node --check index.js && node --check client.js
 node scripts/smoke.mjs
 ```
 
-冒烟覆盖：建项目 + 概览模板 → 无分类其他文档（概览不可删）与 `docReferenceList` 元数据定位 → 普通任务执行 / 阻塞 → 大任务拆分待审批 / 打回 / 修订 / 批准 / 子任务排队 → 审核记录 + 新建独立审核会话 + 审核联动验收 → 13 个工具（含 pm_create_task 与 agent 不得置 done、单篇 / 多篇文档会话、任务沟通会话）→ `/pm` 命令与 6 个技能（含提示区 `[[DOC-xxx]]` 引用约定）→ 结果卡解析（完成 / 待处理 / 阻塞 / 旧纯文本回退、完成后待审核不误判）、单选 / 多选取值校验与覆盖、新 handoff 时间戳递增、过期提交拒绝、`sentAt` 发送标记与改答后可重发、`task.answer.dispatch` 校验目标会话 / 非空回答 / 过期结果卡并以插件通知投递（成功后原子标记发送、幂等）、`pm_get_context.responses` 按 `taskCode` 返回完整回答 / 全局上下文仅返回截断预览且只取最新结果对应回答 → schemaVersion 6 与 v4 数据保留但不暴露。
+冒烟覆盖：建项目 + 概览模板 → 无分类其他文档（概览不可删）与 `docReferenceList` 元数据定位 → 普通任务执行 / 阻塞 → 大任务拆分待审批 / 打回 / 修订 / 批准 / 子任务排队 → 审核记录 + 新建独立审核会话 + 审核联动验收 → 未提交代码固定审核（不选任务 / 不关联任务 / 不改任务状态 / 固定 `review-workspace.md` 提示词 / 报告只留档 / 不能验收打回 / 幂等）→ 13 个工具（含 pm_create_task 与 agent 不得置 done、单篇 / 多篇文档会话、任务沟通会话、`pm_review_start` 无任务发起、`pm_get_context(reviewCode)`）→ `/pm` 命令与 6 个技能（含提示区 `[[DOC-xxx]]` 引用约定）→ 结果卡解析（完成 / 待处理 / 阻塞 / 旧纯文本回退、完成后待审核不误判）、单选 / 多选取值校验与覆盖、新 handoff 时间戳递增、过期提交拒绝、`sentAt` 发送标记与改答后可重发、`task.answer.dispatch` 校验目标会话 / 非空回答 / 过期结果卡并以插件通知投递（成功后原子标记发送、幂等）、`pm_get_context.responses` 按 `taskCode` 返回完整回答 / 全局上下文仅返回截断预览且只取最新结果对应回答 → schemaVersion 6 与 v4 数据保留但不暴露。

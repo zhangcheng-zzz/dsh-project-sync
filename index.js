@@ -710,7 +710,7 @@ function deriveStage(docs, tasks, reviews = []) {
   const topDone = activeTop.filter((t) => t.status === "done").length;
   const allTopDone = activeTop.length > 0 && topDone === activeTop.length;
   const pendingSplits = tasks.filter((t) => t.splitStatus === "pending").length;
-  const openReviews = (reviews || []).filter((r) => !["closed", "stale"].includes(r.status)).length;
+  const openReviews = (reviews || []).filter((r) => !["closed", "stale"].includes(r.status) && !r.stale && !isReviewExpired(r)).length;
   const closedReviews = (reviews || []).filter((r) => r.status === "closed").length;
   const defs = {
     docs: { key: "docs", label: "概览文档", tab: "docs", done: overviewReady, count: docs.length, hint: "用文档会话与 agent 沟通，写入简短的概览（规则 + 文档索引）与其他文档" },
@@ -880,6 +880,28 @@ function normalizeSpecSuggestions(value) {
   }));
 }
 
+// 进行中的审核：requested / running 且在 30 分钟有效期内。
+// 过期状态由读取时按 startedAt 推导（r.stale），不改写历史记录；重新发起时再落库为 stale。
+function isReviewExpired(review, now = Date.now()) {
+  if (!review || !["requested", "running"].includes(review.status)) return false;
+  const started = new Date(review.startedAt || "").getTime();
+  return Number.isFinite(started) && now - started > REVIEW_TIMEOUT_MS;
+}
+
+function isReviewActive(review, now = Date.now()) {
+  return Boolean(review) && ["requested", "running"].includes(review.status) && !isReviewExpired(review, now);
+}
+
+// 已为该审核新建的审核会话（新数据记在 reviewSessionIds；旧数据兼容从项目会话的 refs 推导）
+function linkedReviewSessionIds(review, projectSessions = []) {
+  const ids = Array.isArray(review && review.reviewSessionIds) ? review.reviewSessionIds.filter(Boolean) : [];
+  if (ids.length) return [...new Set(ids)];
+  return (projectSessions || [])
+    .filter((s) => s && /^审核会话/.test(String(s.title || "")) && Array.isArray(s.refs) && s.refs.includes(review && review.code))
+    .map((s) => s.sessionId)
+    .filter(Boolean);
+}
+
 // ---- 服务 ----
 
 function createService(options) {
@@ -989,6 +1011,21 @@ function createService(options) {
     const pid = Number(projectId);
     const project = store.projects.find((p) => p.id === pid) || null;
     const docs = store.docs.filter((d) => d.projectId === pid);
+    const now = Date.now();
+    const reviews = (store.reviews || [])
+      .filter((r) => r.projectId === pid)
+      .sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || ""))
+      .map((r) => {
+        const stale = isReviewExpired(r, now);
+        const task = taskById(store, r.taskId);
+        return { ...r, stale, taskCode: task ? task.code : null, taskTitle: task ? task.title : null };
+      });
+    // 每任务最近一条进行中的审核（只带摘要，避免把快照 / findings 重复塞进每个任务）
+    const activeReviewByTask = new Map();
+    reviews.forEach((r) => {
+      if (!r.taskId || !isReviewActive(r, now) || activeReviewByTask.has(r.taskId)) return;
+      activeReviewByTask.set(r.taskId, { id: r.id, code: r.code, type: r.type, status: r.status, startedAt: r.startedAt });
+    });
     const tasks = store.tasks
       .filter((t) => t.projectId === pid)
       .map((t) => {
@@ -1000,20 +1037,15 @@ function createService(options) {
           responses: Array.isArray(t.responses) ? t.responses : [],
           blockedBy: taskBlockedBy(store, t).map((d) => d.code),
           childCount: store.tasks.filter((c) => c.parentTaskId === t.id && c.status !== "cancelled").length,
+          // 审核是任务的并行状态维度：不改写 task.status（待验收 / 已完成等仍由用户验收驱动），
+          // 界面与 agent 上下文以此派生「审核中」，审核出结论后自然消失。
+          activeReview: activeReviewByTask.get(t.id) || null,
           // 最新结果卡（由最新 handoff 文本解析；旧纯文本 formatted=false）
           result: latestHandoff ? { at: latestHandoff.at, ...parseResultContent(latestHandoff.content) } : null
         };
       });
-    const reviews = (store.reviews || [])
-      .filter((r) => r.projectId === pid)
-      .sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || ""))
-      .map((r) => {
-        const stale = ["requested", "running"].includes(r.status) && (Date.now() - new Date(r.startedAt).getTime()) > REVIEW_TIMEOUT_MS;
-        const task = taskById(store, r.taskId);
-        return { ...r, stale, taskCode: task ? task.code : null, taskTitle: task ? task.title : null };
-      });
     const stage = deriveStage(docs, tasks, reviews);
-    const openReviews = reviews.filter((r) => !["closed", "stale"].includes(r.status));
+    const openReviews = reviews.filter((r) => !["closed", "stale"].includes(r.status) && !r.stale);
     const pendingSplits = tasks.filter((t) => t.splitStatus === "pending").map((t) => ({ id: t.id, code: t.code, title: t.title, children: t.childCount }));
     const leafTasks = tasks.filter((t) => t.childCount === 0);
     const summary = {
@@ -2332,7 +2364,9 @@ function createService(options) {
       else if (kind === "task") title = `任务沟通会话 · ${project.code}`;
       else title = `新会话 · ${project.code}`;
       // 详细流程在插件 playbooks/<kind>.md 中；输入框只预填「文件引用 chip + 项目/任务/审核号」
-      const playbookFile = path.join(PLAYBOOKS_DIR, `${kind}.md`);
+      // 不关联任务的审核（审核页「审核未提交代码」固定入口）：使用固定的当前工作区审核提示词，不选择任务
+      const playbookName = kind === "review" && !taskCode ? "review-workspace" : kind;
+      const playbookFile = path.join(PLAYBOOKS_DIR, `${playbookName}.md`);
       const parts = [kind, `项目 ${project.code}`];
       if (taskCode) parts.push(`任务 ${taskCode}`);
       if (reviewCode) parts.push(`审核 ${reviewCode}`);
@@ -2350,11 +2384,11 @@ function createService(options) {
       const composer = {
         before, after,
         ref: refText,
-        label: `${kind}.md`,
+        label: `${playbookName}.md`,
         clipboardText: mention || playbookFile,
         ...(mention ? { appearance: "file" } : {})
       };
-      const playbook = { path: playbookFile, name: `${kind}.md`, ref: refText, mention, inWorkspace: Boolean(mention) };
+      const playbook = { path: playbookFile, name: `${playbookName}.md`, ref: refText, mention, inWorkspace: Boolean(mention) };
       const manualHint = `请在左侧切到工作区「${wsName}」新建会话，并把下方提示词发送给 agent`;
       if (!hostInvoke) {
         return { available: false, workspace: wsName, prompt: promptText, composer, playbook, hint: `宿主未提供会话创建接口（typertGateway 不可用）；${manualHint}` };
@@ -2405,6 +2439,15 @@ function createService(options) {
             if (!Array.isArray(task.sessionIds)) task.sessionIds = [];
             if (!task.sessionIds.includes(sessionId)) task.sessionIds.push(sessionId);
             task.updatedAt = nowIso();
+          }
+        }
+        if (reviewCode && (kind === "review" || kind === "review-sessions")) {
+          const review = (store.reviews || []).find((r) => r.projectId === prj.id && r.code === reviewCode);
+          if (review) {
+            if (!Array.isArray(review.reviewSessionIds)) review.reviewSessionIds = [];
+            if (!review.reviewSessionIds.includes(sessionId)) review.reviewSessionIds.push(sessionId);
+            // 审核会话已创建 = 审核从「已发起」进入「审核中」；超时记录保持过期，不回写
+            if (review.status === "requested" && isReviewActive(review)) review.status = "running";
           }
         }
         logActivity(store, {
@@ -2579,33 +2622,44 @@ function createService(options) {
       let cwd = cleanText(args.cwd, 512);
       return withStore(file, async (store) => {
         const project = findOr404(store.projects, projectId, "项目");
+        const taskCodeArg = cleanText(args.taskCode, 32).toUpperCase();
         const task = args.taskId
           ? findOr404(store.tasks, args.taskId, "任务")
-          : store.tasks.find((t) => t.projectId === projectId && t.code === String(args.taskCode || "").trim().toUpperCase());
-        if (!task) fail("未找到要审核的任务（taskCode / taskId）", 404);
-        if (task.status === "cancelled") fail(`任务 ${task.code} 已取消，无需审核`, 409);
+          : (taskCodeArg ? store.tasks.find((t) => t.projectId === projectId && t.code === taskCodeArg) : null);
+        if (!task && taskCodeArg) fail(`未找到要审核的任务 ${taskCodeArg}`, 404);
+        if (task && task.projectId !== projectId) fail("任务不属于该项目", 422);
+        // 未提交代码有两种口径：带 taskCode/taskId 审核该任务的提交内容；两样都不带 = 审核当前工作区未提交代码（固定范围，不关联任务）。
+        if (!task && type !== "working-tree") fail("按会话记录审核需要指定任务（taskCode / taskId）", 422);
+        if (task && task.status === "cancelled") fail(`任务 ${task.code} 已取消，无需审核`, 409);
         if (!Array.isArray(store.reviews)) store.reviews = [];
-        // 幂等：同任务同类型已有进行中的审核 → 直接返回
-        const existing = store.reviews.find((r) => r.projectId === projectId && r.taskId === task.id && r.type === type && ["requested", "running"].includes(r.status));
+        const sameScope = (r) => r.projectId === projectId && (task ? r.taskId === task.id : !r.taskId);
+        // 超时未出结论的审核不再占用「进行中」状态，允许重新发起（落库为 stale，保留历史）
+        store.reviews.forEach((r) => {
+          if (sameScope(r) && isReviewExpired(r)) r.status = "stale";
+        });
+        // 幂等：同一审核对象（任务，或无任务的当前工作区）同类型已有进行中的审核 → 直接返回
+        const existing = store.reviews.find((r) => sameScope(r) && r.type === type && isReviewActive(r));
         if (existing) return { review: existing, task, created: false, hint: `已有进行中的审核 ${existing.code}，继续分析后用 pm_review_report 提交` };
         if (!cwd) {
           const binding = store.bindings.find((b) => b.projectId === projectId);
           cwd = binding ? binding.localPath : "";
         }
+        if (!task && !cwd) fail("项目尚未绑定本机工作区，无法审核未提交代码", 409);
         const changeSet = await gitSnapshot(cwd);
         const review = {
           id: nextId(store), projectId,
           code: nextCode(store, projectId, "REV"),
-          type, taskId: task.id,
+          type, taskId: task ? task.id : null,
           mode: pick(args.mode, MODES, "fix"),
           status: "requested", verdict: null, conformance: null,
           sessionIds, changeSet,
+          reviewSessionIds: [],
           findings: [], expectations: [], summary: "", specSuggestions: [], decisions: [],
           startedAt: nowIso(), finishedAt: null,
           createdBy: args.createdBy === "agent" ? "agent" : "user"
         };
         store.reviews.push(review);
-        task.lastReviewId = review.id;
+        if (task) task.lastReviewId = review.id;
         // 按会话审核：未关联的会话自动关联，保证可追溯
         if (type === "sessions") {
           for (const sid of sessionIds) {
@@ -2622,13 +2676,14 @@ function createService(options) {
         logActivity(store, {
           projectId, userId: settings.defaultUserId,
           entity: "review", entityId: review.id, action: "start",
-          summary: `发起审核 ${review.code}（${{ "working-tree": "未提交代码", sessions: "按会话记录", "commit-range": "提交范围" }[type]}）→ 任务 ${task.code}${changeSet.available ? `，变更集 ${changeSet.stat}` : ""}`
+          summary: `发起审核 ${review.code}（${{ "working-tree": "未提交代码", sessions: "按会话记录", "commit-range": "提交范围" }[type]}）→ ${task ? `任务 ${task.code}` : "当前工作区未提交代码（不关联任务）"}${changeSet.available ? `，变更集 ${changeSet.stat}` : ""}`
         });
+        const scopeNote = task ? "" : "（固定审核当前未提交代码，不关联任务；不改任务状态）";
         return {
           review, task, created: true,
           hint: changeSet.available
-            ? `审核 ${review.code} 已落库：HEAD ${changeSet.head} · ${changeSet.stat}。读取描述与改动后用 pm_review_report 提交结论。`
-            : `审核 ${review.code} 已落库，但变更集快照不可用（${changeSet.error}）：请在报告中注明范围来源（如按文件修改时间）。`
+            ? `审核 ${review.code} 已落库${scopeNote}：HEAD ${changeSet.head} · ${changeSet.stat}。${task ? "读取任务说明、交接与改动" : "读取当前工作区改动，重点检查额外问题与整体流程"}后用 pm_review_report 提交结论。`
+            : `审核 ${review.code} 已落库${scopeNote}，但变更集快照不可用（${changeSet.error}）：请在报告中注明范围来源（如按文件修改时间）。`
         };
       });
     },
@@ -2677,6 +2732,10 @@ function createService(options) {
           task.updatedAt = nowIso();
           task.version += 1;
           recomputeAncestors(store, task.id, settings.defaultUserId);
+        } else if (verdict === "passed") {
+          hints.push(`审核 ${review.code} 通过：当前未提交改动未发现需修复的问题（未关联任务，不改任务状态）`);
+        } else {
+          hints.push(`审核 ${review.code} 不通过：请按 findings 修复后重新审核（未关联任务，不改任务状态）`);
         }
         if (review.type === "sessions") {
           for (const sid of review.sessionIds) {
@@ -2703,6 +2762,7 @@ function createService(options) {
         if (!action) fail("未知裁决类型", 422);
         const note = cleanText(args.note, 1000);
         const task = taskById(store, review.taskId);
+        if (!task && (action === "accept" || action === "reject")) fail("未关联任务的审核不支持验收 / 打回任务；请按意见修复后重新审核，或关闭审核记录", 409);
         const by = userLabel(store, settings.defaultUserId);
         const decision = { at: nowIso(), by, action, note };
         const hints = [];
@@ -3054,28 +3114,30 @@ const SKILLS = [
   },
   {
     name: "pm-review-diff",
-    description: "项目工作台·审核任务提交内容：在独立新建的审核会话中，先落库审核记录并快照变更集，再读取任务说明 / 交接 / 文档规则与 git 改动，按五维清单输出 findings 与结论。",
-    whenToUse: "用户从任务页点「审核」新建了审核会话，或要「审核当前改动 / 未提交代码」。",
+    description: "项目工作台·审核未提交代码：在独立新建的审核会话中，先确认审核记录与变更集快照，再读取 git 改动与项目规则，重点检查当前改动是否引入额外问题、整体流程是否正常，按五维清单输出 findings 与结论；关联任务时同时核对任务说明与交接。",
+    whenToUse: "用户从审核页点「审核未提交代码」、从任务页点「审核」新建了审核会话，或要「审核当前改动 / 审查未提交代码 / 看看这次改动有没有问题」。",
     source: "runtime",
     content: [
-      "# pm-review-diff · 任务提交内容审核",
+      "# pm-review-diff · 未提交代码审核",
+      "",
+      "## 审核对象",
+      "- 审核记录未关联任务（审核页「审核未提交代码」固定入口）：审核对象固定为当前工作区未提交的代码改动（已暂存 / 未暂存 / 未跟踪），不做任务验收、不改任务状态。核心只回答两件事：① 这些改动是否引入了额外的问题；② 改动后的整体流程是否正常。",
+      "- 审核记录关联任务（任务页「审核」）：审核该任务的提交内容，重点仍是额外问题与整体流程，另外逐点核对任务说明与交接。",
       "",
       "## 步骤",
-      "1. 审核记录未落库时用 `pm_review_start(type: working-tree, taskCode)` 落库并拿到变更集快照（HEAD、文件、+/-、diff 哈希）；已给审核号时先 `pm_get_context` 读取审核记录。",
-      "2. 读取依据：任务说明与交接记录、概览文档规则（`pm_get_doc(code: \"overview\")`）、其他相关文档、关联执行会话纪要。",
-      "3. 读取改动：用 shell 执行 `git status --porcelain` 与 `git diff HEAD`（含未跟踪文件），核对范围与快照一致；快照不可用时在报告中注明范围来源。",
-      "4. 五维清单（缺一不可）：",
-      "   ① 范围：是否有任务未要求的额外改动（公共模块、无关文件）；",
-      "   ② 符合度：是否实现任务说明 / 交接里承诺的每一点；",
-      "   ③ 规则：是否违反概览文档与其他文档里的项目规则；",
-      "   ④ 质量：明显缺陷、安全、性能、风格；",
-      "   ⑤ 文档：其他文档是否需同步。",
-      "5. `pm_review_report(code, verdict: pass|fail, conformance, findings, summary)`：findings 每条含 severity(blocker|major|minor|info)、category、file / line、title、detail、suggestion。",
-      "6. 按返回 hints 处理联动：通过 → 任务进入 / 保持待验收；不通过 → 任务回到进行中。不要替人验收。",
+      "1. 先读审核记录：`pm_get_context(reviewCode: \"REV-xxx\")` 返回的 `review` 含变更集快照（HEAD、文件、+/-、diff 哈希）、类型与状态。记录尚未落库时才用 `pm_review_start(type: \"working-tree\")`（不关联任务；固定审核当前工作区）或带 `taskCode` 落库；已给审核号时不得重复新建。",
+      "2. 读取依据：项目概览与规则（`pm_get_doc(code: \"overview\")`）、相关文档；关联任务时再读任务说明、交接记录和关联执行会话纪要。",
+      "3. 读取全部改动：用 shell 执行 `git status --porcelain`、`git diff HEAD`（含已暂存与未暂存的改动），逐个读取未跟踪文件；核对范围与快照一致，按需展开被改文件的上下文，不能只看 diff 片段。快照不可用时在报告中注明范围来源。",
+      "4. 必查一 · 额外问题：这些改动是否夹带无关 / 顺手 / 误改 / 调试残留 / 未完成实现；是否漏改成对出现的代码（类型、调用方、导入导出、配置、校验、清理、文档）；是否引入或暴露缺陷、回归、边界与异常处理缺失、安全、性能、兼容性问题。",
+      "5. 必查二 · 整体流程：从受影响入口沿完整链路核到结果——入口 / 触发 → 调用链 → 数据、接口 / RPC、存储、状态 → 回显与错误反馈；检查前后端、插件与宿主、工具与界面、流程分支和异常路径是否衔接正常，有无断链、状态不同步或副作用。能在当前环境执行的测试、构建或静态检查要实际执行并记录结果；无法执行就明说，不臆造。",
+      "6. 五维清单归类（findings 的 category 用）：① 范围 scope；② 符合度 conformance（关联任务时核对任务说明 / 交接每一点）；③ 规则 spec-violation（项目规则）；④ 质量 bug / security / performance / style；⑤ 文档 docs。",
+      "7. `pm_review_report(code: \"REV-xxx\", verdict: pass|fail, conformance, findings, summary)`：findings 每条含 severity(blocker|major|minor|info)、category、file / line、title、detail、suggestion；summary 先给结论，再分别写清「额外问题」「整体流程」（有关键证据 / 已执行的验证）与修复建议。",
+      "8. 按返回 hints 处理：关联任务的审核，通过 → 任务进入 / 保持待验收，不通过 → 任务回到进行中；未关联任务的审核只留档，不改任务状态。两类审核都不要替人验收。",
       "",
       "## 规则",
       "- 审核会话独立新建：不得要求用户回到任务执行会话继续，也不依赖任务会话上下文。",
-      "- 不得先分析后落库；不得臆造文件或行号；无 git 环境要明示。"
+      "- 不得先分析后落库；不得臆造文件、行号、测试结果；无 git 环境或快照不可用要明示。",
+      "- 未关联任务的审核：不改任务说明 / 状态、不写任务交接，结论只通过 pm_review_report 留档；风格偏好最多标 minor / info，不把猜测写成 blocker。"
     ].join("\n")
   },
   {
@@ -3087,7 +3149,7 @@ const SKILLS = [
       "# pm-review-sessions · 按会话记录审核",
       "",
       "## 步骤",
-      "1. 审核记录未落库时用 `pm_review_start(type: sessions, taskCode, sessionIds)` 落库；已给审核号时读取审核记录里的 sessionIds。",
+      "1. 审核记录未落库时用 `pm_review_start(type: sessions, taskCode, sessionIds)` 落库；已给审核号时先 `pm_get_context(reviewCode: \"REV-xxx\")` 读取审核记录里的 sessionIds。",
       "2. 对每个会话 `pm_session_read(sessionId)`：有界读取用户 / 助手消息与已关联纪要；读取失败的会话必须在报告中显式列出。",
       "3. 抽取「要求清单（expectations）」：用户消息优先，助手承诺 / 决策作为补充；每条标注来源（sessionId、角色、序号）。",
       "4. 读取改动（git status / diff）与任务说明、文档规则，逐条判定 met | partial | unmet | n/a，给出证据（文件 / 行 / 说明）；再按 pm-review-diff 的五维清单补充 findings。",
@@ -3173,6 +3235,13 @@ async function runPmCommand(invocation, service, agents) {
         review = started.review;
         taskCode = task.code;
       }
+      // 已有审核会话时只提示打开：避免重复点击 / 复制 /pm 指令产生多个审核会话
+      const latest = await service.projectOpen({ id: project.id });
+      const current = latest.reviews.find((r) => r.code === review.code) || review;
+      const existingSessions = linkedReviewSessionIds(current, latest.sessions);
+      if (isReviewActive(current) && existingSessions.length) {
+        return ok(`审核 ${current.code} 已在进行中，审核会话 ${existingSessions[existingSessions.length - 1]} 已存在；请在左侧工作区打开该会话继续，不会重复新建。`);
+      }
       // 审核会话必须新建，不复用当前（任务）会话
       const started = await service.sessionStart({ projectId: project.id, kind: "review", reviewCode: review.code, taskCode: taskCode || "" });
       return ok(started && started.available
@@ -3186,6 +3255,12 @@ async function runPmCommand(invocation, service, agents) {
       const task = bundle.tasks.find((t) => t.status === "review") || bundle.tasks.find((t) => t.status === "doing") || bundle.tasks.find((t) => !["done", "cancelled"].includes(t.status) && (t.progress || 0) > 0);
       if (!task) return err("没有可审核的任务：请先认领并开始一个任务");
       const startedReview = await service.reviewStart({ projectId: project.id, taskId: task.id, type: "sessions", sessionIds: ids, mode: "fix", createdBy: "user", cwd: cwd || "" });
+      const latest = await service.projectOpen({ id: project.id });
+      const current = latest.reviews.find((r) => r.code === startedReview.review.code) || startedReview.review;
+      const existingSessions = linkedReviewSessionIds(current, latest.sessions);
+      if (isReviewActive(current) && existingSessions.length) {
+        return ok(`审核 ${current.code} 已在进行中，审核会话 ${existingSessions[existingSessions.length - 1]} 已存在；请在左侧工作区打开该会话继续，不会重复新建。`);
+      }
       const started = await service.sessionStart({ projectId: project.id, kind: "review-sessions", reviewCode: startedReview.review.code, taskCode: task.code, sessionIds: ids });
       return ok(started && started.available
         ? `审核 ${startedReview.review.code} 已落库，并新建独立审核会话（${started.sessionId}）；请在左侧工作区打开该审核会话发送。`
@@ -3297,13 +3372,14 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_get_context",
-    description: "拉取项目当前工作上下文（开始工作或换设备续作的入口）：概览与其他文档清单、任务（可开工 / 被阻塞 / 待审批拆分）、我的任务、最近交接与人工回答（responses，可传 taskCode 只取一个任务并读取完整回答）、未关闭审核与最近动态。",
+    description: "拉取项目当前工作上下文（开始工作或换设备续作的入口）：概览与其他文档清单、任务（可开工 / 被阻塞 / 待审批拆分）、我的任务、最近交接与人工回答（responses，可传 taskCode 只取一个任务并读取完整回答）、未关闭审核与最近动态；可传 reviewCode 读取某条审核的完整记录（含变更集快照、findings、裁决）。",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
         projectCode: codeParam,
-        taskCode: { type: "string", description: "只读取该任务最新结果卡对应的人工回答（完整）；不传时只返回各任务最近 20 条、每条最多 600 字预览，避免无关上下文占用 token" }
+        taskCode: { type: "string", description: "只读取该任务最新结果卡对应的人工回答（完整）；不传时只返回各任务最近 20 条、每条最多 600 字预览，避免无关上下文占用 token" },
+        reviewCode: { type: "string", description: "审核编号（如 REV-xxx）：同时返回该审核的完整记录（变更集快照、findings、裁决），用于审核会话读取本次审核对象" }
       }
     },
     execute: async (args = {}, exec) => {
@@ -3314,6 +3390,8 @@ function registerTools(ctx, service) {
       const me = service.settings.defaultUserId;
       const openStatuses = ["todo", "doing", "review"];
       const overview = bundle.docs.find((d) => d.isOverview) || null;
+      const wantedReview = cleanText(args.reviewCode, 32).toUpperCase();
+      const reviewRecord = wantedReview ? (bundle.reviews.find((rv) => rv.code === wantedReview) || null) : null;
       const responseTaskCode = cleanText(args.taskCode, 32).toUpperCase();
       const allResponses = bundle.tasks
         .flatMap((t) => {
@@ -3349,7 +3427,8 @@ function registerTools(ctx, service) {
         tasks: bundle.tasks.map((t) => ({
           code: t.code, title: t.title, status: t.status, progress: t.progress, priority: t.priority, kind: t.kind,
           parent: t.parentTaskId ? (bundle.tasks.find((x) => x.id === t.parentTaskId) || {}).code || null : null,
-          level: t.level, blockedBy: t.blockedBy, splitStatus: t.splitStatus, splitPending: t.splitPending, childCount: t.childCount
+          level: t.level, blockedBy: t.blockedBy, splitStatus: t.splitStatus, splitPending: t.splitPending, childCount: t.childCount,
+          reviewing: Boolean(t.activeReview), activeReview: t.activeReview || null
         })),
         pendingSplits: bundle.summary.pendingSplits,
         myTasks: bundle.tasks
@@ -3359,7 +3438,8 @@ function registerTools(ctx, service) {
             parent: t.parentTaskId ? (bundle.tasks.find((x) => x.id === t.parentTaskId) || {}).code || null : null,
             level: t.level, blockedBy: t.blockedBy, splitPending: t.splitPending,
             estHours: t.estHours,
-            lastReview: t.lastReviewId ? (bundle.reviews.find((rv) => rv.id === t.lastReviewId) || {}).status || null : null
+            lastReview: t.lastReviewId ? (bundle.reviews.find((rv) => rv.id === t.lastReviewId) || {}).status || null : null,
+            reviewing: Boolean(t.activeReview), activeReview: t.activeReview || null
           })),
         handoffs: bundle.tasks
           .filter((t) => Array.isArray(t.handoffs) && t.handoffs.length)
@@ -3368,7 +3448,8 @@ function registerTools(ctx, service) {
           .slice(0, 10),
         responses,
         ...responsesMeta,
-        openReviews: bundle.reviews.filter((rv) => !["closed", "stale"].includes(rv.status)).map((rv) => ({ code: rv.code, type: rv.type, status: rv.status, task: rv.taskCode })),
+        ...(wantedReview ? { review: reviewRecord } : {}),
+        openReviews: bundle.reviews.filter((rv) => !["closed", "stale"].includes(rv.status) && !rv.stale).map((rv) => ({ code: rv.code, type: rv.type, status: rv.status, task: rv.taskCode })),
         recentActivity: bundle.activity.slice(0, 10)
       };
     }
@@ -3663,30 +3744,32 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_review_start",
-    description: "发起审核并落库（REV-xxx）：type=working-tree 审核当前未提交代码（Host 侧只读 git 快照：HEAD、文件、+/-、diff 哈希）；type=sessions 按指定会话记录审核（sessionIds）。幂等：同任务同类型已有进行中的审核会直接返回。落库后再分析，最后用 pm_review_report 提交。",
+    description: "发起审核并落库（REV-xxx）：type=working-tree 审核当前未提交代码（Host 侧只读 git 快照：HEAD、文件、+/-、diff 哈希）；不传 taskCode 时审核当前工作区未提交代码（固定范围、不关联任务、不改任务状态），传 taskCode 时审核该任务的提交内容。type=sessions 按指定会话记录审核（sessionIds，需 taskCode）。幂等：同一审核对象同类型已有进行中的审核会直接返回。落库后再分析，最后用 pm_review_report 提交。",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
         projectCode: codeParam,
-        taskCode: { type: "string", description: "任务编号（如 TASK-005）" },
+        taskCode: { type: "string", description: "任务编号（如 TASK-005）；type=working-tree 时可省略（审核当前工作区未提交代码、不关联任务），type=sessions 时必填" },
         type: { type: "string", description: "working-tree（未提交代码）/ sessions（会话记录）", enum: REVIEW_TYPES },
         sessionIds: { type: "array", items: { type: "string" }, description: "type=sessions 时的会话 id 列表" }
-      },
-      required: ["taskCode"]
+      }
     },
     isConcurrencySafe: () => false,
     execute: async (args = {}, exec) => {
       const r = await resolveProject(args, exec);
       if (r.error) return { error: r.error, projects: codeList(r.located) };
       const bundle = await service.projectOpen({ id: r.project.id });
-      const task = taskByCode(bundle, args.taskCode);
-      if (!task) return { error: `未找到任务 ${String(args.taskCode || "").toUpperCase()}（项目 ${r.project.code}）` };
+      const taskCode = cleanText(args.taskCode, 32).toUpperCase();
+      const type = pick(args.type, REVIEW_TYPES, "working-tree");
+      const task = taskCode ? taskByCode(bundle, taskCode) : null;
+      if (taskCode && !task) return { error: `未找到任务 ${taskCode}（项目 ${r.project.code}）` };
+      if (!task && type !== "working-tree") return { error: "按会话记录审核需要 taskCode（先用 pm_get_context 查看项目任务）" };
       const result = await service.reviewStart({
-        projectId: r.project.id, taskId: task.id, type: args.type, sessionIds: args.sessionIds, createdBy: "agent", cwd: r.cwd || ""
+        projectId: r.project.id, taskId: task ? task.id : null, type, sessionIds: args.sessionIds, createdBy: "agent", cwd: r.cwd || ""
       });
       return {
-        review: result.review.code, status: result.review.status, type: result.review.type, task: task.code, created: result.created,
+        review: result.review.code, status: result.review.status, type: result.review.type, task: task ? task.code : null, created: result.created,
         changeSet: result.review.changeSet,
         hint: result.hint
       };
@@ -3695,7 +3778,7 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_review_report",
-    description: "提交审核结论（审核记录须处于 requested/running）：verdict=pass|fail、conformance=yes|partial|no、findings（severity/category/file/line/title/detail/suggestion）、expectations（按会话审核时逐条 met/partial/unmet + 证据）、summary。结论自动联动：通过→任务进入待验收；不通过→任务回到进行中；按会话审核还会写回会话纪要。验收通过由用户完成。",
+    description: "提交审核结论（审核记录须处于 requested/running）：verdict=pass|fail、conformance=yes|partial|no、findings（severity/category/file/line/title/detail/suggestion）、expectations（按会话审核时逐条 met/partial/unmet + 证据）、summary。关联任务的审核自动联动：通过→任务进入待验收；不通过→任务回到进行中；按会话审核还会写回会话纪要；未关联任务的审核只留档、不改任务状态。验收通过由用户完成。",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -3718,11 +3801,14 @@ function registerTools(ctx, service) {
         code: args.code, projectId: r.project.id, verdict: args.verdict, conformance: args.conformance,
         findings: args.findings, expectations: args.expectations, summary: args.summary
       });
+      const passed = result.review.status === "passed";
       return {
         review: result.review.code, status: result.review.status, verdict: result.review.verdict, conformance: result.review.conformance,
         findings: result.review.findings.length, task: result.task ? { code: result.task.code, status: result.task.status } : null,
         hints: result.hints,
-        hint: result.review.status === "passed" ? "审核通过：等待用户验收（done 由用户确认）。" : "审核不通过：按意见修复后可再次新建审核；不要替用户验收。"
+        hint: result.task
+          ? (passed ? "审核通过：等待用户验收（done 由用户确认）。" : "审核不通过：按意见修复后可再次新建审核；不要替用户验收。")
+          : (passed ? "审核通过：当前未提交改动未发现需修复的问题（未关联任务，不改任务状态）。" : "审核不通过：按 findings 修复后可重新审核（未关联任务，不改任务状态）。")
       };
     }
   });
