@@ -12,163 +12,330 @@ window.__ModuleLoader__.load({
     const RPC_PATH = "/api/d-project-sync/rpc";
 
     const CSS = [
-      ":root{color-scheme:light;--dps-bg:#f2f4f8;--dps-panel:#fff;--dps-panel2:#f4f6f9;--dps-field:#f2f4f8;--dps-hover:#e9edf3;--dps-tag:#eef1f6;--dps-text:#202836;--dps-muted:#68758c;--dps-line:#edf0f5;--dps-line-strong:#dde2ea;--dps-brand:#4f46e5;--dps-brand-solid:#4f46e5;--dps-brand-weak:rgba(79,70,229,.1);--dps-danger:#d6453f;--dps-danger-solid:#c73e37;--dps-danger-weak:rgba(217,73,63,.09);--dps-ok:#17754c;--dps-ok-weak:rgba(46,166,109,.12);--dps-warn:#a56207;--dps-warn-weak:rgba(235,164,74,.16);--dps-info:#1f6fb2;--dps-info-weak:rgba(31,111,178,.1);--dps-shadow:0 24px 60px rgba(15,23,42,.16),0 4px 14px rgba(15,23,42,.06);--dps-shadow-sm:0 1px 2px rgba(16,24,40,.04),0 6px 16px rgba(16,24,40,.05);--dps-brand-grad:linear-gradient(135deg,#0ea5e9,#4f46e5);--dps-brand-btn:linear-gradient(135deg,#5b5cf0,#4338ca);--dps-glow-a:rgba(14,165,233,.2);--dps-glow-b:rgba(99,102,241,.16);--dps-dot:rgba(71,85,105,.17);--dps-card-line:rgba(222,226,234,.95);--dps-card-hi:rgba(255,255,255,.9);--dps-deco:rgba(79,70,229,.2)}",
-      "@media(prefers-color-scheme:dark){:root{color-scheme:dark;--dps-bg:#12161d;--dps-panel:#1a1f28;--dps-panel2:#20262f;--dps-field:#1d232c;--dps-hover:#272e39;--dps-tag:#242b35;--dps-text:#e8ecf3;--dps-muted:#8b98ad;--dps-line:#262d37;--dps-line-strong:#333c49;--dps-brand:#a5b4fc;--dps-brand-solid:#4f46e5;--dps-brand-weak:rgba(165,180,252,.13);--dps-danger:#ef8377;--dps-danger-solid:#d6453f;--dps-danger-weak:rgba(242,121,107,.11);--dps-ok:#53c896;--dps-ok-weak:rgba(83,200,150,.13);--dps-warn:#e5ab52;--dps-warn-weak:rgba(232,163,61,.14);--dps-info:#7cc0ee;--dps-info-weak:rgba(124,192,238,.12);--dps-shadow:0 24px 64px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.3);--dps-shadow-sm:0 1px 2px rgba(0,0,0,.2),0 6px 16px rgba(0,0,0,.2);--dps-brand-grad:linear-gradient(135deg,#0ea5e9,#818cf8);--dps-brand-btn:linear-gradient(135deg,#5b5cf0,#4338ca);--dps-glow-a:rgba(14,165,233,.09);--dps-glow-b:rgba(99,102,241,.14);--dps-dot:rgba(148,163,184,.13);--dps-card-line:rgba(51,60,73,.95);--dps-card-hi:rgba(255,255,255,.04);--dps-deco:rgba(165,180,252,.16)}}",
+      // 主题变量：中性灰阶 + 单一强调色；语义色只用于状态徽标、待处理提示与危险操作
+      ":root{color-scheme:light;--dps-bg:#f6f7f9;--dps-panel:#fff;--dps-panel2:#f6f7f9;--dps-field:#fff;--dps-hover:#f1f3f6;--dps-tag:#eef0f3;--dps-text:#1b2130;--dps-muted:#6a7383;--dps-faint:#98a1b0;--dps-line:#e6e8ec;--dps-line-strong:#d5d9e0;--dps-brand:#4f46e5;--dps-brand-solid:#4f46e5;--dps-brand-weak:#eef0fe;--dps-ok:#17754c;--dps-ok-solid:#15803d;--dps-ok-weak:#e9f6ef;--dps-warn:#8a4f00;--dps-warn-weak:#fdf3e2;--dps-danger:#c73e37;--dps-danger-solid:#c73e37;--dps-danger-weak:#fdeceb;--dps-info:#1f6fb2;--dps-info-weak:#e9f2fa;--dps-shadow:0 12px 32px rgba(15,23,42,.14),0 2px 6px rgba(15,23,42,.06)}",
+      "@media(prefers-color-scheme:dark){:root{color-scheme:dark;--dps-bg:#13161b;--dps-panel:#1a1e25;--dps-panel2:#1f242c;--dps-field:#1f242c;--dps-hover:#262c35;--dps-tag:#262c35;--dps-text:#e7ebf1;--dps-muted:#8e99aa;--dps-faint:#6c7686;--dps-line:#2a303a;--dps-line-strong:#3a424e;--dps-brand:#a5b4fc;--dps-brand-solid:#4f46e5;--dps-brand-weak:rgba(165,180,252,.14);--dps-ok:#53c896;--dps-ok-solid:#15803d;--dps-ok-weak:rgba(83,200,150,.14);--dps-warn:#e5ab52;--dps-warn-weak:rgba(232,163,61,.15);--dps-danger:#ef8377;--dps-danger-solid:#c73e37;--dps-danger-weak:rgba(242,121,107,.14);--dps-info:#7cc0ee;--dps-info-weak:rgba(124,192,238,.14);--dps-shadow:0 16px 40px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.3)}}",
       ".dps-root,.dps-root *{box-sizing:border-box}",
       ".dps-slot-host{width:100%;height:100%;min-height:0}",
-      ".dps-root{position:relative;width:100%;height:100%;min-height:0;container-type:inline-size;font:13.5px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;color:var(--dps-text);pointer-events:auto}",
+      ".dps-root{position:relative;width:100%;height:100%;min-height:0;container-type:inline-size;font:13px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;color:var(--dps-text);pointer-events:auto}",
       ".dps-hidden{display:none!important}",
-      // 列轨道用 minmax(0,1fr)：面板较窄时顶栏不再把整页撑出容器（右上角按钮始终可见），过宽的表格在主区域内横向滚动
-      ".dps-shell{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:hidden;background:radial-gradient(900px 380px at 4% -6%,var(--dps-glow-a),transparent 64%),radial-gradient(820px 420px at 98% -10%,var(--dps-glow-b),transparent 62%),var(--dps-bg)}",
-      // 页面底纹：品牌色光晕（上面的 radial-gradient）+ 细点阵；点阵画在壳的伪元素上（绝对定位，不参与网格排版），内容滚动时底纹不动
-      ".dps-shell::before{content:\"\";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(var(--dps-dot) 1px,transparent 1.4px);background-size:22px 22px;-webkit-mask-image:linear-gradient(180deg,#000 0,#000 360px,rgba(0,0,0,.35));mask-image:linear-gradient(180deg,#000 0,#000 360px,rgba(0,0,0,.35))}",
-      // 顶栏 / 主区抬到点阵层之上；顶栏层级更高，它的「⋯」下拉菜单才能盖在主区上
-      ".dps-head,.dps-main{position:relative;z-index:1}.dps-head{z-index:5}",
-      // 顶栏：面板较窄放不下时，动作区整体换到第二行（仍靠右）；标题/副标题单行省略，不逐字竖排
-      ".dps-head{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;min-height:52px;padding:8px 12px 8px 16px;background:color-mix(in srgb,var(--dps-bg) 78%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--dps-line)}",
-      ".dps-logo{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:10px;color:#fff;background:linear-gradient(135deg,#0ea5e9,#4f46e5);font-size:11px;font-weight:700;box-shadow:0 4px 12px rgba(79,70,229,.28)}",
-      ".dps-head-copy{min-width:0;flex:1 1 160px}.dps-head-copy strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:650;line-height:1.3}.dps-head-copy span{display:block;color:var(--dps-muted);font-size:11.5px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".dps-head-actions{display:flex;align-items:center;gap:6px;flex:none;min-width:0;margin-left:auto}",
-      // 按钮：五层引导语义 —— primary（主推进靛蓝渐变）/ ai（AI 协作淡紫描边+✨）/ accept（正向验收绿色渐变）/ 默认白底 / danger（危险）
-      ".dps-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:4px 12px;border:0;border-radius:9px;color:var(--dps-text);background:var(--dps-panel);box-shadow:inset 0 0 0 1px var(--dps-line-strong);cursor:pointer;font:inherit;font-size:12.5px;white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s,transform .12s}.dps-btn:hover{background:var(--dps-hover)}",
-      ".dps-btn.primary{color:#fff;background:var(--dps-brand-btn);box-shadow:0 4px 12px rgba(79,70,229,.24)}.dps-btn.primary:hover{transform:translateY(-.5px);box-shadow:0 6px 16px rgba(79,70,229,.36)}",
-      ".dps-btn.ai{color:var(--dps-brand);background:var(--dps-brand-weak);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dps-brand) 32%,transparent)}.dps-btn.ai:hover{background:color-mix(in srgb,var(--dps-brand) 16%,var(--dps-panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dps-brand) 52%,transparent)}",
-      ".dps-btn.accept{color:#fff;background:linear-gradient(135deg,#16a34a,#15803d);box-shadow:0 4px 12px rgba(22,163,74,.24)}.dps-btn.accept:hover{transform:translateY(-.5px);box-shadow:0 6px 16px rgba(22,163,74,.34)}",
-      ".dps-btn.warn{color:var(--dps-warn);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dps-warn) 34%,transparent)}.dps-btn.warn:hover{background:var(--dps-warn-weak)}",
-      ".dps-btn.danger{color:var(--dps-danger);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dps-danger) 28%,transparent)}.dps-btn.danger:hover{background:var(--dps-danger-weak)}",
-      ".dps-btn.danger-solid{color:#fff;background:var(--dps-danger-solid)}",
-      ".dps-btn:disabled{opacity:.48;cursor:not-allowed;transform:none}",
+      // 外壳：左侧导航栏 + 右侧「页头 + 内容」；无项目时不显示侧栏
+      ".dps-shell{position:absolute;inset:0;display:grid;grid-template-columns:208px minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden;background:var(--dps-bg)}",
+      ".dps-shell.no-side{grid-template-columns:minmax(0,1fr)}",
+      ".dps-shell.no-side .dps-side-slot{display:none}",
+      ".dps-side-slot{display:flex;min-width:0;min-height:0}",
+      ".dps-side{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;padding:12px 10px;border-right:1px solid var(--dps-line);background:var(--dps-panel)}",
+      ".dps-brand{display:flex;align-items:center;gap:8px;padding:2px 6px 0;font-size:12.5px;font-weight:650}",
+      ".dps-logo{width:22px;height:22px;flex:none;display:grid;place-items:center;border-radius:6px;color:#fff;background:var(--dps-brand-solid);font-size:9.5px;font-weight:700}",
+      // 项目切换器：点开后在弹出菜单里切换 / 回全部项目 / 新建
+      ".dps-proj{display:flex;align-items:center;gap:6px;width:100%;min-height:38px;padding:6px 8px;border:1px solid var(--dps-line);border-radius:8px;background:var(--dps-panel2);color:inherit;cursor:pointer;font:inherit;text-align:left}",
+      ".dps-proj:hover{background:var(--dps-hover)}",
+      ".dps-proj-copy{flex:1;min-width:0;display:grid;gap:1px;line-height:1.3}",
+      ".dps-proj-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;font-weight:700;color:var(--dps-brand)}",
+      ".dps-proj-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}",
+      ".dps-proj .dps-i{width:14px;height:14px;color:var(--dps-muted)}",
+      ".dps-nav{display:flex;flex-direction:column;gap:1px;min-width:0}",
+      ".dps-nav-item{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 8px;border:0;border-radius:7px;background:transparent;color:var(--dps-muted);cursor:pointer;font:inherit;font-size:13px;text-align:left}",
+      ".dps-nav-item:hover{background:var(--dps-hover);color:var(--dps-text)}",
+      ".dps-nav-item.active{background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:600}",
+      ".dps-nav-item .dps-i{width:15px;height:15px}",
+      ".dps-nav-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".dps-nav-count{min-width:18px;padding:0 5px;border-radius:9px;background:var(--dps-tag);color:var(--dps-muted);font-size:11px;font-weight:600;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}",
+      ".dps-nav-count.alert{background:var(--dps-warn-weak);color:var(--dps-warn)}",
+      ".dps-side-foot{margin-top:auto;display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--dps-line)}",
+      ".dps-side-meta{display:grid;gap:4px;justify-items:start;padding:0 6px;color:var(--dps-muted);font-size:11.5px;line-height:1.5}",
+      ".dps-side-actions{display:flex;align-items:center;gap:2px}",
+      // 右侧：页头固定在滚动区之上，内容区独立滚动
+      ".dps-body{display:grid;grid-template-rows:minmax(0,1fr);min-width:0;min-height:0}",
+      ".dps-section{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}",
+      ".dps-page-slot:empty{display:none}",
+      ".dps-page{display:flex;align-items:flex-start;gap:8px 16px;flex-wrap:wrap;padding:14px 20px 12px;border-bottom:1px solid var(--dps-line);background:var(--dps-panel)}",
+      ".dps-page-copy{flex:1 1 320px;min-width:0}",
+      ".dps-page-title{margin:0;font-size:16px;font-weight:650;line-height:1.35}",
+      ".dps-page-desc{margin:2px 0 0;color:var(--dps-muted);font-size:12px;line-height:1.5}",
+      ".dps-page-actions{display:flex;align-items:center;gap:6px;flex:none;flex-wrap:wrap;margin-left:auto}",
+      ".dps-main{min-height:0;overflow:auto;padding:16px 20px 28px;scrollbar-width:thin;scrollbar-color:var(--dps-line-strong) transparent}",
+      ".dps-main>div{max-width:1200px;margin:0 auto}",
+      // 按钮：默认白底描边；primary 主推进 / ai 与 agent 协作 / accept 人工验收 / warn 谨慎 / danger 危险
+      ".dps-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:4px 12px;border:1px solid var(--dps-line-strong);border-radius:7px;color:var(--dps-text);background:var(--dps-panel);cursor:pointer;font:inherit;font-size:12.5px;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}",
+      ".dps-btn:hover{background:var(--dps-hover)}",
+      ".dps-btn.primary{color:#fff;background:var(--dps-brand-solid);border-color:var(--dps-brand-solid)}.dps-btn.primary:hover{background:#4338ca;border-color:#4338ca}",
+      ".dps-btn.ai{color:var(--dps-brand);background:var(--dps-brand-weak);border-color:transparent}.dps-btn.ai:hover{background:color-mix(in srgb,var(--dps-brand) 16%,var(--dps-panel))}",
+      ".dps-btn.accept{color:#fff;background:var(--dps-ok-solid);border-color:var(--dps-ok-solid)}.dps-btn.accept:hover{filter:brightness(1.1)}",
+      ".dps-btn.warn{color:var(--dps-warn);background:var(--dps-warn-weak);border-color:transparent}",
+      ".dps-btn.danger{color:var(--dps-danger);background:var(--dps-danger-weak);border-color:transparent}",
+      ".dps-btn.danger-solid{color:#fff;background:var(--dps-danger-solid);border-color:var(--dps-danger-solid)}",
+      ".dps-btn:disabled{opacity:.5;cursor:not-allowed}",
       ".dps-btn .dps-i{width:14px;height:14px}",
-      ".dps-btn-sm{min-height:25px;padding:1px 9px;font-size:12px;border-radius:7px}.dps-btn-sm .dps-i{width:13px;height:13px}",
-      ".dps-icon-btn{display:inline-grid;place-items:center;width:28px;min-height:28px;padding:0;border:0;border-radius:8px;color:var(--dps-muted);background:transparent;cursor:pointer;font-size:15px;line-height:1;transition:background .15s,color .15s}.dps-icon-btn:hover{color:var(--dps-brand);background:var(--dps-brand-weak)}.dps-icon-btn .dps-i{width:16px;height:16px}",
-      ".dps-row-more{width:26px;min-height:25px;border-radius:7px;color:var(--dps-muted)}.dps-row-more.open{color:var(--dps-brand);background:var(--dps-brand-weak)}",
-      ".dps-pop-menu{position:absolute;z-index:55;min-width:156px;max-width:240px;padding:5px;border:1px solid var(--dps-card-line);border-radius:12px;background:var(--dps-panel);box-shadow:var(--dps-shadow);display:grid;gap:2px}.dps-pop-menu .dps-menu-item{gap:8px;justify-content:flex-start}.dps-pop-menu .dps-menu-item .dps-i{width:14px;height:14px;color:var(--dps-muted)}.dps-pop-menu .dps-menu-item.danger .dps-i{color:var(--dps-danger)}.dps-pop-menu .dps-menu-item:hover .dps-i{color:currentColor}",
-      ".dps-empty-cta{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}",
-      ".dps-link-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border:1px solid var(--dps-line-strong);border-radius:999px;background:var(--dps-panel2);color:var(--dps-muted);font:inherit;font-size:11.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s,border-color .15s}.dps-link-chip:hover{background:var(--dps-brand-weak);color:var(--dps-brand);border-color:color-mix(in srgb,var(--dps-brand) 35%,transparent)}.dps-link-chip.warn{color:var(--dps-warn);background:var(--dps-warn-weak);border-color:color-mix(in srgb,var(--dps-warn) 32%,transparent)}.dps-link-chip .dps-i{width:12px;height:12px}",
-      ".dps-close{width:30px;height:30px;padding:0;border:0;border-radius:9px;color:var(--dps-muted);background:transparent;cursor:pointer;font-size:16px;line-height:1}.dps-close:hover{color:var(--dps-text);background:var(--dps-hover)}",
-      ".dps-input,.dps-select,.dps-textarea{width:100%;min-height:32px;padding:5px 10px;border:1.5px solid var(--dps-line);border-radius:9px;color:var(--dps-text);background:var(--dps-field);outline:0;font:inherit;font-size:13px;transition:border-color .15s,background .15s,box-shadow .15s}",
+      ".dps-btn-sm{min-height:26px;padding:2px 9px;font-size:12px;border-radius:6px}.dps-btn-sm .dps-i{width:13px;height:13px}",
+      ".dps-icon-btn{display:inline-grid;place-items:center;width:28px;min-height:28px;padding:0;border:0;border-radius:7px;color:var(--dps-muted);background:transparent;cursor:pointer;font-size:15px;line-height:1;transition:background .15s,color .15s}.dps-icon-btn:hover{color:var(--dps-text);background:var(--dps-hover)}.dps-icon-btn .dps-i{width:16px;height:16px}",
+      ".dps-row-more{width:26px;min-height:26px}.dps-row-more.open{color:var(--dps-brand);background:var(--dps-brand-weak)}",
+      ".dps-close{width:28px;height:28px;padding:0;border:0;border-radius:7px;color:var(--dps-muted);background:transparent;cursor:pointer;font-size:16px;line-height:1}.dps-close:hover{color:var(--dps-text);background:var(--dps-hover)}",
+      // 浮动 ⋯ 菜单（挂在 root 下，避免被表格裁切）
+      ".dps-pop-menu{position:absolute;z-index:55;min-width:168px;max-width:260px;max-height:60%;overflow:auto;padding:4px;border:1px solid var(--dps-line-strong);border-radius:9px;background:var(--dps-panel);box-shadow:var(--dps-shadow);display:grid;gap:1px}",
+      ".dps-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 9px;border:0;border-radius:6px;background:transparent;color:var(--dps-text);cursor:pointer;font:inherit;font-size:12.5px;text-align:left;white-space:nowrap}",
+      ".dps-menu-item:hover{background:var(--dps-hover)}",
+      ".dps-menu-item.danger{color:var(--dps-danger)}",
+      ".dps-menu-item .dps-i{width:14px;height:14px;color:var(--dps-muted)}.dps-menu-item.danger .dps-i{color:var(--dps-danger)}.dps-menu-item:hover .dps-i{color:currentColor}",
+      ".dps-menu-sep{height:1px;margin:3px 4px;background:var(--dps-line)}",
+      ".dps-menu-heading{padding:5px 9px 3px;color:var(--dps-faint);font-size:11px}",
+      ".dps-input,.dps-select,.dps-textarea{width:100%;min-height:32px;padding:5px 10px;border:1px solid var(--dps-line-strong);border-radius:7px;color:var(--dps-text);background:var(--dps-field);outline:0;font:inherit;font-size:13px;transition:border-color .15s,box-shadow .15s}",
       ".dps-textarea{min-height:110px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.6}",
-      ".dps-input:focus,.dps-select:focus,.dps-textarea:focus{border-color:color-mix(in srgb,var(--dps-brand) 45%,transparent);background:var(--dps-panel);box-shadow:0 0 0 3px var(--dps-brand-weak)}",
-      ".dps-input::placeholder,.dps-textarea::placeholder{color:color-mix(in srgb,var(--dps-muted) 72%,transparent)}",
+      ".dps-input:focus,.dps-select:focus,.dps-textarea:focus{border-color:var(--dps-brand-solid);box-shadow:0 0 0 3px var(--dps-brand-weak)}",
+      ".dps-input::placeholder,.dps-textarea::placeholder{color:var(--dps-faint)}",
       ".dps-field{display:grid;gap:4px}.dps-field label{color:var(--dps-muted);font-size:12px}",
       ".dps-form{display:grid;gap:10px}.dps-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}",
       ".dps-check{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;user-select:none;min-height:30px}.dps-check input{width:15px;height:15px;margin:0;accent-color:var(--dps-brand-solid)}",
-      ".dps-main{min-height:0;overflow:auto;padding:12px 16px 24px;scrollbar-width:thin;scrollbar-color:var(--dps-line-strong) transparent}",
-      ".dps-section{max-width:1100px;margin:0 auto}",
-      // 卡片：白底 + 细描边 + 顶部高光线；标题前带渐变短杠（弹窗标题同款）
-      ".dps-card{position:relative;padding:13px 15px;border:1px solid var(--dps-card-line);border-radius:16px;background:var(--dps-panel);box-shadow:inset 0 1px 0 var(--dps-card-hi),var(--dps-shadow-sm)}.dps-card+.dps-card{margin-top:10px}",
-      // 卡片标题行：标题 + 说明靠左（说明占满剩余宽度，不再悬在行中间），动作靠右；窄容器时动作整体换行仍靠右
-      ".dps-card-head{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-bottom:10px}.dps-card-head h3{display:flex;align-items:center;gap:7px;margin:0;flex:none;font-size:13.5px;font-weight:650}.dps-card-head h3::before,.dps-dialog>h3::before{content:\"\";width:3px;height:13px;border-radius:2px;background:var(--dps-brand-grad);flex:none}.dps-card-head small{flex:1 1 180px;min-width:0;color:var(--dps-muted);font-size:12px}.dps-card-head>.dps-btn,.dps-card-head>.dps-actions-cell{margin-left:auto}",
-      ".dps-badge{display:inline-flex;align-items:center;min-height:20px;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--dps-tag);color:var(--dps-muted);white-space:nowrap}",
-      // 带状态的徽标前面加一枚同色圆点（优先级 / 各状态机 / 模式 / 严重度）；纯标签类徽标不加
-      ".dps-badge.st-todo::before,.dps-badge.st-doing::before,.dps-badge.st-review::before,.dps-badge.st-done::before,.dps-badge.st-cancelled::before,.dps-badge.p0::before,.dps-badge.p1::before,.dps-badge.p2::before,.dps-badge.draft::before,.dps-badge.published::before,.dps-badge.confirmed::before,.dps-badge.rejected::before,.dps-badge.blocked::before,.dps-badge.ready::before,.dps-badge.planned::before,.dps-badge.in_progress::before,.dps-badge.creating::before,.dps-badge.maintaining::before,.dps-badge.archived::before,.dps-badge[class*=mode-]::before,.dps-badge[class*=sev-]::before{content:\"\";width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;flex:none}",
+      ".dps-check-list{display:grid;gap:2px;max-height:320px;overflow:auto;padding:4px;border:1px solid var(--dps-line);border-radius:8px;background:var(--dps-panel2)}.dps-check-row{display:flex;align-items:center;gap:8px;min-height:30px;padding:4px 8px;border-radius:6px}.dps-check-row:hover{background:var(--dps-hover)}.dps-check-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      // 和 agent 沟通多选文档：勾选列表 + 已选计数 / 全选 / 清空
+      ".dps-pick-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
+      ".dps-doc-pick-list{max-height:min(46vh,360px)}",
+      ".dps-doc-pick-row{gap:9px;min-height:34px;padding:5px 9px}",
+      ".dps-doc-pick-main{flex:1;min-width:0;display:flex;align-items:center;gap:7px}",
+      ".dps-doc-pick-main .dps-i{width:15px;height:15px;color:var(--dps-muted);flex:none}",
+      ".dps-doc-pick-row:has(input:checked){background:var(--dps-brand-weak)}.dps-doc-pick-row:has(input:checked) .dps-doc-pick-main .dps-i,.dps-doc-pick-row:has(input:checked) .dps-check-text{color:var(--dps-brand)}",
+      ".dps-doc-pick-row .dps-check-text{font-size:12.5px}",
+      // 卡片与通用块
+      ".dps-card{padding:14px 16px;border:1px solid var(--dps-line);border-radius:10px;background:var(--dps-panel)}",
+      ".dps-card+.dps-card{margin-top:12px}",
+      ".dps-card-head{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-bottom:12px}",
+      ".dps-card-head h3{margin:0;flex:none;font-size:13.5px;font-weight:650}",
+      ".dps-card-head small{flex:1 1 200px;min-width:0;color:var(--dps-muted);font-size:12px}",
+      ".dps-card-head>.dps-btn,.dps-card-head>.dps-actions-cell{margin-left:auto}",
+      ".dps-badge{display:inline-flex;align-items:center;min-height:20px;padding:1px 7px;border-radius:5px;font-size:11.5px;font-weight:600;background:var(--dps-tag);color:var(--dps-muted);white-space:nowrap}",
       ".dps-badge.st-todo{color:var(--dps-muted)}.dps-badge.st-doing{color:var(--dps-info);background:var(--dps-info-weak)}.dps-badge.st-review{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.st-done{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.st-cancelled{color:var(--dps-danger);background:var(--dps-danger-weak)}",
       ".dps-badge.p0{color:var(--dps-danger);background:var(--dps-danger-weak)}.dps-badge.p1{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.p2{color:var(--dps-info);background:var(--dps-info-weak)}",
       ".dps-badge.creating{color:var(--dps-brand);background:var(--dps-brand-weak)}.dps-badge.maintaining{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.archived{color:var(--dps-muted)}",
-      ".dps-badge.planned{color:var(--dps-muted)}.dps-badge.in_progress{color:var(--dps-info);background:var(--dps-info-weak)}",
-      ".dps-badge.draft{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.published{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.confirmed{color:var(--dps-info);background:var(--dps-info-weak)}.dps-badge.dropped{color:var(--dps-danger);background:var(--dps-danger-weak)}",
-      ".dps-prog{display:flex;align-items:center;gap:7px;min-width:0;flex:1;max-width:190px}.dps-prog-track{flex:1;height:6px;border-radius:99px;background:var(--dps-tag);box-shadow:inset 0 0 0 1px var(--dps-line);overflow:hidden}.dps-prog-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#38bdf8,#4f46e5)}.dps-prog-num{font-size:11.5px;color:var(--dps-muted);min-width:34px;text-align:right}",
-      // 表格：整体圆角描边（border-collapse:separate 才能裁出圆角），表头浅底，行悬停淡品牌色
-      ".dps-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;border:1px solid var(--dps-line-strong);border-radius:12px;overflow:hidden}.dps-table th,.dps-table td{padding:7px 10px;border-bottom:1px solid var(--dps-line);text-align:left;vertical-align:middle}.dps-table th{color:var(--dps-muted);background:var(--dps-panel2);font-size:11.5px;font-weight:600;white-space:nowrap}.dps-table tr:last-child td{border-bottom:0}.dps-table tbody tr:hover{background:color-mix(in srgb,var(--dps-brand) 6%,transparent)}.dps-table tbody tr.row-click{cursor:pointer}.dps-table tbody tr.row-active{background:var(--dps-brand-weak)}.dps-table tbody tr.row-active td:first-child{box-shadow:inset 3px 0 0 var(--dps-brand-solid)}.dps-table .row-click{cursor:pointer}",
-      ".dps-title-cell{display:flex;align-items:center;gap:8px;min-width:0}.dps-title-cell .dps-code{color:var(--dps-muted);font-size:11.5px;font-family:ui-monospace,Menlo,Consolas,monospace;flex:none}.dps-title-cell .dps-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".dps-table-wrap{overflow-x:auto;border:1px solid var(--dps-line-strong);border-radius:12px}.dps-table-wrap>.dps-table{border:0;border-radius:0}",
-      ".dps-actions-cell{display:flex;gap:4px;justify-content:flex-end;align-items:center;flex-wrap:nowrap}.dps-card-head>.dps-actions-cell{flex-wrap:wrap}",
-      // 文档树条目：图标用中性色（选中时跟随品牌色）；选中项左侧渐变竖条
-      ".dps-tree-item{position:relative;display:flex;align-items:center;gap:7px;width:100%;min-height:32px;padding:4px 8px;border:0;border-radius:9px;background:transparent;color:var(--dps-text);cursor:pointer;font:inherit;font-size:12.5px;text-align:left}.dps-tree-item:hover{background:var(--dps-hover)}.dps-tree-item.active{background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:600}.dps-tree-item.active::before{content:\"\";position:absolute;left:-10px;top:6px;bottom:6px;width:3px;border-radius:0 3px 3px 0;background:var(--dps-brand-grad)}.dps-tree-item .dps-i{color:var(--dps-muted)}.dps-tree-item.active .dps-i{color:var(--dps-brand)}",
-      ".dps-tree-caret{width:16px;flex:none;color:var(--dps-muted);font-size:10px;text-align:center}",
+      ".dps-badge.draft{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.published{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.confirmed{color:var(--dps-info);background:var(--dps-info-weak)}.dps-badge.rejected,.dps-badge.dropped{color:var(--dps-danger);background:var(--dps-danger-weak)}.dps-badge.blocked{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.ready{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.planned{color:var(--dps-muted)}.dps-badge.in_progress{color:var(--dps-info);background:var(--dps-info-weak)}",
+      ".dps-badge.mode-design{color:var(--dps-brand);background:var(--dps-brand-weak)}.dps-badge.mode-fix{color:var(--dps-warn);background:var(--dps-warn-weak)}",
+      ".dps-badge.sev-blocker,.dps-badge.sev-major{color:var(--dps-danger);background:var(--dps-danger-weak)}.dps-badge.sev-minor{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.sev-info{color:var(--dps-info);background:var(--dps-info-weak)}",
+      ".dps-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--dps-muted)}",
+      ".dps-tag{display:inline-block;padding:0 7px;border-radius:5px;font-size:11.5px;background:var(--dps-tag);color:var(--dps-muted);margin:1px 2px;white-space:nowrap}",
+      ".dps-muted{color:var(--dps-muted);font-size:12px}",
+      ".dps-nowrap{white-space:nowrap}",
+      ".dps-spacer{flex:1}",
+      ".dps-sub{margin:14px 0 6px;color:var(--dps-muted);font-size:12px;font-weight:600}",
+      ".dps-meta-line{margin:0 0 10px;color:var(--dps-muted);font-size:12px;display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center}",
+      ".dps-actions-cell{display:flex;gap:4px;justify-content:flex-end;align-items:center;flex-wrap:nowrap}",
+      ".dps-empty{padding:36px 14px;text-align:center;color:var(--dps-muted);font-size:12.5px;line-height:1.7}.dps-empty strong{display:block;margin-bottom:2px;color:var(--dps-text);font-size:13.5px;font-weight:600}.dps-empty-cta{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}",
+      ".dps-box,.dps-handoff{display:grid;gap:4px;padding:9px 11px;border:1px solid var(--dps-line);border-radius:8px;background:var(--dps-panel2)}",
+      ".dps-box+.dps-box,.dps-handoff+.dps-handoff{margin-top:6px}",
+      ".dps-handoff-head{display:flex;gap:6px 10px;align-items:center;color:var(--dps-muted);font-size:11.5px;flex-wrap:wrap}.dps-handoff-head b{color:var(--dps-text);font-weight:600;font-size:12.5px}",
+      ".dps-handoff-body{font-size:12.5px;white-space:pre-wrap;word-break:break-word}",
+      // 任务结果卡：置顶的下一步提示 + 最新结果（结论 / 要点 / 待选择 / 待提供）
+      ".dps-task-next{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:start;padding:11px 12px;border:1px solid color-mix(in srgb,var(--dps-brand) 28%,var(--dps-line));border-radius:10px;background:var(--dps-brand-weak)}",
+      ".dps-task-next.ok{border-color:color-mix(in srgb,var(--dps-ok) 28%,var(--dps-line));background:var(--dps-ok-weak)}",
+      ".dps-task-next.warn{border-color:color-mix(in srgb,var(--dps-warn) 32%,var(--dps-line));background:var(--dps-warn-weak)}",
+      ".dps-task-next.danger{border-color:color-mix(in srgb,var(--dps-danger) 28%,var(--dps-line));background:var(--dps-danger-weak)}",
+      ".dps-task-next-ico{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--dps-panel);color:var(--dps-brand);font-size:13px;font-weight:700;flex:none}",
+      ".dps-task-next-ico .dps-i{width:14px;height:14px;stroke-width:2.2}",
+      ".dps-task-next.ok .dps-task-next-ico{color:var(--dps-ok)}.dps-task-next.warn .dps-task-next-ico{color:var(--dps-warn)}.dps-task-next.danger .dps-task-next-ico{color:var(--dps-danger)}",
+      ".dps-task-next-copy{min-width:0;display:grid;gap:1px}",
+      ".dps-task-next-title{font-size:13px;font-weight:650;color:var(--dps-text)}",
+      ".dps-task-next-text{font-size:12px;color:var(--dps-muted);line-height:1.55}",
+      ".dps-task-next-actions{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;align-items:center}",
+      ".dps-result-card{border:1px solid var(--dps-line-strong);border-radius:10px;background:var(--dps-panel);overflow:hidden}",
+      ".dps-result-head{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:7px 12px;background:var(--dps-panel2);border-bottom:1px solid var(--dps-line);color:var(--dps-muted);font-size:11.5px}",
+      ".dps-result-head b{color:var(--dps-text);font-size:12.5px;font-weight:650}",
+      ".dps-result-state{margin-left:auto;display:flex;gap:5px;align-items:center}",
+      ".dps-result-body{display:grid;gap:10px;padding:12px}",
+      ".dps-result-summary{font-size:14px;line-height:1.55;font-weight:600;color:var(--dps-text)}",
+      ".dps-result-points{margin:0;padding-left:1.15em;display:grid;gap:3px;font-size:12.5px;line-height:1.6;color:var(--dps-text)}",
+      ".dps-result-points li::marker{color:var(--dps-faint)}",
+      ".dps-result-raw{font-size:12.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word;color:var(--dps-text)}",
+      ".dps-result-more{margin-top:4px;padding:0;border:0;background:none;color:var(--dps-brand);font:inherit;font-size:12px;cursor:pointer}",
+      ".dps-ask{border:1px solid color-mix(in srgb,var(--dps-warn) 30%,var(--dps-line));border-radius:8px;background:var(--dps-warn-weak);padding:10px 11px;display:grid;gap:8px}",
+      ".dps-ask-title{font-size:12px;font-weight:650;color:var(--dps-warn);letter-spacing:.02em}",
+      ".dps-ask-item{display:grid;gap:6px}",
+      ".dps-ask-item+.dps-ask-item{padding-top:9px;border-top:1px solid color-mix(in srgb,var(--dps-warn) 22%,transparent)}",
+      ".dps-ask-q{font-size:12.5px;line-height:1.55;font-weight:600;color:var(--dps-text)}",
+      ".dps-ask-options{display:grid;gap:5px}",
+      ".dps-ask-opt{display:flex;align-items:center;gap:8px;width:100%;padding:6px 9px;border:1px solid var(--dps-line-strong);border-radius:7px;background:var(--dps-panel);color:var(--dps-text);cursor:pointer;font:inherit;font-size:12.5px;line-height:1.5;text-align:left}",
+      ".dps-ask-opt:hover{border-color:var(--dps-brand-solid);background:var(--dps-hover)}",
+      ".dps-ask-opt.selected{border-color:var(--dps-brand-solid);background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:600}",
+      ".dps-ask-opt:disabled{opacity:.6;cursor:wait}",
+      ".dps-ask-answer{font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;padding:7px 9px;border-radius:7px;border:1px solid color-mix(in srgb,var(--dps-ok) 24%,var(--dps-line));background:var(--dps-panel);max-height:180px;overflow:auto;color:var(--dps-text)}",
+      ".dps-ask-foot{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}",
+      ".dps-ask-hint{font-size:11.5px;color:var(--dps-text);opacity:.72}",
+      ".dps-ask-input{min-height:78px;font-size:12.5px}",
+      ".dps-ask-edit{margin-top:6px}",
+      ".dps-result-summary,.dps-result-points li,.dps-result-raw,.dps-ask-q,.dps-ask-answer{min-width:0;overflow-wrap:anywhere;word-break:break-word}",
+      ".dps-ask-opt>span:first-child{flex:none}.dps-ask-opt>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word}",
+      ".dps-ask.answered{border-color:var(--dps-line);background:var(--dps-panel2)}",
+      ".dps-ask.answered .dps-ask-title{color:var(--dps-ok)}",
+      ".dps-task-next.warn .dps-task-next-text{color:var(--dps-text);opacity:.78}",
+      "@media(pointer:coarse){.dps-ask-opt{min-height:42px;padding:8px 11px}.dps-ask .dps-btn{min-height:40px}.dps-result-more{min-height:36px;padding:4px 0}}",
+      "@container(max-width:520px){.dps-task-next-actions{grid-column:1/-1}}",
+      ".dps-callout{padding:8px 12px;border-radius:8px;background:var(--dps-brand-weak);color:var(--dps-brand);font-size:12.5px;margin-bottom:10px}.dps-callout.warn{background:var(--dps-warn-weak);color:var(--dps-warn)}.dps-callout.ok{background:var(--dps-ok-weak);color:var(--dps-ok)}.dps-callout b{display:block;margin-bottom:2px}",
+      ".dps-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:8px;background:var(--dps-ok-weak);color:var(--dps-ok);margin-bottom:12px;font-size:12.5px}",
+      ".dps-flow{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--dps-panel)}.dps-flow+.dps-flow{margin-top:6px}.dps-flow-text{flex:1 1 240px;min-width:0;font-size:12.5px}.dps-flow>.dps-btn{margin-left:auto}",
+      ".dps-band{display:grid;gap:6px;padding:12px;margin-bottom:12px;border:1px solid color-mix(in srgb,var(--dps-warn) 30%,var(--dps-line));border-radius:10px;background:var(--dps-warn-weak)}",
+      ".dps-band-title{color:var(--dps-warn);font-size:12px;font-weight:650}",
+      // 表格：描边圆角容器 + 浅底表头；可点击行悬停变色
+      ".dps-table{width:100%;border-collapse:collapse;font-size:12.5px}",
+      ".dps-table th,.dps-table td{padding:8px 10px;border-bottom:1px solid var(--dps-line);text-align:left;vertical-align:middle}",
+      ".dps-table th{color:var(--dps-muted);background:var(--dps-panel2);font-size:11.5px;font-weight:600;white-space:nowrap}",
+      ".dps-table tbody tr:last-child td{border-bottom:0}",
+      ".dps-table tbody tr:hover{background:var(--dps-hover)}",
+      ".dps-table tbody tr.row-click{cursor:pointer}",
+      ".dps-table tbody tr.row-active{background:var(--dps-brand-weak)}",
+      ".dps-table td:first-child,.dps-table .dps-code,.dps-table .dps-muted{white-space:nowrap}",
+      ".dps-table-wrap{overflow-x:auto;border:1px solid var(--dps-line);border-radius:10px;background:var(--dps-panel)}",
+      ".dps-title-cell{display:flex;align-items:center;gap:8px;min-width:0}.dps-title-cell .dps-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}",
+      ".dps-tree-caret{width:12px;flex:none;color:var(--dps-faint);font-size:10px;text-align:center}",
+      ".dps-filterbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.dps-filterbar .dps-select,.dps-filterbar .dps-input{width:auto;min-height:30px;font-size:12.5px}",
+      // 窄面板下的任务表：去掉表头，每行改成两行流式排布（标题 + 状态 / 编号 + 依赖 + 操作）
+      "@container(max-width:719px){.dps-task-table thead{display:none}.dps-task-table,.dps-task-table tbody{display:block}.dps-task-table tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 12px;border-bottom:1px solid var(--dps-line)}.dps-task-table tr:last-child{border-bottom:0}.dps-task-table td{padding:0;border:0}.dps-task-table td:nth-child(2){order:1;flex:1 1 60%;min-width:0}.dps-task-table td:nth-child(3){order:2}.dps-task-table td:nth-child(1){order:3}.dps-task-table td:nth-child(4){order:4;flex:1 1 auto}.dps-task-table td:nth-child(5){order:5;margin-left:auto}.dps-task-table td:empty{display:none}}",
+      // 概览：统计条（等分六格，可点击跳转；待处理项数字用警示色）
+      ".dps-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--dps-line);border-radius:10px;background:var(--dps-panel);overflow:hidden}",
+      ".dps-stat{display:grid;gap:1px;padding:12px 14px;border:0;border-left:1px solid var(--dps-line);background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left;transition:background .15s}",
+      ".dps-stat:first-child{border-left:0}",
+      ".dps-stat:hover{background:var(--dps-hover)}",
+      ".dps-stat-num{font-size:20px;font-weight:650;line-height:1.25;font-variant-numeric:tabular-nums}",
+      ".dps-stat.alert .dps-stat-num{color:var(--dps-warn)}",
+      ".dps-stat-label{font-size:12.5px}",
+      ".dps-stat-sub{color:var(--dps-muted);font-size:11.5px}",
+      // 主流程：三步横排（已完成 ✓ / 当前步强调 / 未开始空心），下接「下一步」引导
+      ".dps-flow-steps{display:flex;align-items:stretch;flex-wrap:wrap;margin:0;padding:0;list-style:none}",
+      ".dps-flow-step{display:flex;align-items:center;flex:1 1 180px;min-width:0}",
+      ".dps-flow-step:not(:last-child)::after{content:\"\";flex:none;width:16px;height:1px;background:var(--dps-line-strong)}",
+      ".dps-flow-btn{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:40px;padding:6px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--dps-muted);cursor:pointer;font:inherit;font-size:12.5px;text-align:left}",
+      ".dps-flow-btn:hover{background:var(--dps-hover);color:var(--dps-text)}",
+      ".dps-flow-node{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--dps-line-strong);background:var(--dps-panel);color:var(--dps-muted);font-size:11.5px;font-weight:650}",
+      ".dps-flow-node .dps-i{width:13px;height:13px;stroke-width:2.4}",
+      ".dps-flow-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".dps-flow-count{padding:0 6px;border-radius:9px;background:var(--dps-tag);color:var(--dps-muted);font-size:11px;font-weight:600;line-height:18px;font-variant-numeric:tabular-nums}",
+      ".dps-flow-count.alert{background:var(--dps-warn-weak);color:var(--dps-warn)}",
+      ".dps-flow-step.done .dps-flow-btn{color:var(--dps-text)}.dps-flow-step.done .dps-flow-node{border-color:transparent;background:var(--dps-ok-weak);color:var(--dps-ok)}",
+      ".dps-flow-step.current .dps-flow-btn{border-color:color-mix(in srgb,var(--dps-brand) 35%,transparent);background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:600}.dps-flow-step.current .dps-flow-node{border-color:var(--dps-brand-solid);background:var(--dps-brand-solid);color:#fff}",
+      ".dps-flow-next{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--dps-panel2);font-size:12.5px}",
+      ".dps-flow-next-text{flex:1;min-width:0}.dps-flow-next-text b{font-weight:650}",
+      ".dps-cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}",
+      ".dps-col{display:grid;gap:12px;min-width:0}",
+      ".dps-col>.dps-card,.dps-cols>.dps-card{margin-top:0}",
+      // 列表行（顶层任务 / 待审批拆分等）：整行可点
+      ".dps-list{display:grid}",
+      ".dps-list-row{display:flex;align-items:center;gap:8px 10px;width:calc(100% + 16px);margin:0 -8px;padding:8px;border:0;border-top:1px solid var(--dps-line);border-radius:7px;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left}",
+      ".dps-list-row:first-child{border-top-color:transparent}",
+      ".dps-list-row:hover{background:var(--dps-hover)}",
+      ".dps-list-main{flex:1;min-width:0;display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}",
+      ".dps-list-title{font-size:12.5px;font-weight:500}",
+      ".dps-list-side{display:flex;align-items:center;gap:6px;flex:none;color:var(--dps-muted)}.dps-list-side .dps-i{width:14px;height:14px}",
+      // 动态：左侧细线 + 圆点，最新一条高亮
+      ".dps-activity{position:relative;display:grid;padding-left:16px}",
+      ".dps-activity::before{content:\"\";position:absolute;left:4px;top:10px;bottom:10px;width:1px;background:var(--dps-line-strong)}",
+      ".dps-act{position:relative;display:flex;gap:10px;padding:5px 0;font-size:12.5px;line-height:1.6}",
+      ".dps-act::before{content:\"\";position:absolute;left:-15px;top:11px;width:7px;height:7px;border-radius:50%;background:var(--dps-panel);border:1.5px solid var(--dps-line-strong)}",
+      ".dps-act:first-child::before{border-color:var(--dps-brand-solid);background:var(--dps-brand-solid)}",
+      ".dps-act time{color:var(--dps-muted);font-size:11.5px;flex:none;min-width:96px;font-variant-numeric:tabular-nums}",
+      // 文档：左树 + 右阅读器
+      ".dps-cols-docs{display:grid;grid-template-columns:232px minmax(0,1fr);gap:12px;align-items:start}",
+      ".dps-tree-box{display:flex;flex-direction:column;gap:1px;padding:8px;border:1px solid var(--dps-line);border-radius:10px;background:var(--dps-panel);max-height:560px;overflow:auto;scrollbar-width:thin}",
+      ".dps-tree-head{padding:4px 8px 6px;color:var(--dps-muted);font-size:11.5px;font-weight:600}",
+      ".dps-tree-item{display:flex;align-items:center;gap:7px;width:100%;min-height:32px;padding:4px 8px;border:0;border-radius:7px;background:transparent;color:var(--dps-text);cursor:pointer;font:inherit;font-size:12.5px;text-align:left}",
+      ".dps-tree-item:hover{background:var(--dps-hover)}",
+      ".dps-tree-item.active{background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:600}",
+      ".dps-tree-item .dps-i{width:15px;height:15px;color:var(--dps-muted)}.dps-tree-item.active .dps-i{color:var(--dps-brand)}",
       ".dps-tree-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".dps-tabs{display:flex;gap:2px;flex-wrap:wrap;padding:3px;border-radius:10px;background:var(--dps-tag);margin-bottom:12px}.dps-tabs button{min-height:28px;padding:3px 12px;border:0;border-radius:8px;color:var(--dps-muted);background:transparent;cursor:pointer;font:inherit;font-size:12.5px;white-space:nowrap}.dps-tabs button:hover{color:var(--dps-text)}.dps-tabs button.active{color:var(--dps-brand);background:var(--dps-panel);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.08)}",
-      // 概览统计卡：每种指标一种主题色（--sc）—— 顶部渐变色条 + 图标块；悬停微抬并浮现引导箭头
-      ".dps-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.dps-stat{position:relative;padding:10px 12px 9px;border:1px solid var(--dps-card-line);border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--sc) 7%,var(--dps-panel)),var(--dps-panel) 70%);font:inherit;color:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:transform .12s,box-shadow .12s}.dps-stat:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,23,42,.1)}.dps-stat::before{content:\"\";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,var(--sc),transparent 80%)}.dps-stat-top{display:flex;align-items:center;gap:8px}.dps-stat-go{margin-left:auto;color:var(--dps-muted);opacity:0;transition:opacity .15s,transform .15s}.dps-stat:hover .dps-stat-go{opacity:.85;transform:translateX(2px)}.dps-stat-ico{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:8px;background:color-mix(in srgb,var(--sc) 14%,transparent);color:var(--sc)}.dps-stat-ico .dps-i{width:15px;height:15px}.dps-stat b{display:block;font-size:19px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}.dps-stat-label{display:block;margin-top:1px;color:var(--dps-muted);font-size:11.5px}.dps-stat.k-req{--sc:#5b5cf0}.dps-stat.k-tasks{--sc:#0284c7}.dps-stat.k-ready{--sc:#16a34a}.dps-stat.k-blocked,.dps-stat.k-confirm{--sc:#d97706}.dps-stat.k-review{--sc:#e11d48}.dps-stat.k-sync{--sc:#0d9488}.dps-stat.k-session{--sc:#7c3aed}",
-      "@media(prefers-color-scheme:dark){.dps-stat.k-req{--sc:#818cf8}.dps-stat.k-tasks{--sc:#38bdf8}.dps-stat.k-ready{--sc:#4ade80}.dps-stat.k-blocked,.dps-stat.k-confirm{--sc:#fbbf24}.dps-stat.k-review{--sc:#fb7185}.dps-stat.k-sync{--sc:#2dd4bf}.dps-stat.k-session{--sc:#a78bfa}}",
-      // 空态：上方一枚虚线圆角方块（内铺点阵）+ 居中的收件盒图标（mask 画，跟随文字色）
-      ".dps-empty{position:relative;padding:84px 14px 30px;text-align:center;color:var(--dps-muted);font-size:12.5px}.dps-empty strong{display:block;margin-bottom:4px;color:var(--dps-text);font-size:13.5px;font-weight:600}.dps-empty::before{content:\"\";position:absolute;top:20px;left:50%;width:54px;height:54px;margin-left:-27px;border-radius:17px;border:1.5px dashed var(--dps-line-strong);background:radial-gradient(var(--dps-dot) 1px,transparent 1.3px) 0 0/9px 9px,linear-gradient(180deg,var(--dps-panel2),var(--dps-panel))}.dps-empty::after{content:\"\";position:absolute;top:20px;left:50%;width:54px;height:54px;margin-left:-27px;background:var(--dps-muted);opacity:.8;-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E\") center/22px 22px no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E\") center/22px 22px no-repeat}",
-      ".dps-grid2{display:grid;grid-template-columns:minmax(170px,.8fr) minmax(0,2fr);gap:10px;align-items:start}",
-      ".dps-cols-docs{display:grid;grid-template-columns:minmax(180px,.9fr) minmax(0,2.2fr);gap:10px;align-items:start}",
-      ".dps-tree-box{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:16px;background:var(--dps-panel);border:1px solid var(--dps-card-line);box-shadow:inset 0 1px 0 var(--dps-card-hi),var(--dps-shadow-sm);max-height:520px;overflow:auto;scrollbar-width:thin}",
-      ".dps-doc-view h1,.dps-doc-view h2,.dps-doc-view h3{margin:.9em 0 .4em;line-height:1.35}.dps-doc-view h1{font-size:18px}.dps-doc-view h2{font-size:15.5px}.dps-doc-view h3{font-size:14px}.dps-doc-view p{margin:.45em 0}.dps-doc-view ul,.dps-doc-view ol{margin:.45em 0;padding-left:1.4em}.dps-doc-view code{padding:1px 5px;border-radius:6px;background:var(--dps-tag);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}.dps-doc-view pre{margin:.6em 0;padding:10px 12px;border-radius:10px;background:var(--dps-panel2);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;overflow:auto;white-space:pre-wrap;word-break:break-word}.dps-doc-view blockquote{margin:.5em 0;padding:2px 12px;border-left:3px solid var(--dps-line-strong);color:var(--dps-muted)}.dps-doc-view a{color:var(--dps-brand)}",
-      ".dps-xref{display:inline;padding:0 4px;border-radius:6px;background:var(--dps-brand-weak);color:var(--dps-brand);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;cursor:pointer}.dps-xref:hover{text-decoration:underline}",
-      ".dps-meta-line{margin:0 0 10px;color:var(--dps-muted);font-size:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
-      ".dps-drawer{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--dps-bg) 55%,transparent);backdrop-filter:blur(2px)}",
-      ".dps-dialog{width:min(560px,100%);padding:16px;border:1px solid var(--dps-card-line);border-radius:16px;background:var(--dps-panel);box-shadow:var(--dps-shadow);max-height:calc(100% - 8px);overflow:auto;display:grid;gap:10px}.dps-dialog.wide{width:min(760px,100%)}",
-      ".dps-dialog>h3{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;font-weight:650}",
+      ".dps-tree-code{flex:none;color:var(--dps-faint);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px}",
+      ".dps-doc-card{padding:0;overflow:hidden}",
+      ".dps-doc-head{display:flex;align-items:flex-start;gap:8px 12px;flex-wrap:wrap;padding:14px 18px 12px;border-bottom:1px solid var(--dps-line)}",
+      ".dps-doc-copy{flex:1 1 260px;min-width:0;display:grid;gap:4px}",
+      ".dps-doc-title{margin:0;font-size:17px;font-weight:650;line-height:1.4;text-wrap:balance}",
+      ".dps-doc-eyebrow{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;color:var(--dps-muted);font-size:11.5px}",
+      ".dps-code-chip{display:inline-flex;align-items:center;min-height:20px;padding:1px 7px;border-radius:5px;background:var(--dps-brand-weak);color:var(--dps-brand);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;font-weight:700}",
+      // 文档头操作：窄容器可换行；「文档列表」只在文档树折叠后出现（见容器查询）
+      ".dps-doc-acts{flex-wrap:wrap}",
+      ".dps-doc-switch{display:none}",
+      ".dps-doc-count{min-width:18px;padding:0 5px;border-radius:9px;background:var(--dps-tag);color:var(--dps-muted);font-size:11px;font-weight:600;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}",
+      ".dps-doc-acts .dps-doc-chev{width:12px;height:12px;margin-left:-1px;transition:transform .15s}",
+      ".dps-doc-switch.open .dps-doc-chev,.dps-doc-toc-btn.open .dps-doc-chev{transform:rotate(180deg)}",
+      // 目录 / 文档列表弹出菜单：长标题允许换行，多行时序号与图标顶端对齐
+      ".dps-pop-menu.dps-toc-menu{min-width:280px;max-width:min(420px,calc(100% - 16px));padding:6px}",
+      ".dps-pop-menu.dps-doc-menu{min-width:260px;max-width:min(380px,calc(100% - 16px));max-height:min(90%,600px);padding:6px}",
+      ".dps-pop-menu.dps-toc-menu .dps-menu-heading,.dps-pop-menu.dps-doc-menu .dps-menu-heading{padding:5px 9px 7px;border-bottom:1px solid var(--dps-line);margin-bottom:3px;color:var(--dps-muted)}",
+      ".dps-pop-menu.dps-toc-menu .dps-menu-item,.dps-pop-menu.dps-doc-menu .dps-menu-item{white-space:normal;align-items:flex-start;line-height:1.5;padding:7px 9px}",
+      ".dps-toc-num{flex:none;min-width:22px;color:var(--dps-faint);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;font-weight:600;line-height:1.85;letter-spacing:-.2px;font-variant-numeric:tabular-nums}",
+      ".dps-toc-label{flex:1;min-width:0;overflow-wrap:anywhere}",
+      ".dps-pop-menu.dps-toc-menu .dps-menu-item:hover .dps-toc-num{color:var(--dps-brand)}",
+      ".dps-pop-menu.dps-doc-menu .dps-menu-item>.dps-i{margin-top:2px}",
+      ".dps-doc-option-copy{flex:1;min-width:0;display:grid;gap:2px}",
+      ".dps-doc-option-title{font-size:12.5px;font-weight:500;overflow-wrap:anywhere}",
+      ".dps-doc-option.active .dps-doc-option-title{color:var(--dps-brand);font-weight:650}",
+      ".dps-doc-option-meta{display:flex;align-items:center;gap:6px;color:var(--dps-muted);font-size:11px;line-height:1.4}",
+      ".dps-doc-option-meta code{font-family:ui-monospace,Menlo,Consolas,monospace}",
+      ".dps-doc-view h1,.dps-doc-view h2,.dps-doc-view h3{margin:1em 0 .4em;line-height:1.35;font-weight:650}.dps-doc-view h1{font-size:17px}.dps-doc-view h2{font-size:15px}.dps-doc-view h3{font-size:13.5px}",
+      ".dps-doc-view p{margin:.5em 0;line-height:1.75}.dps-doc-view ul,.dps-doc-view ol{margin:.45em 0;padding-left:1.4em}.dps-doc-view li{margin:.25em 0;line-height:1.7}",
+      ".dps-doc-view code{padding:1px 5px;border-radius:5px;background:var(--dps-tag);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}",
+      ".dps-doc-view pre{margin:.6em 0;padding:10px 12px;border-radius:8px;background:var(--dps-panel2);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;overflow:auto;white-space:pre-wrap;word-break:break-word}",
+      ".dps-doc-view blockquote{margin:.5em 0;padding:2px 12px;border-left:3px solid var(--dps-line-strong);color:var(--dps-muted)}",
+      ".dps-doc-view table{width:100%;margin:.8em 0;border-collapse:collapse;font-size:12.5px}.dps-doc-view th,.dps-doc-view td{padding:6px 10px;border:1px solid var(--dps-line);text-align:left;vertical-align:top;line-height:1.6}.dps-doc-view th{background:var(--dps-panel2);font-weight:600;white-space:nowrap}",
+      ".dps-doc-view a{color:var(--dps-brand)}",
+      ".dps-doc-paper{padding:14px 18px 18px;max-width:820px}.dps-doc-paper h1{margin-top:.2em}.dps-doc-paper h2{scroll-margin:12px}.dps-doc-paper h2.flash{animation:dps-flash 1.5s ease-out}.dps-doc-paper .dps-doc-hint{color:var(--dps-faint);font-style:italic}",
+      ".dps-doc-preview{max-height:320px;overflow:auto;scrollbar-width:thin}",
+      ".dps-doc-pad{padding:16px 18px}",
+      ".dps-doc-ai-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--dps-brand-weak);color:var(--dps-brand);font-size:12px;margin-bottom:8px}",
+      ".dps-doc-ro{max-height:360px;overflow:auto;padding:6px 14px 12px;border:1px solid var(--dps-line);border-radius:8px;background:var(--dps-panel2);scrollbar-width:thin}",
+      ".dps-doc-ro-empty{padding:26px 10px;text-align:center}",
+      "@keyframes dps-flash{0%{background:var(--dps-brand-weak)}100%{background:transparent}}",
+      ".dps-xref{display:inline;padding:0 4px;border-radius:5px;background:var(--dps-brand-weak);color:var(--dps-brand);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;cursor:pointer}.dps-xref:hover{text-decoration:underline}",
+      // 审核：左记录列表 + 右详情
+      ".dps-cols-reviews{display:grid;grid-template-columns:264px minmax(0,1fr);gap:12px;align-items:start}",
+      ".dps-rv-list{display:grid;gap:1px;padding:6px;border:1px solid var(--dps-line);border-radius:10px;background:var(--dps-panel);max-height:560px;overflow:auto;scrollbar-width:thin}",
+      ".dps-rv-item{display:grid;gap:3px;width:100%;padding:8px 9px;border:0;border-radius:7px;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left}",
+      ".dps-rv-item:hover{background:var(--dps-hover)}",
+      ".dps-rv-item.active{background:var(--dps-brand-weak)}",
+      ".dps-rv-top{display:flex;align-items:center;gap:6px}.dps-rv-top b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--dps-brand)}",
+      ".dps-rv-title{font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".dps-rv-meta{color:var(--dps-muted);font-size:11.5px}",
+      ".dps-finding{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:9px 11px;border:1px solid var(--dps-line);border-radius:8px;align-items:start;margin:6px 0}",
+      ".dps-finding-count{min-width:22px;height:22px;display:inline-grid;place-items:center;border-radius:6px;background:var(--dps-tag);color:var(--dps-muted);font-size:11.5px;font-weight:650}",
+      ".dps-finding.has .dps-finding-count{background:var(--dps-warn-weak);color:var(--dps-warn)}",
+      ".dps-f-title{font-weight:600;font-size:12.5px}.dps-f-detail{color:var(--dps-muted);font-size:12px}.dps-f-sug{font-size:12px;color:var(--dps-ok)}",
+      ".dps-files{display:flex;flex-wrap:wrap;gap:4px}",
+      ".dps-file{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;padding:1px 7px;border-radius:5px;background:var(--dps-panel)}.dps-file b{color:var(--dps-ok);font-weight:600}.dps-file i{color:var(--dps-danger);font-style:normal}",
+      // 会话
+      ".dps-sess+.dps-sess{margin-top:10px}",
+      ".dps-sess-head{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-bottom:6px}.dps-sess-head b{font-size:13px;font-weight:600}",
+      ".dps-details{margin-top:6px}.dps-details summary{cursor:pointer;color:var(--dps-muted);font-size:12px;padding:4px 0;list-style:none}.dps-details summary::-webkit-details-marker{display:none}.dps-details summary::before{content:'▸ ';color:var(--dps-faint)}.dps-details[open] summary::before{content:'▾ '}",
+      // 项目列表
+      ".dps-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}",
+      ".dps-pcard{display:grid;gap:6px;padding:14px 16px;border:1px solid var(--dps-line);border-radius:10px;background:var(--dps-panel);cursor:pointer;text-align:left;font:inherit;color:inherit;transition:border-color .15s,background .15s}",
+      ".dps-pcard:hover{border-color:var(--dps-brand-solid);background:var(--dps-hover)}",
+      ".dps-pcard-top{display:flex;align-items:center;gap:8px}.dps-pcard-top .dps-i{width:14px;height:14px;color:var(--dps-muted)}",
+      ".dps-pcard-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--dps-brand);font-weight:700}",
+      ".dps-pcard-name{font-size:14px;font-weight:650}",
+      ".dps-pcard-desc{color:var(--dps-muted);font-size:12px;min-height:2.4em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}",
+      ".dps-pcard-foot{display:flex;gap:8px;align-items:center;color:var(--dps-muted);font-size:11.5px;flex-wrap:wrap}",
+      // 弹窗 / 提示：只有这两类浮层带阴影
+      ".dps-drawer{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--dps-text) 28%,transparent)}",
+      // 弹窗外壳不滚动：内容区单独滚动，右上角关闭按钮固定在弹窗上，不会随内容滚走
+      ".dps-dialog{position:relative;width:min(560px,100%);border:1px solid var(--dps-line-strong);border-radius:12px;background:var(--dps-panel);box-shadow:var(--dps-shadow);max-height:calc(100% - 8px);overflow:hidden;display:flex;flex-direction:column}.dps-dialog.wide{width:min(760px,100%)}",
+      ".dps-dialog-body{flex:1 1 auto;min-height:0;overflow:auto;padding:18px;display:grid;gap:10px}",
+      ".dps-dialog-body>.dps-btn{justify-self:start}",
+      ".dps-dialog-close{position:absolute;top:12px;right:12px;z-index:2;background:var(--dps-panel)}",
+      ".dps-dialog-body>h3{margin:0;padding-right:28px;font-size:15px;font-weight:650}",
       ".dps-dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}",
       ".dps-dialog-actions .dps-spacer{flex:1}",
-      ".dps-toast-wrap{position:absolute;z-index:60;left:14px;bottom:14px;display:grid;gap:8px;pointer-events:none}.dps-toast{max-width:340px;padding:9px 13px;border:0;border-radius:12px;background:var(--dps-panel);box-shadow:var(--dps-shadow);font-size:12.5px}.dps-toast.error{color:var(--dps-danger)}",
-      ".dps-sub{margin:8px 0 6px;color:var(--dps-muted);font-size:12px;font-weight:600}",
-      ".dps-handoff{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:var(--dps-panel2)}.dps-handoff-head{display:flex;gap:8px;color:var(--dps-muted);font-size:11.5px;flex-wrap:wrap}.dps-handoff-body{font-size:12.5px;white-space:pre-wrap;word-break:break-word}",
-      // 动态：时间线（左侧竖线 + 圆点，最新一条高亮）
-      ".dps-activity{position:relative;display:grid;gap:2px;padding-left:18px}.dps-activity::before{content:\"\";position:absolute;left:5px;top:14px;bottom:14px;width:2px;border-radius:2px;background:linear-gradient(180deg,var(--dps-line-strong),transparent)}.dps-act{position:relative;display:flex;gap:8px;padding:6px 0;font-size:12.5px}.dps-act::before{content:\"\";position:absolute;left:-17px;top:13px;width:8px;height:8px;border-radius:50%;background:var(--dps-panel);border:2px solid var(--dps-brand)}.dps-act:first-child::before{background:var(--dps-brand);box-shadow:0 0 0 3px var(--dps-brand-weak)}.dps-act time{color:var(--dps-muted);font-size:11.5px;flex:none;min-width:118px}",
-      ".dps-menu-wrap{position:relative;flex:none}.dps-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:160px;padding:5px;border-radius:12px;background:var(--dps-panel);box-shadow:var(--dps-shadow);display:grid;gap:2px}.dps-menu-item{display:flex;align-items:center;width:100%;min-height:30px;padding:5px 10px;border:0;border-radius:8px;background:transparent;color:var(--dps-text);cursor:pointer;font:inherit;font-size:12.5px;text-align:left}.dps-menu-item:hover{background:var(--dps-hover)}.dps-menu-item.danger{color:var(--dps-danger)}.dps-menu-sep{height:1px;margin:3px 6px;background:var(--dps-line)}",
-      ".dps-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.dps-pcard{position:relative;overflow:hidden;padding:15px 14px 13px;border:1px solid var(--dps-card-line);border-radius:16px;background:var(--dps-panel);box-shadow:inset 0 1px 0 var(--dps-card-hi),var(--dps-shadow-sm);cursor:pointer;text-align:left;font:inherit;color:inherit;display:grid;gap:7px;transition:transform .12s,box-shadow .12s}.dps-pcard::before{content:\"\";position:absolute;inset:0 0 auto 0;height:3px;background:var(--dps-brand-grad)}.dps-pcard:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,23,42,.12)}.dps-pcard-top{display:flex;align-items:center;gap:8px}.dps-pcard-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--dps-brand);font-weight:700}.dps-pcard-name{font-size:13.5px;font-weight:650}.dps-pcard-desc{color:var(--dps-muted);font-size:12px;min-height:2.4em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.dps-pcard-foot{display:flex;gap:10px;color:var(--dps-muted);font-size:11.5px;flex-wrap:wrap}",
-      // 阶段卡：左侧状态色条（进行中 = 品牌渐变，已完成 = 绿）
-      ".dps-phase{position:relative;padding:11px 13px 11px 16px;border-radius:12px;background:var(--dps-panel2);display:grid;gap:6px}.dps-phase::before{content:\"\";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--dps-line-strong)}.dps-phase.is-in_progress::before{background:var(--dps-brand-grad)}.dps-phase.is-done::before{background:var(--dps-ok)}.dps-phase-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dps-phase-head b{font-size:13px}.dps-phase-head .dps-spacer{flex:1}.dps-phase-goal{color:var(--dps-muted);font-size:12px}.dps-phases{display:grid;gap:8px}",
-      ".dps-filterbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.dps-filterbar .dps-select,.dps-filterbar .dps-input{width:auto;min-height:29px;font-size:12.5px}.dps-filterbar .dps-spacer{flex:1}",
+      ".dps-toast-wrap{position:absolute;z-index:60;left:16px;bottom:16px;display:grid;gap:8px;pointer-events:none}",
+      ".dps-toast{max-width:360px;padding:9px 13px;border:1px solid var(--dps-line-strong);border-radius:9px;background:var(--dps-panel);box-shadow:var(--dps-shadow);font-size:12.5px}",
+      ".dps-toast.error{color:var(--dps-danger);border-color:color-mix(in srgb,var(--dps-danger) 40%,var(--dps-line-strong))}",
+      // DSH 聊天消息里的项目文档引用 chip（与输入框 @ 插入的 [[DOC-xxx]] 标记对应）
+      ".dps-chat-doc-ref{display:inline-flex;align-items:center;gap:4px;padding:0 7px;border-radius:6px;background:var(--dps-brand-weak);color:var(--dps-brand);font-size:.92em;font-weight:600;line-height:1.7;white-space:nowrap;vertical-align:baseline}",
+      ".dps-chat-doc-ref-mark{font-size:12px;opacity:.8}",
+      ".dps-chat-doc-ref-code{font-family:ui-monospace,Menlo,Consolas,monospace}",
+      ".dps-i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}",
+      ".dps-loading{opacity:.55;pointer-events:none}",
       ".dps-root-large{position:fixed;inset:0;z-index:2147483000;background:var(--dps-bg)}",
       ".dps-preview-host{position:fixed;inset:12px 12px 12px auto;width:min(900px,calc(100vw - 24px));z-index:2147482500;overflow:hidden;border-radius:12px;box-shadow:var(--dps-shadow)}",
       "@media(max-width:760px){.dps-preview-host{inset:0;width:100%;border-radius:0}}",
-      "@container(max-width:470px){.dps-grid2,.dps-cols-docs{grid-template-columns:1fr}.dps-form-row{grid-template-columns:1fr}}",
-      ".dps-spacer{flex:1}",
-      ".dps-muted{color:var(--dps-muted);font-size:11.5px}",
-      // 步骤条：两行白卡 —— ① 概览｜阶段标签（名称 + 完成数）+ 步骤节点（✓ 已完成 / 渐变实心 = 当前步 / 空心 = 未开始，节点间有连接线）
-      //   ② 「下一步」引导条（当前步 + 一键前往；全部完成时为绿色提示）在左，审核·会话·规范·动态在右
-      ".dps-stepper{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:7px 10px;border:1px solid var(--dps-card-line);border-radius:16px;background:var(--dps-panel);box-shadow:inset 0 1px 0 var(--dps-card-hi),var(--dps-shadow-sm);margin-bottom:12px}",
-      ".dps-step{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 10px;border:0;border-radius:9px;background:transparent;color:var(--dps-muted);cursor:pointer;font:inherit;font-size:12.5px;white-space:nowrap;transition:background .15s,color .15s}.dps-step:hover{background:var(--dps-hover);color:var(--dps-text)}.dps-step.active{background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:650}.dps-step .dps-i{width:15px;height:15px}",
-      ".dps-step-count{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:18px;padding:0 4px;border-radius:9px;background:var(--dps-tag);color:var(--dps-muted);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}.dps-step.active .dps-step-count{background:var(--dps-panel);color:var(--dps-brand)}.dps-step-count.alert{background:var(--dps-warn-weak);color:var(--dps-warn)}",
-      ".dps-stepper-sep{width:1px;height:20px;background:var(--dps-line-strong);margin:0 8px}",
-      ".dps-stepper-main{grid-area:1/1/2/-1;display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}",
-      ".dps-step-util{grid-area:2/2/3/3;display:flex;align-items:center;gap:2px;justify-content:flex-end;flex-wrap:wrap}",
-      ".dps-util-sep{width:1px;height:16px;background:var(--dps-line-strong);margin:0 5px;flex:none}",
-      ".dps-util-group{color:var(--dps-muted);font-size:11px;padding:0 4px 0 2px;opacity:.75;white-space:nowrap}",
-      ".dps-stage-tag{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 9px;border-radius:999px;background:var(--dps-brand-btn);color:#fff;font-size:12px;font-weight:600;box-shadow:0 3px 10px rgba(79,70,229,.26)}.dps-stage-tag .dps-i{width:14px;height:14px}.dps-stage-tag b{padding-left:6px;margin-left:1px;border-left:1px solid rgba(255,255,255,.38);font-weight:700;font-variant-numeric:tabular-nums;opacity:.92}",
-      ".dps-steps{display:flex;align-items:center;flex-wrap:wrap;margin:0;padding:0;list-style:none}",
-      ".dps-step-item{display:flex;align-items:center}.dps-step-item:not(:last-child)::after{content:\"\";width:14px;height:2px;margin:0 2px;border-radius:2px;background:var(--dps-line-strong)}.dps-step-item.done:not(:last-child)::after{background:linear-gradient(90deg,var(--dps-ok),color-mix(in srgb,var(--dps-ok) 30%,var(--dps-line-strong)))}",
-      ".dps-steps .dps-step{gap:7px;padding:4px 6px 4px 4px}.dps-step-node{position:relative;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none;border-radius:50%;border:1.5px solid var(--dps-line-strong);background:var(--dps-panel);color:var(--dps-muted);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}.dps-step-node .dps-i{width:14px;height:14px;stroke-width:2.6}.dps-step-item.done .dps-step{color:var(--dps-text)}.dps-step-item.done .dps-step-node{border-color:color-mix(in srgb,var(--dps-ok) 42%,transparent);background:var(--dps-ok-weak);color:var(--dps-ok)}.dps-step-item.current .dps-step{color:var(--dps-brand);font-weight:650}.dps-step-item.current .dps-step-node{border-color:transparent;background:var(--dps-brand-btn);color:#fff;box-shadow:0 0 0 4px var(--dps-brand-weak)}.dps-step-item.current .dps-step-node::before{content:\"\";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--dps-brand);animation:dps-pulse 2.4s ease-out infinite}",
-      ".dps-next{grid-area:2/1/3/2;display:flex;align-items:center;gap:10px;min-width:0;min-height:40px;padding:5px 6px 5px 12px;border-radius:11px;background:linear-gradient(90deg,var(--dps-brand-weak),transparent 75%)}.dps-next::before{content:\"\";align-self:stretch;width:3px;border-radius:2px;background:var(--dps-brand-grad)}.dps-next-ico{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:var(--dps-brand-btn);color:#fff;box-shadow:0 3px 10px rgba(79,70,229,.28)}.dps-next-ico .dps-i{width:15px;height:15px;stroke-width:2.2}.dps-next-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}.dps-next-text b{font-weight:650;color:var(--dps-brand)}.dps-next.ok{background:linear-gradient(90deg,var(--dps-ok-weak),transparent 75%)}.dps-next.ok::before{background:var(--dps-ok)}.dps-next.ok .dps-next-ico{background:var(--dps-ok);box-shadow:none}.dps-next.ok .dps-next-text b{color:var(--dps-ok)}",
-      // 容器（.dps-root）窄于 680px 时「下一步」与页签各占一行
-      "@container(max-width:679px){.dps-next{grid-area:2/1/3/-1}.dps-step-util{grid-area:3/1/4/-1;justify-content:flex-start}}",
-      "@keyframes dps-pulse{0%{transform:scale(1);opacity:.75}70%,100%{transform:scale(1.6);opacity:0}}",
-      ".dps-step-foot{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--dps-ok-weak);color:var(--dps-ok);font-size:12.5px;border-left:3px solid currentColor}",
-      // 线性图标：24 视口、描边跟随 currentColor（icon() 生成内联 SVG）
-      ".dps-i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}",
-      // 文档卡：内边距交给各分区（头部 / 正文 / 底部动作条）；右上角同心弧装饰画在伪元素上
-      ".dps-doc-card{padding:0;overflow:hidden}.dps-doc-card::before{content:\"\";position:absolute;top:-132px;right:-132px;width:264px;height:264px;border-radius:50%;pointer-events:none;background:repeating-radial-gradient(circle at center,transparent 0 19px,var(--dps-deco) 19px 20.5px);-webkit-mask-image:radial-gradient(circle at center,#000 0 64px,transparent 130px);mask-image:radial-gradient(circle at center,#000 0 64px,transparent 130px)}",
-      ".dps-doc-pad{padding:14px 18px}",
-      ".dps-doc-hero{position:relative;display:flex;align-items:flex-start;gap:12px;padding:16px 18px 13px;background:radial-gradient(380px 150px at 0% 0%,var(--dps-brand-weak),transparent 74%)}",
-      ".dps-doc-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;border:1px solid color-mix(in srgb,var(--dps-brand) 22%,transparent);background:color-mix(in srgb,var(--dps-brand) 13%,transparent);color:var(--dps-brand)}.dps-doc-icon .dps-i{width:22px;height:22px;stroke-width:1.6}.dps-doc-icon.dps-ov{color:#fff;border-color:transparent;background:var(--dps-brand-grad);box-shadow:0 6px 14px rgba(79,70,229,.3)}",
-      ".dps-doc-copy{flex:1;min-width:0;display:grid;gap:4px}.dps-doc-eyebrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--dps-muted);font-size:11.5px}.dps-code-chip{display:inline-flex;align-items:center;min-height:20px;padding:1px 8px;border-radius:6px;background:var(--dps-brand-weak);color:var(--dps-brand);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;font-weight:700}.dps-doc-title{margin:0;font-size:18px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      // 大纲：正文的二级标题列成 chips，点击滚到对应章节并高亮一下
-      ".dps-doc-outline{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:3px}.dps-doc-outline-label{display:inline-flex;align-items:center;gap:4px;margin-right:2px;color:var(--dps-muted);font-size:12px}.dps-doc-outline-label .dps-i{width:13px;height:13px}.dps-doc-ol{display:inline-flex;align-items:center;padding:2px 9px;border:1px solid transparent;border-radius:999px;background:var(--dps-panel2);color:var(--dps-text);cursor:pointer;font:inherit;font-size:12px;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}.dps-doc-ol i{margin-right:5px;font-style:normal;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;font-weight:700;color:var(--dps-brand)}.dps-doc-ol:hover{border-color:color-mix(in srgb,var(--dps-brand) 35%,transparent);background:var(--dps-brand-weak);color:var(--dps-brand)}",
-      // 正文（纸张排版）：一级标题下渐变短线；二级标题前带章节序号块；列表项用菱形 / 序号圆点；整段全角括号的占位说明弱化显示
-      ".dps-doc-paper{counter-reset:dps-sec;padding:6px 18px 14px}.dps-doc-paper h1{display:flex;align-items:center;gap:10px;margin:.5em 0 .6em;font-size:17px;font-weight:700}.dps-doc-paper h1::after{content:\"\";width:34px;height:3px;border-radius:2px;background:var(--dps-brand-grad)}.dps-doc-paper h2{position:relative;margin:1.3em 0 .45em;padding-left:30px;border-radius:6px;font-size:15px;font-weight:700;counter-increment:dps-sec;scroll-margin:12px}.dps-doc-paper h2::before{content:counter(dps-sec,decimal-leading-zero);position:absolute;left:0;top:50%;transform:translateY(-50%);padding:1px 5px;border-radius:6px;background:var(--dps-brand-weak);color:var(--dps-brand);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;font-weight:700;line-height:1.35}.dps-doc-paper p{margin:.5em 0;line-height:1.75}.dps-doc-paper ul,.dps-doc-paper ol{margin:.35em 0 .6em;padding:0;list-style:none}.dps-doc-paper li{position:relative;margin:.3em 0;padding-left:18px;line-height:1.7}.dps-doc-paper li::before{content:\"\";position:absolute;left:4px;top:.74em;width:6px;height:6px;border-radius:1.5px;background:var(--dps-brand-grad);transform:rotate(45deg)}.dps-doc-paper ol{counter-reset:dps-li}.dps-doc-paper ol li{padding-left:24px}.dps-doc-paper ol li::before{content:counter(dps-li);counter-increment:dps-li;top:.56em;padding:0 5px;border-radius:999px;background:var(--dps-brand-weak);color:var(--dps-brand);font-size:10.5px;font-weight:700;line-height:1.5;transform:none}.dps-doc-paper .dps-doc-hint{color:var(--dps-muted);font-style:italic}.dps-doc-paper li.dps-doc-hint::before{background:transparent;border:1.5px dashed var(--dps-line-strong)}.dps-doc-paper hr{margin:1.2em 0;border:0;border-top:1px dashed var(--dps-line-strong)}.dps-doc-paper blockquote{border-left-color:var(--dps-brand);background:var(--dps-brand-weak);border-radius:0 8px 8px 0}.dps-doc-paper h2.flash{animation:dps-flash 1.5s ease-out}.dps-doc-paper .dps-empty{padding-top:66px;padding-bottom:22px}.dps-doc-paper .dps-empty::before,.dps-doc-paper .dps-empty::after{top:2px}",
-      "@keyframes dps-flash{0%{background:var(--dps-brand-weak)}100%{background:transparent}}",
-      ".dps-doc-foot{margin:0;padding:10px 18px;border-top:1px solid var(--dps-line);background:linear-gradient(180deg,var(--dps-panel2),var(--dps-panel))}",
-      // 文档信息编辑态：正文只读预览 + agent 文档会话入口（不提供手写 textarea）
-      ".dps-doc-ai-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:var(--dps-brand-weak);color:var(--dps-brand);font-size:12px;margin-bottom:8px}.dps-doc-ai-note .dps-spacer{flex:1}",
-      ".dps-doc-ro{max-height:360px;overflow:auto;padding:6px 14px 12px;border:1px solid var(--dps-line-strong);border-radius:12px;background:var(--dps-panel2);scrollbar-width:thin}",
-      ".dps-doc-ro-empty{padding:26px 10px;text-align:center}",
-      // 系统开启「减弱动态效果」时关闭脉冲与高亮动画
-      "@media(prefers-reduced-motion:reduce){.dps-step-item.current .dps-step-node::before,.dps-doc-paper h2.flash{animation:none!important}}",
-      ".dps-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:var(--dps-brand-weak);color:var(--dps-brand);margin-bottom:12px;font-size:13px;border-left:3px solid currentColor}.dps-banner.ok{background:var(--dps-ok-weak);color:var(--dps-ok)}",
-      ".dps-check-list{display:grid;gap:4px;max-height:320px;overflow:auto;padding:6px;border-radius:10px;background:var(--dps-panel2)}.dps-check-row{display:flex;align-items:center;gap:8px;min-height:30px;padding:4px 8px;border-radius:8px}.dps-check-row:hover{background:var(--dps-hover)}.dps-check-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".dps-chips{display:flex;gap:4px;flex-wrap:wrap}.dps-chip{cursor:pointer}",
-      ".dps-phase.ready{background:var(--dps-ok-weak)}",
-      ".dps-details{margin-top:4px}.dps-details summary{cursor:pointer;color:var(--dps-muted);font-size:12.5px;padding:6px 0;list-style:none}.dps-details summary::-webkit-details-marker{display:none}.dps-details summary::before{content:'▸ ';color:var(--dps-muted)}.dps-details[open] summary::before{content:'▾ '}.dps-details[open] summary{margin-bottom:6px;color:var(--dps-text)}",
-      ".dps-badge.rejected{color:var(--dps-danger);background:var(--dps-danger-weak)}.dps-badge.blocked{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.ready{color:var(--dps-ok);background:var(--dps-ok-weak)}",
-      ".dps-badge.mode-design{color:var(--dps-brand);background:var(--dps-brand-weak)}.dps-badge.mode-fix{color:var(--dps-warn);background:var(--dps-warn-weak)}",
-      ".dps-badge.sev-blocker,.dps-badge.sev-major{color:var(--dps-danger);background:var(--dps-danger-weak)}.dps-badge.sev-minor{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.sev-info{color:var(--dps-info);background:var(--dps-info-weak)}",
-      ".dps-tag{display:inline-block;padding:0 7px;border-radius:7px;font-size:11.5px;background:var(--dps-tag);color:var(--dps-muted);margin:1px 2px;white-space:nowrap}.dps-tag.layer{color:var(--dps-brand);background:var(--dps-brand-weak)}.dps-tag.kind{color:var(--dps-info);background:var(--dps-info-weak)}.dps-tag.blocked{color:var(--dps-warn);background:var(--dps-warn-weak)}",
-      ".dps-finding{display:grid;grid-template-columns:auto 1fr auto;gap:8px;padding:8px 10px;border-radius:10px;background:var(--dps-panel2);align-items:start;margin:4px 0}.dps-finding .dps-f-title{font-weight:600;font-size:12.5px}.dps-finding .dps-f-detail{color:var(--dps-muted);font-size:12px}.dps-finding .dps-f-sug{font-size:12px;color:var(--dps-ok)}",
-      ".dps-files{display:flex;flex-wrap:wrap;gap:4px}.dps-file{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;padding:1px 7px;border-radius:7px;background:var(--dps-panel2)}.dps-file b{color:var(--dps-ok);font-weight:600}.dps-file i{color:var(--dps-danger);font-style:normal}",
-      ".dps-graph{width:100%;height:auto;display:block}",
-      ".dps-table td:first-child,.dps-table .dps-code{white-space:nowrap}",
-      // 表格里的短文本（状态、人名、时间等）不逐字折行：中文可在任意字间断行，窄列会把「已同步」折成两行
-      ".dps-nowrap,.dps-table .dps-muted{white-space:nowrap}",
-      ".dps-stat.warn b{color:var(--dps-warn)}.dps-stat.bad b{color:var(--dps-danger)}",
-      // 自动拆分引导卡里的一行：左侧说明 +（可选）需求 chips 上下排列，右侧动作按钮；窄容器时按钮换行仍靠右
-      ".dps-flow{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:9px 12px;border-radius:10px;background:var(--dps-panel2)}.dps-flow+.dps-flow{margin-top:6px}.dps-flow-main{flex:1 1 260px;min-width:0;display:grid;gap:6px}.dps-flow-text{font-size:12.5px}.dps-flow>.dps-btn{margin-left:auto}",
-      ".dps-callout{padding:8px 12px;border-radius:10px;background:var(--dps-brand-weak);color:var(--dps-brand);font-size:12.5px;margin-bottom:10px;border-left:3px solid currentColor}.dps-callout.warn{background:var(--dps-warn-weak);color:var(--dps-warn)}.dps-callout.ok{background:var(--dps-ok-weak);color:var(--dps-ok)}",
-      ".dps-loading{opacity:.55;pointer-events:none}"
+      // 中等宽度：统计条三列两行；概览 / 审核的双栏改为单栏
+      "@container(max-width:900px){.dps-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.dps-stat:nth-child(4){border-left:0}.dps-stat:nth-child(n+4){border-top:1px solid var(--dps-line)}.dps-cols,.dps-cols-reviews{grid-template-columns:minmax(0,1fr)}.dps-rv-list{max-height:220px}}",
+      // 阅读区不够宽时收起左侧文档树，改由文档头的「文档列表」菜单切换，让正文独占宽度
+      "@container(max-width:1200px){.dps-cols-docs{grid-template-columns:minmax(0,1fr)}.dps-cols-docs>.dps-tree-box{display:none}.dps-doc-switch{display:inline-flex}}",
+      // 窄面板：侧栏折叠成顶部条（项目切换 + 操作一行，页签一行）
+      "@container(max-width:719px){.dps-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.dps-side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-right:0;border-bottom:1px solid var(--dps-line)}.dps-brand,.dps-side-meta{display:none}.dps-proj{width:auto;flex:0 1 200px}.dps-nav{order:3;flex:1 0 100%;flex-direction:row;gap:2px;overflow-x:auto;scrollbar-width:none}.dps-nav-item{width:auto;flex:none;min-height:30px}.dps-nav-count{display:none}.dps-side-foot{margin:0 0 0 auto;padding-top:0;border-top:0}.dps-page{padding:12px 14px 10px}.dps-main{padding:12px 14px 24px}.dps-form-row{grid-template-columns:1fr}}",
+      "@media(prefers-reduced-motion:reduce){.dps-doc-paper h2.flash{animation:none!important}}"
     ].join("");
 
     // ---- 基础帮助函数 ----
@@ -188,6 +355,7 @@ window.__ModuleLoader__.load({
       activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
       check: '<path d="M20 6 9 17l-5-5"/>',
       arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+      send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
       back: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
       plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
       more: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
@@ -209,7 +377,9 @@ window.__ModuleLoader__.load({
       edit: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
       history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
       "file-plus": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/>',
-      trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'
+      trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+      chevron: '<path d="m6 9 6 6 6-6"/>',
+      search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'
     };
     function icon(name, cls) {
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -290,12 +460,133 @@ window.__ModuleLoader__.load({
       }));
     }
 
+    // ---- DSH 输入框 @ 文档引用：引用项目工作台的逻辑文档（项目代号 + DOC 编号），不依赖工作区文件 ----
+    // 文档以后改存数据库时，客户端只继续调 doc.referenceList 拿元数据；正文解析仍走 pm_get_doc，协议不变。
+    const PM_DOC_REF_SOURCE = "pm-docs";
+    const PM_DOC_REF_RULE_ID = "pm-doc-ref";
+    const PM_DOC_REF_TTL_MS = 5000;
+    const pmDocRefCache = new Map();
+    // 会话当前目录（与宿主 sessionDirectory 同口径：实时 workingDirectory 投影 → 列表投影 → 会话 cwd）
+    function composerSessionDirectory(sessionId) {
+      const sessions = hostServices.sessions;
+      if (!sessions) return "";
+      try {
+        const binding = typeof sessions.binding === "function" ? sessions.binding(sessionId) : null;
+        const live = binding && binding.session && binding.session.projections && typeof binding.session.projections.faceOf === "function"
+          ? binding.session.projections.faceOf("workingDirectory").getSnapshot()
+          : undefined;
+        if (typeof live === "string" && live) return live;
+      } catch { /* fall through to list snapshot */ }
+      try {
+        const snap = sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
+        if (!snap) return "";
+        const values = snap.projectionsBySession && snap.projectionsBySession[sessionId] && snap.projectionsBySession[sessionId].values;
+        const row = snap.byId && snap.byId[sessionId];
+        const dir = (values && values.workingDirectory)
+          || (row && row.projectionValues && row.projectionValues.workingDirectory)
+          || (row && row.cwd);
+        return typeof dir === "string" ? dir : "";
+      } catch { return ""; }
+    }
+    async function loadComposerDocs(sessionId, cwd) {
+      const key = sessionId + "|" + cwd;
+      const now = Date.now();
+      const hit = pmDocRefCache.get(key);
+      if (hit && now - hit.at < PM_DOC_REF_TTL_MS) return hit.data;
+      const data = await rpc("doc.referenceList", { cwd });
+      pmDocRefCache.set(key, { at: Date.now(), data });
+      if (pmDocRefCache.size > 40) {
+        for (const [k, v] of pmDocRefCache) if (Date.now() - v.at > 60000) pmDocRefCache.delete(k);
+      }
+      return data;
+    }
+    function parsePmDocRef(ref) {
+      try {
+        const v = JSON.parse(String(ref || ""));
+        if (v && typeof v.code === "string" && /^DOC-\d+$/.test(v.code)) return v;
+      } catch { /* ignore */ }
+      return null;
+    }
+    function pmDocMarker(ref) {
+      const v = parsePmDocRef(ref);
+      if (v) return `[[${v.code}]]`;
+      const code = String(ref || "").match(/DOC-\d+/);
+      return code ? `[[${code[0]}]]` : String(ref || "");
+    }
+    // 一个 '@' 源：排在文件 / 会话引用之前，同一 @ 菜单里以「项目文档」分组出现
+    function createPmDocRefSource() {
+      return {
+        trigger: "@",
+        name: PM_DOC_REF_SOURCE,
+        order: -10,
+        showGroupTitle: false,
+        async candidates(session, req) {
+          if (!session || !session.sessionId) return [];
+          if (req && req.quoted === true) return []; // @"..." 只查工作区文件路径
+          const cwd = composerSessionDirectory(session.sessionId);
+          if (!cwd) return [];
+          let data = null;
+          try { data = await loadComposerDocs(session.sessionId, cwd); } catch { return []; }
+          if (req && req.signal && req.signal.aborted) return [];
+          if (!data || !data.located || !data.project || !Array.isArray(data.docs)) return [];
+          const q = String((req && req.query) || "").trim().toLowerCase();
+          return data.docs
+            .filter((d) => d && typeof d.code === "string" && typeof d.title === "string")
+            .filter((d) => !q || d.code.toLowerCase().includes(q) || d.title.toLowerCase().includes(q) || (q === "overview" && d.isOverview))
+            .slice(0, 30)
+            .map((d) => ({
+              name: d.code,
+              label: d.title,
+              description: `${data.project.code}${d.isOverview ? " · 概览" : ""}`,
+              icon: "file",
+              section: "项目文档",
+              value: JSON.stringify({ projectCode: data.project.code, code: d.code, title: d.title, isOverview: !!d.isOverview })
+            }));
+        },
+        onPick({ candidate }) {
+          let v = null;
+          try { v = JSON.parse(String((candidate && candidate.value) || "")); } catch { v = null; }
+          if (!v || typeof v.code !== "string" || !/^DOC-\d+$/.test(v.code)) return undefined;
+          const ref = JSON.stringify({ projectCode: v.projectCode || "", code: v.code, title: v.title || "" });
+          return {
+            insert: {
+              source: PM_DOC_REF_SOURCE,
+              ref,
+              label: `${v.code} ${v.title || ""}`.trim(),
+              clipboardText: `[[${v.code}]]`
+            }
+          };
+        },
+        codec: {
+          clipboardText: pmDocMarker,
+          async serialize(ref) { return pmDocMarker(ref); }
+        }
+      };
+    }
+    // 已发送 / 排队消息里的 [[DOC-xxx]] 渲染为文档引用 chip（模型看到的序列化文本仍是 [[DOC-xxx]]）
+    const pmDocRefRule = {
+      id: PM_DOC_REF_RULE_ID,
+      order: 25,
+      match(text, from) {
+        const re = /\[\[(DOC-\d+)\]\]/g;
+        re.lastIndex = from;
+        const m = re.exec(text);
+        if (!m) return undefined;
+        return { id: PM_DOC_REF_RULE_ID, start: m.index, end: m.index + m[0].length, data: { code: m[1] } };
+      }
+    };
+    function DocRefChip({ node, raw }) {
+      const code = node && node.data && typeof node.data.code === "string" ? node.data.code : String(raw || "文档");
+      return h("span", { className: "dps-chat-doc-ref", title: `项目文档 ${code}（引用，正文由 agent 按需读取）` },
+        h("span", { className: "dps-chat-doc-ref-mark", "aria-hidden": true }, "@"),
+        h("span", { className: "dps-chat-doc-ref-code" }, code));
+    }
+
     // ---- 文案映射 ----
     const L = {
       task: { todo: "待办", doing: "进行中", review: "待验收", done: "已完成", cancelled: "已取消", blocked: "被阻塞" },
       req: { draft: "草稿", rejected: "已打回", confirmed: "已定稿", in_progress: "进行中", done: "已完成", dropped: "已放弃" },
       phase: { planned: "未开始", in_progress: "进行中", done: "已完成" },
-      project: { creating: "创建阶段", maintaining: "维护阶段", archived: "已归档" },
       doc: { draft: "草稿", published: "已发布" },
       specCat: { "coding-style": "编码规范", "api-convention": "接口约定", "db-convention": "库表约定", commit: "提交规范", test: "测试规范", env: "环境约定", preference: "习惯偏好", lessons: "踩坑记录", other: "其他" },
       specSrc: { manual: "人工", review: "审核沉淀", retro: "阶段复盘" },
@@ -339,7 +630,8 @@ window.__ModuleLoader__.load({
       let inCode = false, listMode = null;
       const hintCls = (text) => (opts && opts.hints && /^（[^（）]*）$/.test(text.trim())) ? ' class="dps-doc-hint"' : "";
       const closeList = () => { if (listMode) { out.push("</" + listMode + ">"); listMode = null; } };
-      for (const raw of lines) {
+      for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i];
         const line = raw.replace(/\s+$/, "");
         if (/^```/.test(line)) {
           closeList();
@@ -349,6 +641,19 @@ window.__ModuleLoader__.load({
         }
         if (inCode) { out.push(esc(raw)); continue; }
         if (!line.trim()) { closeList(); continue; }
+        if (/^\s*\|.*\|\s*$/.test(line)) {
+          closeList();
+          const rows = [];
+          while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i].replace(/\s+$/, ""))) { rows.push(lines[i]); i++; }
+          i--;
+          const parsed = rows.map((row) => row.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
+          const hasHeader = parsed.length > 1 && parsed[1].every((c) => /^:?-+:?$/.test(c));
+          const rowHtml = (tag, cells) => "<tr>" + cells.map((c) => `<${tag}>` + inlineMd(c) + `</${tag}>`).join("") + "</tr>";
+          out.push("<table>");
+          if (hasHeader) out.push("<thead>" + rowHtml("th", parsed[0]) + "</thead>");
+          out.push("<tbody>" + (hasHeader ? parsed.slice(2) : parsed).map((r) => rowHtml("td", r)).join("") + "</tbody></table>");
+          continue;
+        }
         const heading = line.match(/^(#{1,4})\s+(.*)$/);
         if (heading) {
           closeList();
@@ -382,12 +687,14 @@ window.__ModuleLoader__.load({
       // ---- 工作台 ----
       function createWorkspace(onRequestClose) {
         let root = null;
+        let shellEl = null;
         let headEl = null;
         let mainEl = null;
         let drawer = null;
         let toastWrap = null;
         let popMenuEl = null;
         let popMenuAnchor = null;
+        let drawerReturnFocus = null;
 
       // 记忆上次打开的项目/页签（刷新或重开工作台回到原处）
       const LS_PROJECT = "dps.lastProjectId";
@@ -421,6 +728,7 @@ window.__ModuleLoader__.load({
       function toast(message, isError) {
         if (!toastWrap) return;
         const item = el("div", "dps-toast" + (isError ? " error" : ""), message);
+        item.setAttribute("role", isError ? "alert" : "status");
         toastWrap.append(item);
         setTimeout(() => item.remove(), 3600);
       }
@@ -437,6 +745,7 @@ window.__ModuleLoader__.load({
         }
         if (popMenuAnchor) {
           popMenuAnchor.classList.remove("open");
+          popMenuAnchor.setAttribute("aria-expanded", "false");
           popMenuAnchor = null;
         }
       }
@@ -449,12 +758,36 @@ window.__ModuleLoader__.load({
         closePopMenu();
         const valid = (items || []).filter(Boolean);
         if (!valid.length) return;
+        popMenuEl.scrollTop = 0;
+        popMenuEl.classList.toggle("dps-toc-menu", valid.some((it) => it.toc));
+        popMenuEl.classList.toggle("dps-doc-menu", valid.some((it) => it.doc));
         valid.forEach((it) => {
           if (it.sep) { popMenuEl.append(el("div", "dps-menu-sep")); return; }
-          const item = el("button", "dps-menu-item" + (it.danger ? " danger" : ""));
+          if (it.heading) { popMenuEl.append(el("div", "dps-menu-heading", it.heading)); return; }
+          const item = el("button", "dps-menu-item"
+            + (it.danger ? " danger" : "")
+            + (it.toc ? " dps-toc-item" : "")
+            + (it.doc ? " dps-doc-option" + (it.doc.active ? " active" : "") : ""));
           item.type = "button";
-          if (it.icon) item.append(icon(it.icon));
-          item.append(el("span", "", it.label));
+          item.setAttribute("role", "menuitem");
+          if (it.toc) {
+            item.append(el("span", "dps-toc-num", String(it.index).padStart(2, "0")), el("span", "dps-toc-label", it.label));
+          } else if (it.doc) {
+            if (it.doc.active) item.setAttribute("aria-current", "true");
+            item.append(icon(it.doc.isOverview ? "overview" : "file"));
+            const copy = el("span", "dps-doc-option-copy");
+            copy.append(el("span", "dps-doc-option-title", it.doc.title));
+            const meta = el("span", "dps-doc-option-meta");
+            meta.append(el("code", "", it.doc.code));
+            if (it.doc.isOverview) meta.append(el("span", "", "固定"));
+            if (it.doc.active) meta.append(el("span", "", "当前"));
+            copy.append(meta);
+            item.append(copy);
+            if (it.doc.active) item.append(icon("check"));
+          } else {
+            if (it.icon) item.append(icon(it.icon));
+            item.append(el("span", "", it.label));
+          }
           item.addEventListener("click", (e) => {
             e.stopPropagation();
             closePopMenu();
@@ -463,6 +796,7 @@ window.__ModuleLoader__.load({
           popMenuEl.append(item);
         });
         popMenuEl.classList.remove("dps-hidden");
+        popMenuEl.setAttribute("role", "menu");
         const rr = root.getBoundingClientRect();
         const br = anchorBtn.getBoundingClientRect();
         const mw = popMenuEl.offsetWidth || 160;
@@ -474,8 +808,17 @@ window.__ModuleLoader__.load({
         if (top + mh > rr.height - 8) top = Math.max(8, br.top - rr.top - mh - 4);
         popMenuEl.style.left = Math.round(left) + "px";
         popMenuEl.style.top = Math.round(top) + "px";
+        // 文档列表较长时，打开后直接露出当前文档，避免每次从头滚动查找
+        const activeDoc = popMenuEl.querySelector(".dps-doc-option.active");
+        if (activeDoc) {
+          const at = activeDoc.offsetTop;
+          const ab = at + activeDoc.offsetHeight;
+          if (ab > popMenuEl.clientHeight) popMenuEl.scrollTop = ab - popMenuEl.clientHeight + 6;
+          if (at < popMenuEl.scrollTop) popMenuEl.scrollTop = Math.max(0, at - 6);
+        }
         popMenuAnchor = anchorBtn;
         popMenuAnchor.classList.add("open");
+        popMenuAnchor.setAttribute("aria-expanded", "true");
       }
       // 行尾折叠菜单按钮（低频 / 危险操作收纳入口）
       function rowMenuBtn(items, label) {
@@ -491,18 +834,49 @@ window.__ModuleLoader__.load({
         return b;
       }
 
-      function openDrawer(buildContent, wide) {
+      function openDrawer(buildContent, wide, restore) {
         closePopMenu();
+        const active = document.activeElement;
+        if (active && active !== document.body && !drawer.contains(active)) drawerReturnFocus = active;
         drawer.textContent = "";
         const dialog = el("div", "dps-dialog" + (wide ? " wide" : ""));
-        buildContent(dialog);
+        dialog.tabIndex = -1;
+        dialog.setAttribute("role", "dialog");
+        dialog.setAttribute("aria-modal", "true");
+        const body = el("div", "dps-dialog-body");
+        buildContent(body);
+        const heading = body.querySelector("h3");
+        if (heading) {
+          heading.id = "dps-dialog-title";
+          dialog.setAttribute("aria-labelledby", "dps-dialog-title");
+        } else {
+          dialog.setAttribute("aria-label", "对话框");
+        }
+        if (body.classList.contains("wide")) dialog.classList.add("wide");
+        const close = el("button", "dps-close dps-dialog-close", "×");
+        close.type = "button";
+        close.title = "关闭";
+        close.setAttribute("aria-label", "关闭");
+        close.addEventListener("click", closeDrawer);
+        dialog.append(close, body);
         drawer.append(dialog);
         drawer.classList.remove("dps-hidden");
+        if (restore && Number.isFinite(restore.scrollTop)) body.scrollTop = restore.scrollTop;
+        if (restore && restore.focus) {
+          const { kind, key } = restore.focus;
+          const pressed = kind === "choice" ? '[aria-pressed="true"]' : "";
+          const target = dialog.querySelector(`[data-ask-kind="${kind}"][data-ask-key="${key}"]${pressed}`);
+          if (target) target.focus({ preventScroll: true });
+        }
+        if (!dialog.contains(document.activeElement)) (heading || dialog).focus({ preventScroll: true });
         return dialog;
       }
       function closeDrawer() {
         drawer.textContent = "";
         drawer.classList.add("dps-hidden");
+        const back = drawerReturnFocus;
+        drawerReturnFocus = null;
+        if (back && back.isConnected && typeof back.focus === "function") back.focus({ preventScroll: true });
       }
       function confirmModal(title, message, onConfirm, danger, okLabel) {
         openDrawer((d) => {
@@ -595,19 +969,48 @@ window.__ModuleLoader__.load({
           }).catch(() => { state.dshWorkspaces = []; })
         ]);
       }
+      // 发送标记的本地兜底：个别热更新/旧宿主没有 task.answer.sent 时，当前设备仍能显示“已发送”并阻止重复发送
+      const LS_SENT_ANSWERS = "dps.sentAnswers.v1";
+      function localSentMap() {
+        try {
+          const value = JSON.parse(localStorage.getItem(LS_SENT_ANSWERS) || "{}");
+          return value && typeof value === "object" ? value : {};
+        } catch { return {}; }
+      }
+      function rememberLocalSent(task, handoffAt, replies) {
+        try {
+          const map = localSentMap();
+          map[`${task.id}:${handoffAt}`] = (replies || []).map((r) => r.at).filter(Boolean);
+          localStorage.setItem(LS_SENT_ANSWERS, JSON.stringify(map));
+        } catch { /* 隐私模式等场景忽略 */ }
+      }
+      function applyLocalSent(bundle) {
+        if (!bundle || !Array.isArray(bundle.tasks)) return bundle;
+        const map = localSentMap();
+        for (const task of bundle.tasks) {
+          const latest = Array.isArray(task.handoffs) && task.handoffs.length ? task.handoffs[task.handoffs.length - 1] : null;
+          const sentAts = latest ? map[`${task.id}:${latest.at}`] : null;
+          if (!Array.isArray(sentAts)) continue;
+          for (const reply of task.responses || []) {
+            if (reply && reply.handoffAt === latest.at && !reply.sentAt && sentAts.includes(reply.at)) reply.sentAt = new Date().toISOString();
+          }
+        }
+        return bundle;
+      }
       // opts.restore：恢复上次页签；opts.fresh：新建项目后直接进入总览文档（阅读态，正文由 agent 沟通后写入）
       function openProject(id, opts = {}) {
         return rpc("project.open", { id }).then((bundle) => {
-          state.bundle = bundle;
+          state.bundle = applyLocalSent(bundle);
           state.activeProjectId = bundle.project.id;
           lsSet(LS_PROJECT, bundle.project.id);
-          // 页签：恢复上次 → 否则落到步骤条「当前步」（新建项目即「总览文档」）；全部完成则看概览
+          // 页签：恢复上次 → 否则看概览；新建项目（fresh）直接落到主流程当前步去填概览文档
           const stage = bundle.stage || { steps: [] };
-          const stepTabs = (stage.steps || []).map((s) => s.tab);
+          const validTabs = ["overview", "docs", "tasks", "reviews", "sessions", "activity"];
           const savedTab = opts.restore ? lsGet(LS_TAB) : null;
-          state.tab = (savedTab && (stepTabs.includes(savedTab) || ["overview", "docs", "tasks", "reviews", "sessions", "activity"].includes(savedTab)))
-            ? savedTab
-            : (stage.current ? ((stage.steps || []).find((s) => s.key === stage.current) || {}).tab || "overview" : "overview");
+          const freshTab = opts.fresh && stage.current
+            ? ((stage.steps || []).find((s) => s.key === stage.current) || {}).tab
+            : null;
+          state.tab = (savedTab && validTabs.includes(savedTab)) ? savedTab : (freshTab || "overview");
           if (!opts.restore) state.taskOpen = new Set();
           state.docSelectedId = bundle.docs.length ? (bundle.docs.find((d) => d.isOverview) || bundle.docs[0]).id : null;
           state.docMode = "read";
@@ -627,7 +1030,7 @@ window.__ModuleLoader__.load({
       function reloadBundle() {
         if (!state.bundle) return Promise.resolve();
         return rpc("project.open", { id: state.bundle.project.id }).then((bundle) => {
-          state.bundle = bundle;
+          state.bundle = applyLocalSent(bundle);
           if (state.docSelectedId && !bundle.docs.some((d) => d.id === state.docSelectedId)) {
             state.docSelectedId = bundle.docs.length ? (bundle.docs.find((d) => d.isOverview) || bundle.docs[0]).id : null;
           }
@@ -667,97 +1070,173 @@ window.__ModuleLoader__.load({
         return render(roots, 0);
       }
 
-      // ---- 头部 ----
-      function buildHead() {
-        const head = el("header", "dps-head");
-        const headProject = state.bundle ? B().project : null;
-        if (headProject) {
-          const back = el("button", "dps-icon-btn");
-          back.type = "button";
-          back.title = "返回全部项目";
-          back.setAttribute("aria-label", "返回全部项目");
-          back.append(icon("back"));
-          back.addEventListener("click", goToList);
-          head.append(back);
-        }
-        head.append(el("div", "dps-logo", "PM"));
-        const copy = el("div", "dps-head-copy");
-        const activeBinding = headProject
-          ? state.bindings.find((b) => b.projectId === headProject.id && b.deviceName === state.deviceName)
-          : null;
-        copy.append(el("strong", "", headProject ? `${headProject.code} · ${headProject.name}` : "项目工作台"));
-        copy.append(el("span", "", headProject
-          ? `${L.project[headProject.status] || headProject.status} · 设备 ${state.deviceName}${activeBinding ? "（工作区 " + activeBinding.dshWorkspaceName + "）" : "（未绑定工作区，⋯ 菜单可绑定）"}`
-          : `共 ${state.projects.length} 个项目 · 设备 ${state.deviceName}`));
+      // ---- 通用块：页头 / 卡片 / 空态 / 动态列表 ----
+      function pageHead(title, desc, actions) {
+        const head = el("header", "dps-page");
+        const copy = el("div", "dps-page-copy");
+        copy.append(el("h1", "dps-page-title", title));
+        if (desc) copy.append(el("p", "dps-page-desc", desc));
         head.append(copy);
+        const acts = (actions || []).filter(Boolean);
+        if (acts.length) {
+          const box = el("div", "dps-page-actions");
+          acts.forEach((a) => box.append(a));
+          head.append(box);
+        }
+        return head;
+      }
+      function cardEl(title, desc, actions) {
+        const card = el("div", "dps-card");
+        if (!title) return card;
+        const head = el("div", "dps-card-head");
+        head.append(el("h3", "", title));
+        if (desc) head.append(el("small", "", desc));
+        const acts = (actions || []).filter(Boolean);
+        if (acts.length) {
+          const box = el("div", "dps-actions-cell");
+          acts.forEach((a) => box.append(a));
+          head.append(box);
+        }
+        card.append(head);
+        return card;
+      }
+      function emptyState(title, text, actions) {
+        const box = el("div", "dps-empty");
+        box.append(el("strong", "", title), el("div", "", text));
+        const acts = (actions || []).filter(Boolean);
+        if (acts.length) {
+          const cta = el("div", "dps-empty-cta");
+          acts.forEach((a) => cta.append(a));
+          box.append(cta);
+        }
+        return box;
+      }
+      function activityList(items) {
+        const list = el("div", "dps-activity");
+        if (!items.length) { list.append(el("div", "dps-muted", "暂无动态")); return list; }
+        items.forEach((a) => {
+          const row = el("div", "dps-act");
+          row.append(el("time", "", fmtTime(a.at)), el("span", "", a.summary));
+          list.append(row);
+        });
+        return list;
+      }
+      function expandBtn() {
+        const b = el("button", "dps-icon-btn", "⤢");
+        b.type = "button";
+        b.title = "大屏显示";
+        b.addEventListener("click", () => root.classList.toggle("dps-root-large"));
+        return b;
+      }
+      function closeBtn() {
+        const b = el("button", "dps-close", "×");
+        b.type = "button";
+        b.title = "关闭工作台";
+        b.setAttribute("aria-label", "关闭项目工作台");
+        b.addEventListener("click", onRequestClose);
+        return b;
+      }
 
-        const actions = el("div", "dps-head-actions");
-        if (headProject && state.projects.length > 1) {
-          // 项目内多项目快速切换器：本设备已绑定工作区的项目排前面（● 标记）
-          const boundIds = new Set(
-            state.bindings.filter((b) => b.deviceName === state.deviceName).map((b) => b.projectId)
-          );
+      // ---- 侧栏：品牌 / 项目切换 / 六个页签 / 设备、工作区与操作 ----
+      const NAV = [
+        { key: "overview", label: "概览", icon: "overview", title: "项目概况、主流程进度与最近动态" },
+        { key: "docs", label: "文档", icon: "file", title: "固定概览文档 + 其他文档" },
+        { key: "tasks", label: "任务", icon: "tasks", title: "任务列表、拆分审批与执行" },
+        { key: "reviews", label: "审核", icon: "review", title: "审核记录与结论" },
+        { key: "sessions", label: "会话", icon: "sessions", title: "项目关联的会话纪要" },
+        { key: "activity", label: "动态", icon: "activity", title: "全项目变更时间线" }
+      ];
+      function buildSide() {
+        const p = B().project;
+        const side = el("aside", "dps-side");
+        const brand = el("div", "dps-brand");
+        brand.append(el("div", "dps-logo", "PM"), el("span", "", "项目工作台"));
+        side.append(brand);
+
+        const proj = el("button", "dps-proj");
+        proj.type = "button";
+        proj.title = "切换项目";
+        const copy = el("div", "dps-proj-copy");
+        copy.append(el("span", "dps-proj-code", p.code), el("span", "dps-proj-name", p.name));
+        proj.append(copy, icon("chevron"));
+        proj.addEventListener("click", (e) => {
+          e.stopPropagation();
+          // 本设备已绑定工作区的项目排前面（● 标记）
+          const boundIds = new Set(state.bindings.filter((b) => b.deviceName === state.deviceName).map((b) => b.projectId));
           const ordered = state.projects.slice().sort((a, b) =>
             ((boundIds.has(b.id) ? 1 : 0) - (boundIds.has(a.id) ? 1 : 0)) || a.code.localeCompare(b.code)
           );
-          const options = ordered.map((p) => ({
-            value: p.id,
-            label: (boundIds.has(p.id) ? "● " : "") + p.code + " " + p.name
-          }));
-          const pSelect = selectEl(options, headProject.id);
-          pSelect.style.width = "auto";
-          pSelect.style.minWidth = "130px";
-          pSelect.title = "切换项目（● = 本设备已绑定工作区）";
-          pSelect.addEventListener("change", () => {
-            const id = Number(pSelect.value);
-            if (!id || id === headProject.id) return;
-            run(openProject(id), mainEl).then(renderAll).catch((e) => toast(e.message, true));
-          });
-          actions.append(pSelect);
-        }
-        // 列表页「新建项目」为主按钮；项目内降级为次按钮，把主色焦点留给当前项目的核心下一步
-        actions.append(btn("新建项目", headProject ? "" : "primary", () => projectForm(null), "plus"));
-        const headMenuItems = [
-          { label: "绑定管理", icon: "plug", onClick: () => bindingsModal() }
-        ];
-        if (state.bundle) {
-          headMenuItems.push(
-            { sep: true },
-            { label: "绑定本机工作区", icon: "plug", onClick: () => bindingForm(B().project) },
-            { label: "项目设置", icon: "edit", onClick: () => projectForm(B().project) },
-            { sep: true },
-            {
-              label: "删除项目", icon: "trash", danger: true, onClick: () => {
-                confirmModal("删除项目", `确认删除项目 ${B().project.code}「${B().project.name}」？有未完成任务时会被拒绝。`, () => {
-                  rpc("project.delete", { id: B().project.id }).then(() => {
-                    state.bundle = null;
-                    state.activeProjectId = null;
-                    closeDrawer();
-                    refreshAll();
-                    toast("项目已删除");
-                  });
-                }, true, "删除项目");
+          openPopMenu(proj, [
+            { heading: "切换项目" },
+            ...ordered.map((x) => ({
+              label: (x.id === p.id ? "" : (boundIds.has(x.id) ? "● " : "")) + x.code + " " + x.name,
+              icon: x.id === p.id ? "check" : null,
+              onClick: () => {
+                if (x.id === p.id) return;
+                run(openProject(x.id), mainEl).then(renderAll).catch((err) => toast(err.message, true));
               }
-            }
-          );
-        }
-        actions.append(rowMenuBtn(headMenuItems, "更多操作"));
+            })),
+            { sep: true },
+            { label: "全部项目", icon: "back", onClick: goToList },
+            { label: "新建项目", icon: "plus", onClick: () => projectForm(null) }
+          ]);
+        });
+        side.append(proj);
 
-        const expand = el("button", "dps-icon-btn", "⤢");
-        expand.type = "button";
-        expand.title = "大屏显示";
-        expand.addEventListener("click", () => root.classList.toggle("dps-root-large"));
-        actions.append(expand);
-        if (typeof onRequestClose === "function") {
-          const close = el("button", "dps-close", "×");
-          close.type = "button";
-          close.title = "关闭工作台";
-          close.setAttribute("aria-label", "关闭项目工作台");
-          close.addEventListener("click", onRequestClose);
-          actions.append(close);
-        }
-        head.append(actions);
-        return head;
+        const summary = B().summary || {};
+        const needsUser = B().tasks.filter((t) => taskNeedsAction(t)).length;
+        const counts = {
+          docs: { n: B().docs.length },
+          tasks: { n: B().tasks.filter((t) => !["done", "cancelled"].includes(t.status)).length, alert: (summary.pendingSplits || []).length > 0 || needsUser > 0 },
+          reviews: { n: (summary.openReviews || []).length, alert: (summary.openReviews || []).length > 0 },
+          sessions: { n: (B().sessions || []).length }
+        };
+        const nav = el("nav", "dps-nav");
+        nav.setAttribute("aria-label", "项目导航");
+        NAV.forEach((item) => {
+          const b = el("button", "dps-nav-item" + (state.tab === item.key ? " active" : ""));
+          b.type = "button";
+          b.title = item.title;
+          b.append(icon(item.icon), el("span", "dps-nav-label", item.label));
+          const c = counts[item.key];
+          if (c && c.n) b.append(el("span", "dps-nav-count" + (c.alert ? " alert" : ""), String(c.n)));
+          b.addEventListener("click", () => goTab(item.key));
+          nav.append(b);
+        });
+        side.append(nav);
+
+        const binding = state.bindings.find((b) => b.projectId === p.id && b.deviceName === state.deviceName);
+        const foot = el("div", "dps-side-foot");
+        const meta = el("div", "dps-side-meta");
+        meta.append(
+          el("div", "", "设备 " + state.deviceName),
+          el("div", "", binding ? "工作区 " + binding.dshWorkspaceName : "未绑定工作区")
+        );
+        const actions = el("div", "dps-side-actions");
+        actions.append(rowMenuBtn([
+          { label: "绑定本机工作区", icon: "plug", onClick: () => bindingForm(p) },
+          { label: "绑定管理", icon: "plug", onClick: () => bindingsModal() },
+          { label: "项目设置", icon: "edit", onClick: () => projectForm(p) },
+          { sep: true },
+          {
+            label: "删除项目", icon: "trash", danger: true, onClick: () => {
+              confirmModal("删除项目", `确认删除项目 ${p.code}「${p.name}」？有未完成任务时会被拒绝。`, () => {
+                rpc("project.delete", { id: p.id }).then(() => {
+                  state.bundle = null;
+                  state.activeProjectId = null;
+                  closeDrawer();
+                  refreshAll();
+                  toast("项目已删除");
+                });
+              }, true, "删除项目");
+            }
+          }
+        ], "更多操作"));
+        actions.append(el("span", "dps-spacer"), expandBtn());
+        if (typeof onRequestClose === "function") actions.append(closeBtn());
+        foot.append(meta, actions);
+        side.append(foot);
+        return side;
       }
 
       // ---- 弹窗表单 ----
@@ -842,27 +1321,13 @@ window.__ModuleLoader__.load({
             options: [{ value: "", label: "暂不绑定" }, ...free.map((w) => ({ value: w.title, label: w.title + (w.path ? "  ·  " + w.path : "") }))],
             value: free.length === 1 ? free[0].title : ""
           });
-        } else {
-          // 生命周期状态只在编辑时可改；新建项目一律从「创建阶段」开始
-          fields.push({ key: "status", label: "项目状态", type: "select", options: [
-            { value: "creating", label: L.project.creating },
-            { value: "maintaining", label: L.project.maintaining },
-            { value: "archived", label: L.project.archived }
-          ], value: project.status });
-          // v0.4：默认工作模式 + 审核策略
-          const policy = project.reviewPolicy || { onSubmit: "suggest", autoReopen: true };
-          fields.push({ key: "defaultMode", label: "默认工作模式（模式建议的信号之一）", type: "select", options: [
-            { value: "", label: "（按项目状态推导）" }, { value: "design", label: "设计 design" }, { value: "fix", label: "修复 fix" }
-          ], value: project.defaultMode || "" });
-          fields.push({ key: "onSubmit", label: "提验收时的审核要求", type: "select", options: Object.entries(L.policy).map(([value, label]) => ({ value, label })), value: policy.onSubmit || "suggest" });
-          fields.push({ key: "autoReopen", label: "审核不通过时自动把任务打回进行中（关闭则仅提示）", type: "checkbox", value: policy.autoReopen !== false });
         }
         formModal({
           title: isEdit ? "项目设置" : "新建项目（可同时绑定本机工作区）",
           fields,
           onSubmit: (v) => {
             if (isEdit) {
-              const patch = { name: v.name, description: v.description, status: v.status, defaultMode: v.defaultMode || null, reviewPolicy: { onSubmit: v.onSubmit, autoReopen: v.autoReopen } };
+              const patch = { name: v.name, description: v.description };
               return rpc("project.update", { id: project.id, patch })
                 .then(() => { toast("已保存"); return refreshAll(); });
             }
@@ -881,56 +1346,47 @@ window.__ModuleLoader__.load({
       }
 
       // ---- 项目列表页（全部项目；一设备多项目，每项目可绑定各自工作区） ----
-      function renderProjectList(section) {
-        const card = el("div", "dps-card");
-        const head = el("div", "dps-card-head");
-        head.append(el("h3", "", "全部项目"), el("small", "", `设备：${state.deviceName} · 可创建多个项目，各自绑定不同工作区`));
-        card.append(head);
-
+      function renderProjectList(container, headSlot) {
+        headSlot.append(pageHead("项目工作台", `共 ${state.projects.length} 个项目 · 设备 ${state.deviceName} · 每个项目可绑定各自的 DSH 工作区`, [
+          btn("绑定管理", "", () => bindingsModal(), "plug"),
+          btn("新建项目", "primary", () => projectForm(null), "plus"),
+          expandBtn(),
+          typeof onRequestClose === "function" ? closeBtn() : null
+        ]));
         if (!state.projects.length) {
-          const empty = el("div", "dps-empty");
-          empty.append(
-            el("strong", "", "还没有项目"),
-            el("div", "", "创建一个项目并绑定本机 DSH 工作区，即可与 agent 共享文档、需求、任务与审核进度。")
-          );
-          const cta = el("div", "dps-empty-cta");
-          cta.append(btn("新建第一个项目", "primary", () => projectForm(null), "plus"));
-          empty.append(cta);
-          card.append(empty);
-        } else {
-          const grid = el("div", "dps-cards");
-          state.projects.forEach((p) => {
-            const binding = state.bindings.find((b) => b.projectId === p.id && b.deviceName === state.deviceName);
-            const item = el("button", "dps-pcard");
-            item.type = "button";
-            const top = el("div", "dps-pcard-top");
-            top.append(el("span", "dps-pcard-code", p.code), badge(L.project[p.status] || p.status, p.status));
-            top.append(el("span", "dps-spacer"));
-            item.append(top);
-            item.append(el("div", "dps-pcard-name", p.name));
-            item.append(el("div", "dps-pcard-desc", p.description || "（无描述）"));
-            const foot = el("div", "dps-pcard-foot");
-            foot.append(binding
-              ? el("span", "dps-badge creating", "工作区 " + binding.dshWorkspaceName)
-              : el("span", "dps-badge draft", "未绑定（可选）"));
-            foot.append(el("span", "", "更新 " + fmtTime(p.updatedAt)));
-            foot.append(el("span", "dps-spacer"), el("span", "", "进入 →"));
-            item.append(foot);
-            item.addEventListener("click", () => {
-              run(openProject(p.id), mainEl).then(renderAll).catch((e) => toast(e.message, true));
-            });
-            grid.append(item);
-          });
-          card.append(grid);
-          const tip = el("div", "dps-meta-line");
-          tip.style.marginTop = "10px";
-          tip.append(el("span", "", "改绑/解绑：打开项目后点右上角 ⋯ 菜单「绑定本机工作区」，或在「绑定管理」里统一处理。"));
-          card.append(tip);
+          container.append(emptyState("还没有项目", "创建一个项目并绑定本机 DSH 工作区，即可与 agent 共享文档、任务与审核进度。", [
+            btn("新建第一个项目", "primary", () => projectForm(null), "plus")
+          ]));
+          return;
         }
-        section.append(card);
+        const grid = el("div", "dps-cards");
+        state.projects.forEach((p) => {
+          const binding = state.bindings.find((b) => b.projectId === p.id && b.deviceName === state.deviceName);
+          const item = el("button", "dps-pcard");
+          item.type = "button";
+          const top = el("div", "dps-pcard-top");
+          top.append(el("span", "dps-pcard-code", p.code), el("span", "dps-pcard-name", p.name), el("span", "dps-spacer"), icon("arrow"));
+          item.append(top, el("div", "dps-pcard-desc", p.description || "（无描述）"));
+          const foot = el("div", "dps-pcard-foot");
+          foot.append(
+            binding ? el("span", "dps-badge creating", "工作区 " + binding.dshWorkspaceName) : el("span", "dps-badge draft", "未绑定（可选）"),
+            el("span", "dps-spacer"),
+            el("span", "", "更新 " + fmtTime(p.updatedAt))
+          );
+          item.append(foot);
+          item.addEventListener("click", () => {
+            run(openProject(p.id), mainEl).then(renderAll).catch((e) => toast(e.message, true));
+          });
+          grid.append(item);
+        });
+        container.append(grid);
+        const tip = el("div", "dps-meta-line");
+        tip.style.marginTop = "12px";
+        tip.append(el("span", "", "改绑 / 解绑：进入项目后点左下角 ⋯ 菜单「绑定本机工作区」，或在「绑定管理」里统一处理。"));
+        container.append(tip);
       }
 
-      // ---- 项目详情页 ----
+      // ---- 项目详情页：按页签渲染「页头 + 内容」 ----
       function goTab(key) { state.tab = key; lsSet(LS_TAB, key); renderAll(); }
       function goNextStep() {
         const next = B().stage && B().stage.current;
@@ -938,10 +1394,21 @@ window.__ModuleLoader__.load({
       }
 
       // ---- 发起会话（通用）：新建 DSH 会话 → 跳到会话页 → 输入框预填（流程文件用宿主内置 @ 引用 chip 折叠显示） ----
-      // 会话页挂载并绑定后，经 conversation.input 写入草稿并把 @playbook 引用替换为文件 chip（显示 plan.md）；
+      // 会话页挂载并绑定后，经 conversation.input 写入草稿并把 @playbook 引用替换为文件 chip（显示 task.md）；
       // 宿主无 chip 通道或拒绝插入时保留短提示词原文（含 @ 相对引用 / 绝对路径），不自动发送
-      // 宿主在草稿变更后不会主动把光标收尾：等输入框 DOM 文本与草稿一致后，聚焦并把光标放到末尾
-      function placeComposerCaretAtEnd(expectedDraft) {
+      // 宿主输入框是 Lexical contenteditable：insertReference 后编辑器选区停在 chip 之后（文本中间）。
+      // 用 conversation.input 的语义草稿快照重新载入（restoreDraft 会 selectEnd），再等输入框挂载后 focus，
+      // 光标便落在整段文本末尾；只有拿不到快照 API 的旧版 textarea 宿主才回退到 DOM 选区。
+      function focusComposerAtEnd(input) {
+        try {
+          const snapshot = input && input.draftSnapshot;
+          if (!snapshot || !Array.isArray(snapshot.references)) return false;
+          if (typeof input.setDraft !== "function" || typeof input.focus !== "function") return false;
+          input.setDraft(snapshot);
+          return true;
+        } catch { return false; }
+      }
+      function placeTextareaCaretAtEnd(expectedDraft) {
         let tries = 0;
         const apply = () => {
           let matches = [];
@@ -959,10 +1426,26 @@ window.__ModuleLoader__.load({
         if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => requestAnimationFrame(apply));
         else setTimeout(apply, 0);
       }
+      function placeComposerCaretAtEnd(input, expectedDraft) {
+        if (!focusComposerAtEnd(input)) { placeTextareaCaretAtEnd(expectedDraft); return; }
+        // 输入框可能还没挂载：等该会话编辑器的 rootElement 绑定后再聚焦，focus 恢复的是已收尾的选区
+        let tries = 0;
+        const focus = () => {
+          try {
+            const editor = input.editor;
+            const root = editor && typeof editor.getRootElement === "function" ? editor.getRootElement() : null;
+            if (editor && typeof editor.getRootElement === "function" && !root) { if (++tries < 100) setTimeout(focus, 100); return; }
+            input.focus();
+          } catch { /* ignore */ }
+        };
+        focus();
+      }
       function seedHostComposer(sessionId, res) {
         const sessions = hostServices.sessions;
         const conversation = hostServices.conversation;
         if (!sessions || typeof sessions.scope !== "function" || !conversation || !conversation.input || typeof conversation.input.for !== "function") return false;
+        // 只是打开已有会话（res 为空、没有预填内容）时不要写草稿，否则会把该会话已有的输入清空
+        if (!res || typeof res !== "object" || (!res.prompt && !(res.composer && res.composer.ref))) return false;
         const composer = res && res.composer;
         const plainText = (res && res.prompt) || "";
         let attempts = 0;
@@ -974,7 +1457,29 @@ window.__ModuleLoader__.load({
             if (!scope) { retry(); return; }
             const input = conversation.input.for(scope);
             if (typeof input.setDraft !== "function") { retry(); return; }
-            if (!composer || !composer.ref) { input.setDraft(plainText); placeComposerCaretAtEnd(plainText); return; }
+            if (!composer || !composer.ref) {
+              if (res.appendDraft) {
+                // 打开已有会话「继续沟通」：在用户已有草稿后追加一条短消息，不覆盖未发送内容
+                const snapNow = input.state && typeof input.state.getSnapshot === "function" ? input.state.getSnapshot() : null;
+                if (!snapNow) { retry(); return; }
+                const current = typeof snapNow.draft === "string" ? snapNow.draft : "";
+                const nextDraft = current.includes(plainText)
+                  ? current
+                  : (current.trim() ? current.replace(/\s+$/, "") + "\n\n" + plainText : plainText);
+                if (snapNow.draft !== nextDraft) {
+                  if (draftSets >= 8) return;
+                  draftSets += 1;
+                  input.setDraft(nextDraft);
+                  retry();
+                  return;
+                }
+                placeComposerCaretAtEnd(input, nextDraft);
+                return;
+              }
+              input.setDraft(plainText);
+              placeComposerCaretAtEnd(input, plainText);
+              return;
+            }
             const fullText = composer.before + composer.ref + composer.after;
             const snap = input.state && typeof input.state.getSnapshot === "function" ? input.state.getSnapshot() : null;
             if (!snap) { retry(); return; }
@@ -986,7 +1491,7 @@ window.__ModuleLoader__.load({
               return;
             }
             if (typeof input.insertReference !== "function" || snap.draftRev === undefined) {
-              placeComposerCaretAtEnd(snap.draft); // 无 chip 通道：保留纯文本短提示词，光标同样收尾
+              placeComposerCaretAtEnd(input, snap.draft); // 无 chip 通道：保留纯文本短提示词，光标同样收尾
               return;
             }
             const start = composer.before.length;
@@ -1000,7 +1505,7 @@ window.__ModuleLoader__.load({
             const inserted = input.insertReference(chip, { draftRev: snap.draftRev, start, end: start + composer.ref.length });
             if (!inserted) { retry(); return; }
             const next = input.state && typeof input.state.getSnapshot === "function" ? input.state.getSnapshot() : null;
-            placeComposerCaretAtEnd(next ? next.draft : "");
+            placeComposerCaretAtEnd(input, next ? next.draft : "");
           } catch { retry(); }
         };
         setTimeout(attempt, 100);
@@ -1049,6 +1554,57 @@ window.__ModuleLoader__.load({
         setTimeout(poll, 100);
         return true;
       }
+      // 直接把续作说明发回已打开的原执行会话：优先走会话作用域的 conversation.send(text)，不覆盖用户已有草稿
+      // 结果卡回答优先走插件触发通知；仅旧宿主缺接口时退化为普通会话消息
+      function sendHostMessage(sessionId, text, onSent, onFail, meta) {
+        let settled = false;
+        let tries = 0;
+        let timer = null;
+        const finish = (fn, arg) => {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          if (typeof fn === "function") { try { fn(arg); } catch { /* ignore */ } }
+        };
+        const scopedConversation = () => {
+          try {
+            const sessions = hostServices.sessions;
+            const scope = sessions && typeof sessions.scope === "function" ? sessions.scope(sessionId) : null;
+            if (!scope) return null;
+            // DSH 的 scoped service 必须经 scope.get('conversation') 取，直接读属性可能拿到根上下文实例而丢掉会话作用域
+            const conversation = typeof scope.get === "function" ? scope.get("conversation") : scope.conversation;
+            return conversation || null;
+          } catch { return null; }
+        };
+        const sendOrdinary = (conversation) => {
+          let result;
+          try { result = conversation.send(text); } catch (error) { finish(onFail, error); return; }
+          Promise.resolve(result).then(() => finish(onSent)).catch((error) => finish(onFail, error));
+        };
+        const attempt = () => {
+          if (settled) return;
+          const conversation = scopedConversation();
+          if (conversation) {
+            // 首选：工作台作为插件把回答作为「任务通知」投回原执行会话，唤醒 agent 但不显示为用户聊天气泡
+            if (meta && meta.taskId && meta.handoffAt) {
+              rpc("task.answer.dispatch", {
+                id: meta.taskId, handoffAt: meta.handoffAt, sessionId, text
+              }).then(() => finish(onSent)).catch((error) => {
+                const message = error instanceof Error ? error.message : String(error);
+                // 旧宿主尚未热更新到该接口时兼容：退化为普通会话消息，至少不丢回答
+                if (/未知操作/.test(message) && typeof conversation.send === "function") sendOrdinary(conversation);
+                else finish(onFail, error);
+              });
+              return;
+            }
+            if (typeof conversation.send === "function") { sendOrdinary(conversation); return; }
+          }
+          if (++tries < 180) { timer = setTimeout(attempt, 100); return; }
+          finish(onFail, new Error("原会话界面尚未就绪"));
+        };
+        attempt();
+        return true;
+      }
       function sessionManualModal(hint, wsName, promptText) {
         openDrawer((d) => {
           d.append(el("h3", "", "手动发起会话"));
@@ -1081,7 +1637,7 @@ window.__ModuleLoader__.load({
           d.append(actions);
         });
       }
-      // opts: { kind: execute | review | review-sessions | breakdown | doc | task | custom, taskCode?, reviewCode?, docCode?, sessionIds?, prompt? }
+      // opts: { kind: execute | review | review-sessions | doc | docs-init | task | custom, taskCode?, reviewCode?, docCode?, docCodes?, sessionIds?, prompt? }
       function startSession(opts) {
         const project = B().project;
         const o = opts || {};
@@ -1101,6 +1657,7 @@ window.__ModuleLoader__.load({
           taskCode: o.taskCode || "",
           reviewCode: o.reviewCode || "",
           docCode: o.docCode || "",
+          docCodes: o.docCodes || [],
           sessionIds: o.sessionIds || [],
           prompt: o.prompt || "",
           mode: o.mode || ""
@@ -1111,169 +1668,297 @@ window.__ModuleLoader__.load({
           if (!openHostSession(res.sessionId, res, () => sessionCreatedModal(res))) sessionCreatedModal(res);
         }).catch((e) => toast(e instanceof Error ? e.message : String(e), true));
       }
-      // 大任务拆分设计：新建独立会话，落到任务页审批
-      function startBreakdownSession(target) {
-        const code = target && (target.taskCode || (Array.isArray(target.taskCodes) ? target.taskCodes[0] : ""));
-        if (!code) { toast("缺少要拆分设计的大任务编号", true); return; }
-        startSession({ kind: "breakdown", taskCode: code, toast: `正在新建拆分设计会话（${code}）…` });
+      // 大任务拆分不再新建独立会话：在现有会话中由 agent 按需提出并落库，工作台只做人工审批
+      function splitInSessionHint() {
+        toast("拆分请直接在会话中向 agent 提出，由 agent 落库后在这里审批", true);
+      }
+      // 和 agent 沟通文档：先多选目标文档（当前文档默认勾选），再新建文档会话；正文由 agent 总结后经 pm_update_doc 写入并留版
+      function openDocPickerModal(seedDocs) {
+        const docs = docTree().map((x) => x.d);
+        if (!docs.length) { toast("还没有文档：先让 agent 撰写", true); return; }
+        const preset = new Set((Array.isArray(seedDocs) ? seedDocs : [seedDocs]).filter(Boolean).map((d) => d.id));
+        if (!preset.size && state.docSelectedId) preset.add(state.docSelectedId);
+        openDrawer((d) => {
+          d.append(el("h3", "", "和 agent 沟通文档"));
+          d.append(el("div", "dps-muted", "勾选要一起沟通的文档（可多选）；在新会话里说清想法后，由 agent 总结并写入所选文档（自动留版）。"));
+          const bar = el("div", "dps-pick-bar");
+          const count = el("span", "dps-muted", "");
+          const list = el("div", "dps-check-list dps-doc-pick-list");
+          const boxes = [];
+          docs.forEach((doc) => {
+            const row = el("label", "dps-check dps-check-row dps-doc-pick-row");
+            const cb = el("input");
+            cb.type = "checkbox";
+            cb.value = String(doc.id);
+            cb.checked = preset.has(doc.id);
+            const main = el("span", "dps-doc-pick-main");
+            main.append(icon(doc.isOverview ? "overview" : "file"), el("span", "dps-check-text", doc.title));
+            row.append(cb, main, el("span", "dps-tree-code", doc.code));
+            boxes.push({ cb, doc });
+            list.append(row);
+          });
+          const picked = () => boxes.filter((x) => x.cb.checked).map((x) => x.doc);
+          const submit = btn("和 agent 沟通", "ai", null, "sparkles");
+          const refresh = () => {
+            const n = picked().length;
+            count.textContent = `已选 ${n} / ${docs.length} 篇`;
+            submit.disabled = n === 0;
+            const label = submit.querySelector("span");
+            if (label) label.textContent = n ? `和 agent 沟通（${n} 篇）` : "和 agent 沟通";
+          };
+          const setAll = (on) => { boxes.forEach((x) => { x.cb.checked = on; }); refresh(); };
+          boxes.forEach((x) => x.cb.addEventListener("change", refresh));
+          submit.addEventListener("click", () => {
+            const chosen = picked();
+            if (!chosen.length) { toast("请至少勾选一篇文档", true); return; }
+            closeDrawer();
+            startDocSession(chosen);
+          });
+          bar.append(count, el("span", "dps-spacer"), btn("全选", "dps-btn-sm", () => setAll(true)), btn("清空", "dps-btn-sm", () => setAll(false)));
+          const actions = el("div", "dps-dialog-actions");
+          actions.append(btn("取消", "", closeDrawer), submit);
+          d.append(bar, list, actions);
+          refresh();
+        });
+      }
+      function pickDocsForSession(seedDocs) {
+        if (!(B().docs || []).length) { toast("还没有文档：先让 agent 撰写", true); return; }
+        openDocPickerModal(seedDocs);
       }
       // 文档会话：正文不由用户直接手写，先和 agent 沟通，由 agent 总结后通过 pm_update_doc 写入并留版
-      function startDocSession(doc) {
-        startSession({ kind: "doc", docCode: doc.code, toast: `正在新建文档会话（${doc.code}）…` });
+      function startDocSession(docs) {
+        const picked = [];
+        (Array.isArray(docs) ? docs : [docs]).forEach((doc) => {
+          if (doc && doc.code && !picked.some((x) => x.code === doc.code)) picked.push(doc);
+        });
+        if (!picked.length) { toast("请至少选择一篇文档", true); return; }
+        const codes = picked.map((d) => d.code);
+        startSession({ kind: "doc", docCode: codes[0], docCodes: codes, toast: `正在新建文档会话（${codes.join("、")}）…` });
       }
-      function renderProjectDetail(section) {
-        const p = B().project;
-        const stage = B().stage || { steps: [], current: null };
-        if (stage.readyForMaintenance) {
-          const banner = el("div", "dps-banner ok");
-          banner.append(el("span", "", "顶层任务与审核均已完成，可转入维护阶段。"));
-          banner.append(el("span", "dps-spacer"));
-          banner.append(btn("转入维护阶段", "accept dps-btn-sm", () => {
-            rpc("project.update", { id: p.id, patch: { status: "maintaining" } })
-              .then(() => { toast("项目已转入维护阶段"); reloadBundle().then(renderAll); })
-              .catch((e) => toast(e.message, true));
-          }, "check"));
-          section.append(banner);
-        }
-        const bar = el("div", "dps-stepper");
-        const tabBtn = (key, label, opt = {}) => {
-          const b = el("button", "dps-step" + (state.tab === key ? " active" : ""), label);
-          b.type = "button";
-          if (opt.title) b.title = opt.title;
-          if (opt.icon) b.prepend(icon(opt.icon));
-          if (opt.count) b.append(el("span", "dps-step-count" + (opt.alert ? " alert" : ""), String(opt.count)));
-          b.addEventListener("click", () => goTab(key));
-          return b;
+      // 从工作区生成整套项目文档（概览 + 多个子文档）：新建专用会话，流程见 playbooks/docs-init.md
+      function startDocsInitSession() {
+        startSession({ kind: "docs-init", toast: "正在新建文档生成会话…" });
+      }
+      function renderProjectDetail(container, headSlot) {
+        const render = { overview: renderOverviewV5, docs: renderDocs, tasks: renderTasksV5, reviews: renderReviews, sessions: renderSessions, activity: renderActivity }[state.tab] || renderOverviewV5;
+        render(container, headSlot);
+      }
+
+      // ---- Tab：概览（项目概况 / 主流程进度 / 待审批拆分 / 顶层任务 / 最近动态） ----
+      function renderOverviewV5(container, headSlot) {
+        headSlot.append(pageHead("概览", "项目概况、主流程进度、待审批拆分、顶层任务与最近动态"));
+        const summary = B().summary || { readyTasks: [], blockedTasks: [], pendingSplits: [], openReviews: [] };
+        const stage = B().stage || { steps: [] };
+        const docs = B().docs || [];
+        const tasks = B().tasks || [];
+        const overview = docs.find((d) => d.isOverview) || null;
+        const topTasks = tasks.filter((t) => !t.parentTaskId && t.status !== "cancelled");
+
+        const stats = el("div", "dps-stats");
+        const stat = (num, label, sub, tab, alert) => {
+          const s = el("button", "dps-stat" + (alert ? " alert" : ""));
+          s.type = "button";
+          s.append(el("b", "dps-stat-num", String(num)), el("span", "dps-stat-label", label));
+          if (sub) s.append(el("span", "dps-stat-sub", sub));
+          s.addEventListener("click", () => goTab(tab));
+          return s;
         };
-        const main = el("div", "dps-stepper-main");
-        main.append(tabBtn("overview", "概览", { icon: "overview", title: "项目概况与最近动态" }));
+        stats.append(
+          stat(docs.length, "文档", `概览 ${overview ? 1 : 0} · 其他 ${docs.length - (overview ? 1 : 0)}`, "docs"),
+          stat(tasks.length, "任务", `已完成 ${tasks.filter((t) => t.status === "done").length}`, "tasks"),
+          stat(summary.readyTasks.length, "可开工", `被阻塞 ${(summary.blockedTasks || []).length}`, "tasks"),
+          stat(summary.pendingSplits.length, "待审批拆分", summary.pendingSplits.length ? "需要人工审批" : "暂无", "tasks", summary.pendingSplits.length > 0),
+          stat(summary.openReviews.length, "未关闭审核", summary.openReviews.length ? "待分析或裁决" : "暂无", "reviews", summary.openReviews.length > 0),
+          stat((B().sessions || []).length, "会话纪要", "", "sessions")
+        );
+        container.append(stats);
+
         const steps = stage.steps || [];
         if (steps.length) {
-          main.append(el("span", "dps-stepper-sep"));
-          const doneCount = steps.filter((s) => s.done).length;
-          const tag = el("span", "dps-stage-tag");
-          tag.title = "主流程：" + `已完成 ${doneCount}/${steps.length} 步`;
-          tag.append(icon("route"), el("span", "", "主流程"), el("b", "", `${doneCount}/${steps.length}`));
-          const list = el("ol", "dps-steps");
+          const flowCard = cardEl("主流程", "概览文档 → 任务执行 → 审核验收；按需推进，不强制顺序");
+          flowCard.style.marginTop = "12px";
+          const list = el("ol", "dps-flow-steps");
           steps.forEach((s, i) => {
-            const stateCls = s.done ? "done" : (stage.current === s.key ? "current" : "todo");
-            const li = el("li", "dps-step-item " + stateCls);
-            const node = el("span", "dps-step-node");
-            if (s.done) node.append(icon("check")); else node.textContent = String(i + 1);
-            const b = el("button", "dps-step" + (state.tab === s.tab ? " active" : ""));
+            const li = el("li", "dps-flow-step " + (s.done ? "done" : (stage.current === s.key ? "current" : "")));
+            const b = el("button", "dps-flow-btn");
             b.type = "button";
             b.title = s.hint + (s.done ? "（已完成）" : "");
-            b.append(node, el("span", "", s.label), el("span", "dps-step-count" + (s.alert ? " alert" : ""), String(s.count)));
+            const node = el("span", "dps-flow-node");
+            if (s.done) node.append(icon("check")); else node.textContent = String(i + 1);
+            b.append(node, el("span", "dps-flow-label", s.label));
+            if (s.count) b.append(el("span", "dps-flow-count" + (s.alert ? " alert" : ""), String(s.count)));
             b.addEventListener("click", () => goTab(s.tab));
             li.append(b);
             list.append(li);
           });
-          main.append(tag, list);
+          flowCard.append(list);
+          if (stage.nextStep) {
+            const next = el("div", "dps-flow-next");
+            const text = el("span", "dps-flow-next-text");
+            const picked = stage.current ? /^下一步「(.+?)」：([\s\S]*)$/.exec(stage.nextStep) : null;
+            if (picked) text.append(el("b", "", "下一步「" + picked[1] + "」"), "：" + picked[2]);
+            else text.textContent = stage.nextStep;
+            next.append(text);
+            if (stage.current) next.append(btn("去处理", "primary dps-btn-sm", goNextStep, null, "arrow"));
+            flowCard.append(next);
+          }
+          container.append(flowCard);
         }
-        const util = el("div", "dps-step-util");
-        util.append(
-          tabBtn("sessions", "会话", { icon: "sessions", title: "项目关联的会话纪要" }),
-          tabBtn("activity", "动态", { icon: "activity", title: "全项目变更时间线" })
-        );
-        bar.append(main, util);
-        if (stage.nextStep) {
-          const hasNext = Boolean(stage.current);
-          const next = el("div", "dps-next" + (hasNext ? "" : " ok"));
-          next.title = stage.nextStep;
-          const ico = el("span", "dps-next-ico");
-          ico.append(icon(hasNext ? "arrow" : "check"));
-          const text = el("span", "dps-next-text");
-          const picked = hasNext ? /^下一步「(.+?)」：([\s\S]*)$/.exec(stage.nextStep) : null;
-          if (picked) text.append(el("b", "", "下一步「" + picked[1] + "」"), "：" + picked[2]);
-          else text.textContent = stage.nextStep;
-          next.append(ico, text);
-          if (hasNext) next.append(btn("去处理", "dps-btn-sm primary", goNextStep, null, "arrow"));
-          bar.append(next);
+
+        const cols = el("div", "dps-cols");
+        const left = el("div", "dps-col");
+        const right = el("div", "dps-col");
+
+        const docCard = cardEl("概览文档", "保持简短：项目简介 / 项目规则 / 文档索引", [
+          overview ? btn(overview.content ? "和 agent 沟通修改" : "和 agent 沟通撰写", "ai dps-btn-sm", () => pickDocsForSession(overview), "sparkles") : null,
+          btn("从工作区生成文档", "dps-btn-sm", startDocsInitSession, "sparkles"),
+          btn("去文档页", "dps-btn-sm", () => goTab("docs"), null, "arrow")
+        ]);
+        if (overview && overview.content) {
+          const view = el("div", "dps-doc-view dps-doc-paper dps-doc-preview");
+          view.innerHTML = mdToHtml(overview.content, { hints: true });
+          bindXref(view);
+          docCard.append(view);
+        } else {
+          docCard.append(el("div", "dps-muted", "还没有概览内容：点「和 agent 沟通撰写」，由 agent 起草并写入。"));
         }
-        section.append(bar);
-        const body = el("div");
-        ({ overview: renderOverviewV5, docs: renderDocs, tasks: renderTasksV5, reviews: renderReviews, sessions: renderSessions, activity: renderActivity }[state.tab] || renderOverviewV5)(body);
-        section.append(body);
+        left.append(docCard);
+
+        const taskCard = cardEl("顶层任务", "大部分任务直接执行；大任务由 agent 在会话中按需拆分，人工审批后执行子任务", [
+          btn("去任务页", "dps-btn-sm", () => goTab("tasks"), null, "arrow")
+        ]);
+        if (!topTasks.length) {
+          taskCard.append(el("div", "dps-muted", "还没有任务：到任务页「和 agent 沟通」创建。"));
+        } else {
+          const list = el("div", "dps-list");
+          topTasks.slice(0, 8).forEach((t) => {
+            const row = el("button", "dps-list-row");
+            row.type = "button";
+            const main = el("div", "dps-list-main");
+            main.append(el("span", "dps-code", t.code), el("span", "dps-list-title", t.title), badge(L.task[t.status] || t.status, t.status));
+            if (t.splitStatus === "pending") main.append(badge("拆分待审批", "draft"));
+            if (t.splitStatus === "rejected") main.append(badge("拆分已打回", "rejected"));
+            taskAttentionBadges(t).forEach((b) => main.append(b));
+            const side = el("div", "dps-list-side");
+            if (t.childCount) side.append(el("span", "dps-muted", `${t.childCount} 个子任务`));
+            side.append(icon("arrow"));
+            row.append(main, side);
+            row.addEventListener("click", () => openTaskDrawerV5(t.id));
+            list.append(row);
+          });
+          taskCard.append(list);
+          if (topTasks.length > 8) taskCard.append(el("div", "dps-muted", `仅显示前 8 个，共 ${topTasks.length} 个顶层任务`));
+        }
+        left.append(taskCard);
+
+        if (summary.pendingSplits.length) {
+          const splitCard = cardEl("待审批拆分", "批准后子任务按依赖排队执行；打回需填写意见");
+          const list = el("div", "dps-list");
+          summary.pendingSplits.forEach((s) => {
+            const row = el("div", "dps-list-row");
+            const main = el("div", "dps-list-main");
+            main.append(el("span", "dps-code", s.code), el("span", "dps-list-title", s.title), badge(`${s.children} 个子任务`, "draft"));
+            row.append(main, btn("去审批", "primary dps-btn-sm", () => openSplitReview(s.id), null, "arrow"));
+            list.append(row);
+          });
+          splitCard.append(list);
+          right.append(splitCard);
+        }
+
+        const actCard = cardEl("最近动态", "", [btn("全部动态", "dps-btn-sm", () => goTab("activity"), null, "arrow")]);
+        actCard.append(activityList((B().activity || []).slice(0, 8)));
+        right.append(actCard);
+
+        cols.append(left, right);
+        container.append(cols);
       }
 
-      // ---- v0.5 概览 / 任务 / 审核（项目 = 固定概览文档 + 其他文档 + 任务 + 审核） ----
-      function renderOverviewV5(container) {
-        const summary = B().summary || { readyTasks: [], blockedTasks: [], pendingSplits: [], openReviews: [] };
-        const stats = el("div", "dps-stats");
-        const overview = B().docs.find((d) => d.isOverview) || null;
-        const doneTasks = B().tasks.filter((t) => t.status === "done").length;
-        const statsData = [
-          [B().docs.length, `文档（概览 ${overview ? 1 : 0}）`, "docs", "", "file", "docs"],
-          [B().tasks.length, `任务（完成 ${doneTasks}）`, "tasks", "", "tasks", "tasks"],
-          [summary.readyTasks.length, "可开工任务", "tasks", "", "play", "ready"],
-          [summary.pendingSplits.length, "待审批拆分", "tasks", summary.pendingSplits.length ? "warn" : "", "help", "split"],
-          [summary.openReviews.length, "未关闭审核", "reviews", summary.openReviews.length ? "warn" : "", "review", "review"],
-          [B().sessions.length, "会话纪要", "sessions", "", "messages", "session"]
-        ];
-        statsData.forEach(([num, label, tab, tone, ico, key]) => {
-          const s = el("button", "dps-stat k-" + key + (tone ? " " + tone : ""));
-          s.type = "button";
-          const top = el("div", "dps-stat-top");
-          const box = el("span", "dps-stat-ico"); box.append(icon(ico)); top.append(box);
-          const go = el("span", "dps-stat-go"); go.append(icon("arrow")); top.append(go);
-          s.append(top, el("b", "", String(num)), el("span", "dps-stat-label", label));
-          s.addEventListener("click", () => goTab(tab));
-          stats.append(s);
-        });
-        container.append(stats);
-        const card = el("div", "dps-card");
-        const head = el("div", "dps-card-head");
-        head.append(el("h3", "", "概览文档"), el("small", "", "概览保持简短：项目简介 / 项目规则 / 文档索引；细节看其他文档"));
-        const acts = el("div", "dps-actions-cell");
-        if (overview) acts.append(btn(overview.content ? "和 agent 沟通修改" : "和 agent 沟通撰写", "ai dps-btn-sm", () => startDocSession(overview), "sparkles"));
-        acts.append(btn("去文档页", "dps-btn-sm", () => goTab("docs"), null, "arrow"));
-        head.append(acts);
-        card.append(head);
-        if (overview && overview.content) {
-          const view = el("div", "dps-doc-view");
-          view.innerHTML = mdToHtml(overview.content);
-          card.append(view);
-        } else {
-          card.append(el("div", "dps-muted", "还没有概览文档内容，点右上角用文档会话让 agent 起草。"));
-        }
-        container.append(card);
-        if (summary.pendingSplits.length) {
-          const sp = el("div", "dps-card");
-          const spHead = el("div", "dps-card-head");
-          spHead.append(el("h3", "", "待审批拆分"), el("small", "", "大任务拆分结果需人工审批通过后，子任务才可执行"));
-          sp.append(spHead);
-          summary.pendingSplits.forEach((s) => {
-            const row = el("div", "dps-handoff");
-            const h = el("div", "dps-handoff-head");
-            h.append(el("b", "", `${s.code} ${s.title}`), badge(`${s.children} 个子任务`, "draft"));
-            h.append(el("span", "dps-spacer"), btn("去审批", "dps-btn-sm primary", () => { state.tab = "tasks"; renderAll(); openSplitReview(s.id); }, null, "arrow"));
-            row.append(h);
-            sp.append(row);
-          });
-          container.append(sp);
-        }
-        const top = B().tasks.filter((t) => !t.parentTaskId && t.status !== "cancelled");
-        const card2 = el("div", "dps-card");
-        const h2 = el("div", "dps-card-head");
-        h2.append(el("h3", "", "顶层任务"), el("small", "", "大部分任务直接执行；只有大任务需要先拆分设计并人工审批"));
-        h2.append(btn("去任务页", "dps-btn-sm", () => goTab("tasks"), null, "arrow"));
-        card2.append(h2);
-        if (!top.length) card2.append(el("div", "dps-muted", "还没有任务：到任务页新建，或执行 / 拆分一个任务。"));
-        top.slice(0, 8).forEach((t) => {
-          const row = el("div", "dps-handoff");
-          const h = el("div", "dps-handoff-head");
-          h.append(el("b", "", `${t.code} ${t.title}`), badge(L.task[t.status] || t.status, t.status));
-          if (t.splitStatus === "pending") h.append(badge("拆分待审批", "draft"));
-          if (t.splitStatus === "rejected") h.append(badge("拆分已打回", "rejected"));
-          h.append(el("span", "dps-spacer"), btn("查看", "dps-btn-sm", () => openTaskDrawerV5(t.id)));
-          row.append(h);
-          card2.append(row);
-        });
-        container.append(card2);
-      }
 
       // ---- Tab：任务（v0.5） ----
       const taskKidsV5 = (id) => B().tasks.filter((t) => t.parentTaskId === id && t.status !== "cancelled");
+      // ---- 任务结果卡帮助函数：最新结果 / 人工回答 / 待处理项 ----
+      function taskLatestHandoff(task) {
+        const list = Array.isArray(task.handoffs) ? task.handoffs : [];
+        return list.length ? list[list.length - 1] : null;
+      }
+      function taskResultReplies(task) {
+        const latest = taskLatestHandoff(task);
+        if (!latest) return [];
+        return (Array.isArray(task.responses) ? task.responses : []).filter((r) => r && r.handoffAt === latest.at);
+      }
+      function taskReplyFor(task, kind, key) {
+        const list = taskResultReplies(task).filter((r) => r.kind === kind && r.key === key);
+        return list.length ? list[list.length - 1] : null;
+      }
+      function taskResultPending(task) {
+        const result = task.result || {};
+        const choices = result.formatted ? (result.choices || []) : [];
+        const requests = result.formatted ? (result.requests || []) : [];
+        const pendingChoices = choices.filter((c) => !taskReplyFor(task, "choice", c.key));
+        const pendingRequests = requests.filter((r) => !taskReplyFor(task, "input", r.key));
+        return {
+          choices, requests, pendingChoices, pendingRequests,
+          answeredCount: taskResultReplies(task).length,
+          allAnswered: (choices.length + requests.length) > 0 && pendingChoices.length === 0 && pendingRequests.length === 0
+        };
+      }
+      // 未提交的补充内容按「任务 + 结果记录 + 问题」暂存，提交其中一项后刷新详情不丢其它输入
+      const taskAnswerDrafts = new Map();
+      const taskChoiceDrafts = new Map();
+      function answerDraftKey(task, handoffAt, key) { return `${task.id}:${handoffAt}:${key}`; }
+      function replySelectedAnswers(reply, multiple) {
+        if (!reply) return [];
+        if (Array.isArray(reply.answers) && reply.answers.length) return reply.answers.map((value) => String(value ?? "")).filter(Boolean);
+        const text = String(reply.answer ?? "").trim();
+        if (!text) return [];
+        return multiple ? text.split(/[、,，|｜]/).map((value) => value.trim()).filter(Boolean) : [text];
+      }
+      function remainingTaskAsks(task, answerKind, answerKey) {
+        const result = task.result || {};
+        const latest = taskLatestHandoff(task);
+        if (!result.formatted || !latest) return 0;
+        const isAnswered = (kind, key) => (task.responses || []).some((r) => r && r.handoffAt === latest.at && r.kind === kind && r.key === key)
+          || (kind === answerKind && key === answerKey);
+        const leftChoices = (result.choices || []).filter((c) => !isAnswered("choice", c.key)).length;
+        const leftRequests = (result.requests || []).filter((r) => !isAnswered("input", r.key)).length;
+        return leftChoices + leftRequests;
+      }
+      function taskResultActive(task) { return task.status !== "done" && task.status !== "cancelled"; }
+      function taskNeedsAction(task) {
+        if (!(task.result && task.result.formatted)) return false;
+        if (!taskResultActive(task)) return false;
+        const pending = taskResultPending(task);
+        return pending.pendingChoices.length + pending.pendingRequests.length > 0;
+      }
+      // 结果卡仍在等用户输入（未答 / 已答未发 / 已发等待 agent 回复）时，不提供审核与完成入口
+      function taskWaitingForUser(task) {
+        const result = task.result || {};
+        return taskResultActive(task) && Boolean(result.formatted) && result.state === "needs_input";
+      }
+      function taskCanSendAnswers(task) {
+        if (!taskWaitingForUser(task) || taskNeedsAction(task)) return false;
+        const replies = taskResultReplies(task);
+        return replies.length > 0 && replies.some((r) => !r.sentAt);
+      }
+      function taskAnswersSent(task) {
+        const replies = taskResultReplies(task);
+        return replies.length > 0 && replies.every((r) => Boolean(r.sentAt));
+      }
+      // 任务列表里的轻量提醒：让待选择 / 待提供不用打开详情也能一眼找到
+      function taskAttentionBadges(task) {
+        if (!(task.result && task.result.formatted)) return [];
+        if (task.status === "done" || task.status === "cancelled") return [];
+        const pending = taskResultPending(task);
+        const out = [];
+        if (pending.pendingChoices.length) out.push(badge(`待你选择 ${pending.pendingChoices.length}`, "st-review"));
+        if (pending.pendingRequests.length) out.push(badge(`待你提供 ${pending.pendingRequests.length}`, "st-review"));
+        return out;
+      }
+      function continueDraft(task) {
+        const replies = taskResultReplies(task);
+        if (!replies.length || replies.every((r) => r.sentAt)) return "";
+        return `继续 ${task.code}：我已在工作台任务详情提交回答，请先调用 pm_get_context(taskCode: "${task.code}") 读取 responses，按回答继续处理。`;
+      }
       function mutateTaskV5(task, patch, msg, after) {
         return rpc("task.update", { id: task.id, patch })
           .then((data) => {
@@ -1284,22 +1969,80 @@ window.__ModuleLoader__.load({
           .catch((e) => toast(e.message, true));
       }
       // 任务页「审核」：先落库审核记录，再新建独立审核会话（绝不复用任务执行会话）
-      function startTaskReviewV5(task, type, sessionIds) {
-        const sid = sessionIds || [];
-        if (type === "sessions" && !sid.length) { toast("该任务还没有执行会话记录，无法按会话审核", true); return; }
-        rpc("review.start", { projectId: B().project.id, taskId: task.id, type: type || "working-tree", sessionIds: sid, createdBy: "user" })
+      function startTaskReviewV5(task) {
+        rpc("review.start", { projectId: B().project.id, taskId: task.id, type: "working-tree", sessionIds: [], createdBy: "user" })
           .then((res) => {
             state.selectedReviewId = res.review.id;
             const cs = res.changeSet || {};
             toast(res.created ? `审核 ${res.review.code} 已落库，正在新建独立审核会话…` : `审核 ${res.review.code} 已存在，正在新建独立审核会话…`);
             reloadBundle().then(renderAll);
             startSession({
-              kind: type === "sessions" ? "review-sessions" : "review",
-              reviewCode: res.review.code, taskCode: task.code, sessionIds: sid,
+              kind: "review",
+              reviewCode: res.review.code, taskCode: task.code,
               toast: `正在新建审核会话（${res.review.code}）…`
             });
           })
           .catch((e) => toast(e.message, true));
+      }
+      // 「继续」：打开任务最近一次执行会话接着干（保留上下文）；还没有执行会话时新建执行会话
+      function continueTask(task) {
+        const ids = (task.sessionIds || []).filter(Boolean);
+        const latest = ids.length ? ids[ids.length - 1] : "";
+        const draft = continueDraft(task);
+        closeDrawer();
+        if (latest) {
+          const opened = openHostSession(latest, draft ? { prompt: draft, appendDraft: true } : {}, () => toast("无法自动打开上次执行会话，请在左侧工作区列表点击该会话", true));
+          if (!opened) toast("无法自动打开上次执行会话，请在左侧工作区列表点击该会话", true);
+          return;
+        }
+        startSession({ kind: "execute", taskCode: task.code, prompt: draft, toast: `正在新建执行会话继续 ${task.code}…` });
+      }
+      const taskSendLocks = new Set();
+      // 「发送给 Agent」：保存的回答直接发回原执行会话，agent 在原会话里继续；发送成功后标记，改答会清掉标记可重发
+      function sendTaskAnswers(task, trigger) {
+        if (taskSendLocks.has(task.id)) return;
+        if (!taskCanSendAnswers(task)) {
+          if (taskAnswersSent(task)) continueTask(task);
+          return;
+        }
+        const latest = taskLatestHandoff(task);
+        const draft = continueDraft(task);
+        if (!latest || !draft) return;
+        const sentReplies = taskResultReplies(task);
+        const ids = (task.sessionIds || []).filter(Boolean);
+        const target = ids.length ? ids[ids.length - 1] : "";
+        if (!target) {
+          startSession({ kind: "execute", taskCode: task.code, prompt: draft, toast: `正在新建执行会话继续 ${task.code}…` });
+          return;
+        }
+        taskSendLocks.add(task.id);
+        if (trigger) { trigger.disabled = true; trigger.setAttribute("aria-busy", "true"); }
+        let settled = false;
+        const release = () => {
+          taskSendLocks.delete(task.id);
+          if (trigger && trigger.isConnected) { trigger.disabled = false; trigger.removeAttribute("aria-busy"); }
+        };
+        const fail = (message, seed = true) => {
+          if (settled) return;
+          settled = true;
+          release();
+          if (seed) { try { seedHostComposer(target, { prompt: draft, appendDraft: true }); } catch { /* ignore */ } }
+          toast(message, true);
+        };
+        toast("正在把回答发送回原执行会话…");
+        const opened = openHostSession(target, null, () => fail("无法自动打开原执行会话，请在左侧工作区列表打开后手动发送", false));
+        if (!opened) { fail("无法自动打开原执行会话，请在左侧工作区列表打开后手动发送", false); return; }
+        sendHostMessage(target, draft, () => {
+          if (settled) return;
+          settled = true;
+          rpc("task.answer.sent", { id: task.id, handoffAt: latest.at })
+            .catch(() => { rememberLocalSent(task, latest.at, sentReplies); })
+            .then(() => reloadBundle())
+            .catch(() => { /* 已发送但标记失败：保留可重发入口，不丢回答 */ })
+            .then(() => release());
+        }, (error) => fail(
+          "已打开原执行会话，但自动发送失败：" + (error && error.message ? error.message : String(error)) + "；说明已放入输入框，请按 Enter 发送"
+        ), { taskId: task.id, handoffAt: latest.at });
       }
       function openSplitReview(taskId) {
         const task = B().tasks.find((t) => t.id === taskId);
@@ -1343,22 +2086,264 @@ window.__ModuleLoader__.load({
                 .then(() => { closeDrawer(); reloadBundle().then(renderAll); toast(`已批准拆分：${kids.length} 个子任务按依赖排队执行`); })
                 .catch((e) => toast(e.message, true));
             }, "check"));
-          } else if (task.splitStatus === "rejected") {
-            actions.append(btn("重新发起拆分设计", "ai", () => { closeDrawer(); startBreakdownSession({ taskCode: task.code }); }, "sparkles"));
           }
           d.append(actions);
         });
       }
-      function openTaskDrawerV5(taskId) {
+      // 提交结果卡回答（选择 / 补充数据）：绑定到最新 handoff，成功后刷新任务详情
+      function submitTaskAnswer(task, ask, kind, answer, controls, answers) {
+        const list = (Array.isArray(controls) ? controls : [controls]).filter(Boolean);
+        list.forEach((c) => { c.disabled = true; });
+        const latest = taskLatestHandoff(task);
+        const draftKey = latest ? answerDraftKey(task, latest.at, ask.key) : "";
+        const drawerBody = drawer ? drawer.querySelector(".dps-dialog-body") : null;
+        const scrollTop = drawerBody ? drawerBody.scrollTop : 0;
+        return rpc("task.respond", {
+          id: task.id, handoffAt: latest ? latest.at : "",
+          kind, key: ask.key,
+          prompt: kind === "choice" ? (ask.question || "") : (ask.label || ""),
+          answer,
+          ...(Array.isArray(answers) ? { answers } : {})
+        }).then(() => {
+          if (draftKey) { taskAnswerDrafts.delete(draftKey); taskChoiceDrafts.delete(draftKey); }
+          const left = remainingTaskAsks(task, kind, ask.key);
+          toast(left > 0
+            ? `已记录，还有 ${left} 项待处理`
+            : "回答已记录；点「发送给 Agent」直接发回原执行会话");
+          return reloadBundle().then(renderAll).then(() => openTaskDrawerV5(task.id, { scrollTop, focus: { kind, key: ask.key } }));
+        }).catch((e) => {
+          list.forEach((c) => { c.disabled = false; });
+          toast(e instanceof Error ? e.message : String(e), true);
+        });
+      }
+
+      // 最新结果卡：结论一句话 + 要点 +（有需要时）选项按钮 / 补充输入框；旧纯文本 handoff 折叠展示
+      function renderTaskResultCard(task, latest) {
+        const result = task.result || {};
+        const pending = taskResultPending(task);
+        const replies = taskResultReplies(task);
+        const allSent = replies.length > 0 && replies.every((r) => Boolean(r.sentAt));
+        const active = task.status !== "done" && task.status !== "cancelled"; // 已完成 / 已取消只回看结果，不再提示处理历史待答项
+        const card = el("div", "dps-result-card");
+        const head = el("div", "dps-result-head");
+        head.append(el("b", "", "最新结果"), el("span", "", fmtTime(latest.at) + (latest.device ? " · " + latest.device : "")));
+        if (result.formatted) {
+          const stateEl = el("span", "dps-result-state");
+          if (result.state === "done") stateEl.append(badge("完成", "st-done"));
+          else if (result.state === "blocked") stateEl.append(badge("阻塞", "blocked"));
+          else if (result.state === "needs_input" && active) stateEl.append(pending.allAnswered ? badge(allSent ? "已发送" : "已回答", "st-done") : badge("待你处理", "st-review"));
+          if (stateEl.childNodes.length) head.append(stateEl);
+        }
+        card.append(head);
+        const body = el("div", "dps-result-body");
+        let hasBody = false;
+        if (!result.formatted) {
+          const raw = String(latest.content || "").trim();
+          const rawEl = el("div", "dps-result-raw", raw.length > 500 ? raw.slice(0, 500) + "…" : raw);
+          body.append(rawEl);
+          if (raw.length > 500) {
+            const more = el("button", "dps-result-more", "展开全文");
+            more.type = "button";
+            let open = false;
+            more.addEventListener("click", () => {
+              open = !open;
+              rawEl.textContent = open ? raw : raw.slice(0, 500) + "…";
+              more.textContent = open ? "收起" : "展开全文";
+            });
+            body.append(more);
+          }
+          hasBody = true;
+        } else {
+          if (result.summary) { body.append(el("div", "dps-result-summary", result.summary)); hasBody = true; }
+          if ((result.points || []).length) {
+            const list = el("ul", "dps-result-points");
+            result.points.forEach((p) => list.append(el("li", "", p)));
+            body.append(list); hasBody = true;
+          }
+          if (active && pending.choices.length) {
+            const box = el("div", "dps-ask" + (pending.pendingChoices.length ? "" : " answered"));
+            box.append(el("div", "dps-ask-title", pending.pendingChoices.length ? `需要你选择（${pending.pendingChoices.length}）` : "你的选择"));
+            pending.choices.forEach((choice) => {
+              const item = el("div", "dps-ask-item");
+              item.append(el("div", "dps-ask-q", choice.question));
+              const current = taskReplyFor(task, "choice", choice.key);
+              const draftKey = answerDraftKey(task, latest.at, choice.key);
+              const opts = el("div", "dps-ask-options");
+              if (choice.multiple) {
+                // 多选：先勾选多项，再点「提交选择 / 更新选择」；未提交的勾选随草稿保留
+                const savedDraft = taskChoiceDrafts.get(draftKey);
+                const picked = new Set(Array.isArray(savedDraft) ? savedDraft : replySelectedAnswers(current, true));
+                const valid = new Set(choice.options || []);
+                [...picked].forEach((value) => { if (!valid.has(value)) picked.delete(value); });
+                const buttons = [];
+                const hint = el("span", "dps-ask-hint");
+                const submitBtn = btn(current ? "更新选择" : "提交选择", "primary dps-btn-sm", () => {
+                  const chosen = (choice.options || []).filter((opt) => picked.has(opt));
+                  if (!chosen.length) { toast("请至少选择一项", true); return; }
+                  submitTaskAnswer(task, choice, "choice", chosen.join("、"), [...buttons, submitBtn], chosen);
+                });
+                submitBtn.dataset.askKind = "choice";
+                submitBtn.dataset.askKey = choice.key;
+                submitBtn.dataset.askAction = "submit";
+                submitBtn.disabled = picked.size === 0;
+                const refresh = () => {
+                  buttons.forEach((b) => {
+                    const on = picked.has(b.dataset.option);
+                    b.classList.toggle("selected", on);
+                    b.setAttribute("aria-pressed", on ? "true" : "false");
+                    const mark = b.querySelector("span");
+                    if (mark) mark.textContent = on ? "☑" : "☐";
+                  });
+                  const chosen = (choice.options || []).filter((opt) => picked.has(opt));
+                  submitBtn.disabled = chosen.length === 0;
+                  if (picked.size) taskChoiceDrafts.set(draftKey, [...picked]);
+                  else taskChoiceDrafts.delete(draftKey);
+                  if (current) hint.textContent = chosen.length ? "已选择：" + chosen.join("、") : "未选择新项；不提交则保留上次回答";
+                  else hint.textContent = chosen.length ? `已选 ${chosen.length} 项，可继续选择或提交` : "可多选，选好后点「提交选择」";
+                };
+                (choice.options || []).forEach((opt) => {
+                  const on = picked.has(opt);
+                  const b = el("button", "dps-ask-opt" + (on ? " selected" : ""));
+                  b.type = "button";
+                  b.dataset.option = opt;
+                  b.dataset.askKind = "choice";
+                  b.dataset.askKey = choice.key;
+                  b.setAttribute("aria-pressed", on ? "true" : "false");
+                  b.append(el("span", "", on ? "☑" : "☐"), el("span", "", opt));
+                  b.addEventListener("click", () => {
+                    if (b.disabled) return;
+                    if (picked.has(opt)) picked.delete(opt);
+                    else picked.add(opt);
+                    refresh();
+                  });
+                  buttons.push(b);
+                  opts.append(b);
+                });
+                item.append(opts);
+                const foot = el("div", "dps-ask-foot");
+                foot.append(submitBtn, hint);
+                item.append(foot);
+                refresh();
+              } else {
+                const buttons = [];
+                (choice.options || []).forEach((opt) => {
+                  const selected = Boolean(current && current.answer === opt);
+                  const b = el("button", "dps-ask-opt" + (selected ? " selected" : ""));
+                  b.type = "button";
+                  b.dataset.askKind = "choice";
+                  b.dataset.askKey = choice.key;
+                  b.setAttribute("aria-pressed", selected ? "true" : "false");
+                  b.append(el("span", "", selected ? "●" : "○"), el("span", "", opt));
+                  b.addEventListener("click", () => {
+                    if (b.disabled || selected) return;
+                    submitTaskAnswer(task, choice, "choice", opt, buttons);
+                  });
+                  buttons.push(b);
+                  opts.append(b);
+                });
+                item.append(opts);
+                if (current) item.append(el("div", "dps-ask-hint", "已选择：" + current.answer));
+              }
+              box.append(item);
+            });
+            body.append(box); hasBody = true;
+          }
+          if (active && pending.requests.length) {
+            const box = el("div", "dps-ask" + (pending.pendingRequests.length ? "" : " answered"));
+            box.append(el("div", "dps-ask-title", pending.pendingRequests.length ? `需要你提供（${pending.pendingRequests.length}）` : "你的补充"));
+            pending.requests.forEach((req) => {
+              const item = el("div", "dps-ask-item");
+              item.append(el("div", "dps-ask-q", req.label));
+              const current = taskReplyFor(task, "input", req.key);
+              const draftKey = answerDraftKey(task, latest.at, req.key);
+              const savedDraft = taskAnswerDrafts.get(draftKey);
+              const ta = textareaEl("粘贴查询结果 / 日志，或填写你的补充…", savedDraft !== undefined ? savedDraft : (current ? current.answer : ""));
+              ta.className = "dps-textarea dps-ask-input";
+              ta.maxLength = 12000;
+              ta.dataset.askKind = "input";
+              ta.dataset.askKey = req.key;
+              ta.setAttribute("aria-label", "回答：" + req.label);
+              ta.addEventListener("input", () => { taskAnswerDrafts.set(draftKey, ta.value); });
+              const submitBtn = btn(current ? "更新回答" : "提交补充", "primary dps-btn-sm", () => {
+                const val = ta.value.trim();
+                if (!val) { toast("请先填写内容", true); return; }
+                submitTaskAnswer(task, req, "input", val, [ta, submitBtn]);
+              });
+              if (current) {
+                item.append(el("div", "dps-ask-answer", current.answer));
+                const edit = el("details", "dps-details dps-ask-edit");
+                edit.append(el("summary", "", "修改回答"), ta);
+                const foot = el("div", "dps-ask-foot");
+                foot.style.marginTop = "6px";
+                foot.append(submitBtn, el("span", "dps-ask-hint", "提交后会覆盖上次回答，需重新发送给 Agent"));
+                edit.append(foot);
+                item.append(edit);
+              } else {
+                const foot = el("div", "dps-ask-foot");
+                foot.append(submitBtn, el("span", "dps-ask-hint", "提交后点「发送给 Agent」直接发回原会话"));
+                item.append(ta, foot);
+              }
+              box.append(item);
+            });
+            body.append(box); hasBody = true;
+          }
+        }
+        if (!hasBody) return null;
+        card.append(body);
+        return card;
+      }
+
+      function openTaskDrawerV5(taskId, restore) {
         const task = B().tasks.find((t) => t.id === taskId);
         if (!task) return;
         const kids = taskKidsV5(task.id);
         const parent = task.parentTaskId ? B().tasks.find((t) => t.id === task.parentTaskId) : null;
         const reviews = B().reviews.filter((r) => r.taskId === task.id);
         const sessions = (task.sessionIds || []).map((id) => B().sessions.find((s) => s.sessionId === id)).filter(Boolean);
+        const latest = taskLatestHandoff(task);
+        const result = task.result || {};
+        const pending = taskResultPending(task);
+        const pendingTotal = pending.pendingChoices.length + pending.pendingRequests.length;
+        const replies = taskResultReplies(task);
+        const needsAction = taskNeedsAction(task);
+        const waitingForUser = taskWaitingForUser(task);
+        const canSend = taskCanSendAnswers(task);
+        const allSent = taskAnswersSent(task);
+        const state = result.formatted ? result.state : null;
+        const makeContinue = (label) => {
+          const b = btn(label || "继续沟通", "ai dps-btn-sm", () => continueTask(task), "sparkles");
+          b.title = (task.sessionIds || []).length
+            ? (allSent ? "打开原执行会话查看（回答已发送）" : "打开最近一次执行会话继续；有回答时预填续作说明")
+            : "新建执行会话继续";
+          return b;
+        };
+        const makeSend = () => btn("发送给 Agent", "primary dps-btn-sm", (e) => sendTaskAnswers(task, e.currentTarget), "send");
+        let banner = null;
+        if (task.status === "done") {
+          banner = { tone: "ok", icon: "check", title: "任务已完成", text: "如后续发现问题，可点「继续沟通」打开执行会话继续处理。", actions: [makeContinue()], showContinue: true };
+        } else if (task.status === "cancelled") {
+          banner = null;
+        } else if (pendingTotal > 0) {
+          const parts = [];
+          if (pending.pendingChoices.length) parts.push(`${pending.pendingChoices.length} 个选择`);
+          if (pending.pendingRequests.length) parts.push(`${pending.pendingRequests.length} 项资料`);
+          banner = { tone: "warn", icon: "help", title: "需要你处理", text: `请在下方完成${parts.join("、")}；全部提交后再点「发送给 Agent」直接发回原执行会话。`, actions: [] };
+        } else if (state === "needs_input") {
+          if (canSend) {
+            banner = { tone: "", icon: "send", title: "回答已记录，发送给 Agent 继续", text: "点「发送给 Agent」把回答直接发回原执行会话，agent 会在原会话读取并继续。", actions: [makeSend()], showContinue: true };
+          } else if (allSent) {
+            banner = { tone: "ok", icon: "check", title: "已发送给 Agent", text: "回答已发回原执行会话，agent 会在原会话继续处理；可打开原会话查看。", actions: [makeContinue("查看原会话")], showContinue: true };
+          } else {
+            banner = { tone: "warn", icon: "help", title: "Agent 需要你进一步处理", text: "点「继续沟通」查看 agent 的说明并回复。", actions: [makeContinue()], showContinue: true };
+          }
+        } else if (state === "blocked") {
+          banner = { tone: "danger", icon: "lock", title: "Agent 遇到阻塞", text: "需要你补充说明或调整后才能继续。", actions: [makeContinue()], showContinue: true };
+        } else if (state === "done" || task.status === "review") {
+          const doneBtn = btn("完成", "accept dps-btn-sm", () => { closeDrawer(); mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`); }, "check");
+          banner = { tone: "ok", icon: "check", title: "Agent 认为任务已完成，待你确认", text: "确认无误点「完成」；如发现问题，可点「继续沟通」打开执行会话继续处理。", actions: [doneBtn, makeContinue()], showContinue: true, showDone: true };
+        }
         openDrawer((d) => {
-          const h = el("h3", "", `${task.code} · ${task.title}`);
-          d.append(h);
+          d.append(el("h3", "", `${task.code} · ${task.title}`));
           const meta = el("div", "dps-meta-line");
           meta.append(badge(L.task[task.status] || task.status, task.status));
           if (parent) meta.append(el("span", "dps-muted", "父任务 " + parent.code));
@@ -1367,10 +2352,38 @@ window.__ModuleLoader__.load({
           if (task.splitPending) meta.append(badge("拆分未审批不可执行", "draft"));
           if ((task.blockedBy || []).length) meta.append(badge("被阻塞：" + task.blockedBy.join("、"), "blocked"));
           d.append(meta);
+          if (banner) {
+            const box = el("div", "dps-task-next" + (banner.tone ? " " + banner.tone : ""));
+            const ico = el("span", "dps-task-next-ico");
+            ico.append(icon(banner.icon || "help"));
+            const copy = el("div", "dps-task-next-copy");
+            copy.append(el("div", "dps-task-next-title", banner.title), el("div", "dps-task-next-text", banner.text));
+            box.append(ico, copy);
+            if (banner.actions.length) {
+              const acts = el("div", "dps-task-next-actions");
+              banner.actions.forEach((a) => acts.append(a));
+              box.append(acts);
+            }
+            d.append(box);
+          }
+          if (latest) {
+            const card = renderTaskResultCard(task, latest);
+            if (card) d.append(card);
+          }
           if (task.detail) {
-            const detailBox = el("div", "dps-handoff");
-            detailBox.append(el("div", "dps-handoff-body", task.detail));
-            d.append(detailBox);
+            if (latest) {
+              const details = el("details", "dps-details");
+              details.append(el("summary", "", "任务说明"));
+              const detailBox = el("div", "dps-handoff");
+              detailBox.style.marginTop = "6px";
+              detailBox.append(el("div", "dps-handoff-body", task.detail));
+              details.append(detailBox);
+              d.append(details);
+            } else {
+              const detailBox = el("div", "dps-handoff");
+              detailBox.append(el("div", "dps-handoff-body", task.detail));
+              d.append(detailBox);
+            }
           }
           if (parent && parent.splitRejectNote && task.splitPending) d.append(el("div", "dps-callout warn", `父任务 ${parent.code} 的拆分被打回：${parent.splitRejectNote}`));
           if (task.splitNote) {
@@ -1378,13 +2391,22 @@ window.__ModuleLoader__.load({
             note.append(el("div", "dps-handoff-head", "拆分说明"), el("div", "dps-handoff-body", task.splitNote));
             d.append(note);
           }
-          if ((task.handoffs || []).length) {
-            d.append(el("div", "dps-sub", "交接记录"));
-            task.handoffs.slice().reverse().forEach((hnd) => {
+          if (task.splitStatus === "rejected" && task.splitRejectNote) {
+            d.append(el("div", "dps-callout warn", `拆分已打回：${task.splitRejectNote}。请在会话中让 agent 按意见修订后重新提交，结果仍需人工审批。`));
+          }
+          const oldHandoffs = (task.handoffs || []).slice(0, -1).reverse();
+          if (oldHandoffs.length) {
+            const details = el("details", "dps-details");
+            details.append(el("summary", "", `历史交接（${oldHandoffs.length}）`));
+            oldHandoffs.forEach((hnd) => {
               const box = el("div", "dps-handoff");
+              box.style.marginTop = "6px";
               box.append(el("div", "dps-handoff-head", fmtTime(hnd.at) + " · " + (hnd.device || "")), el("div", "dps-handoff-body", hnd.content));
-              d.append(box);
+              const reps = (task.responses || []).filter((r) => r.handoffAt === hnd.at);
+              if (reps.length) box.append(el("div", "dps-muted", "我的回答：" + reps.map((r) => (r.kind === "choice" ? "选择：" : "补充：") + String(r.answer || "").slice(0, 200)).join("；")));
+              details.append(box);
             });
+            d.append(details);
           }
           if (sessions.length) {
             d.append(el("div", "dps-sub", "执行会话"));
@@ -1413,124 +2435,180 @@ window.__ModuleLoader__.load({
           if (parent && parent.splitStatus === "pending") actions.append(btn("审批父任务拆分", "primary", () => { closeDrawer(); openSplitReview(parent.id); }));
           if (task.splitStatus === "pending") actions.append(btn("审批拆分", "primary", () => { closeDrawer(); openSplitReview(task.id); }, "check"));
           if (!kids.length && !task.splitPending) {
-            if (task.status === "todo" && !(task.blockedBy || []).length) {
+            if (!waitingForUser && task.status === "todo" && !(task.blockedBy || []).length) {
               actions.append(btn("认领", "", () => { closeDrawer(); mutateTaskV5(task, { claim: true }, `${task.code} 已认领 → 进行中`); }, "check"));
               actions.append(btn("执行会话", "ai", () => { closeDrawer(); startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }); }, "sparkles"));
             }
-            if (task.status === "doing") {
+            if (!waitingForUser && task.status === "doing") {
               actions.append(btn("执行会话", "ai", () => { closeDrawer(); startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }); }, "sparkles"));
               actions.append(btn("标记待审核", "", () => { closeDrawer(); mutateTaskV5(task, { status: "review" }, `${task.code} → 待审核`); }));
             }
-            if (task.status === "review" || task.status === "done" || (task.status === "doing" && (task.handoffs || []).length)) {
-              actions.append(btn("审核（新会话）", "primary", () => { closeDrawer(); startTaskReviewV5(task, "working-tree"); }, "review"));
-              if ((task.sessionIds || []).length) actions.append(btn("按执行记录审核（新会话）", "ai", () => { closeDrawer(); startTaskReviewV5(task, "sessions", task.sessionIds); }, "sessions"));
+            if (!waitingForUser && !needsAction && !(banner && banner.showContinue) && (task.status === "review" || (task.status === "done" && (task.sessionIds || []).length))) {
+              const cont = btn("继续", "ai", () => { continueTask(task); }, "sparkles");
+              cont.title = (task.sessionIds || []).length ? "打开最近一次执行会话继续（保留已有上下文与草稿）" : "还没有执行会话：新建执行会话继续";
+              actions.append(cont);
             }
-            if (["todo", "doing", "review"].includes(task.status)) actions.append(btn("完成", "accept", () => { closeDrawer(); mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`); }, "check"));
+            if (!waitingForUser && (task.status === "review" || task.status === "done" || (task.status === "doing" && (task.handoffs || []).length))) {
+              actions.append(btn("审核（新会话）", "primary", () => { closeDrawer(); startTaskReviewV5(task); }, "review"));
+            }
+            if (!waitingForUser && ["todo", "doing", "review"].includes(task.status) && !(banner && banner.showDone)) actions.append(btn("完成", "accept", () => { closeDrawer(); mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`); }, "check"));
             if (task.status === "done" || task.status === "cancelled") actions.append(btn("重开", "", () => { closeDrawer(); mutateTaskV5(task, { status: "todo" }, `${task.code} 已重开`); }));
-            if (task.status !== "done" && task.status !== "cancelled") actions.append(btn("拆分设计（大任务）", "ai", () => { closeDrawer(); startBreakdownSession({ taskCode: task.code }); }, "sparkles"));
           }
-          if (task.splitStatus === "rejected") {
-            actions.append(btn("重新发起拆分设计", "ai", () => { closeDrawer(); startBreakdownSession({ taskCode: task.code }); }, "sparkles"));
-          }
-          actions.append(btn("关闭", "", closeDrawer));
           d.append(actions);
-        }, true);
+        }, true, restore);
       }
-      function renderTasksV5(container) {
+      // 任务行操作：只把「下一步」做成按钮，其余收进 ⋯ 菜单
+      function taskRowActions(task, parent, kids, splitPendingBlocked) {
+        const acts = [];
+        const add = (label, cls, iconName, fn) => acts.push({ label, cls, icon: iconName, fn });
+        const exec = () => startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` });
+        const finish = () => mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`);
+        const handle = () => openTaskDrawerV5(task.id);
+        const needsAction = taskNeedsAction(task);
+        const result = task.result || {};
+        const waitingForUser = taskWaitingForUser(task);
+        const canSend = taskCanSendAnswers(task);
+        const allSent = taskAnswersSent(task);
+        // 回答已提交（或 agent 只写了待处理 / 阻塞、没有待填项）后，下一步是回到会话继续
+        const readyToContinue = Boolean(result.formatted) && ["needs_input", "blocked"].includes(result.state) && !needsAction;
+        const primaryForActive = (fallback) => {
+          if (needsAction) { add("去处理", "primary", "help", handle); return; }
+          if (canSend) { add("发送给 Agent", "primary", "send", () => sendTaskAnswers(task, null)); return; }
+          if (allSent) { add("查看原会话", "ai", "sparkles", () => continueTask(task)); return; }
+          if (readyToContinue) { add("继续沟通", "ai", "sparkles", () => continueTask(task)); return; }
+          fallback();
+        };
+        if (kids.length) {
+          if (task.splitStatus === "pending") add("审批拆分", "primary", "check", () => openSplitReview(task.id));
+          else add("查看子任务", "", null, () => openTaskDrawerV5(task.id));
+        } else if (splitPendingBlocked) {
+          add("审批父任务拆分", "", null, () => openSplitReview(parent.id));
+        } else if (task.status === "todo") {
+          primaryForActive(() => add("执行", "ai", "sparkles", exec));
+          if (!waitingForUser) add("完成", "accept", "check", finish);
+        } else if (task.status === "doing") {
+          primaryForActive(() => add("执行会话", "ai", "sparkles", exec));
+          if (!waitingForUser) {
+            add("标记待审核", "", null, () => mutateTaskV5(task, { status: "review" }, `${task.code} → 待审核`));
+            add("完成", "accept", "check", finish);
+          }
+        } else if (task.status === "review") {
+          primaryForActive(() => add("审核", "primary", "review", () => startTaskReviewV5(task)));
+          if (!waitingForUser) {
+            if (!needsAction) add("继续", "", "play", () => continueTask(task));
+            add("完成", "accept", "check", finish);
+          }
+        } else if (task.status === "done") {
+          add("审核", "", "review", () => startTaskReviewV5(task));
+          add("继续", "", "play", () => continueTask(task));
+          add("重开", "", null, () => mutateTaskV5(task, { status: "todo" }, `${task.code} 已重开`));
+        } else {
+          add("重开", "", null, () => mutateTaskV5(task, { status: "todo" }, `${task.code} 已重开`));
+        }
+        return acts;
+      }
+      function renderTasksV5(container, headSlot) {
         const summary = B().summary || { readyTasks: [], blockedTasks: [], pendingSplits: [] };
-        const card = el("div", "dps-card");
-        const head = el("div", "dps-card-head");
-        head.append(el("h3", "", "任务"), el("small", "", "和 agent 沟通创建任务（只写标题 + 说明）；执行 / 拆分设计 / 审核按需发起；完成后点「完成」确认"));
-        const acts = el("div", "dps-actions-cell");
-        const talkBtn = btn("和 agent 沟通", "ai dps-btn-sm", () => startSession({ kind: "task", toast: "正在新建任务沟通会话…" }), "sparkles");
-        talkBtn.title = "和 agent 沟通要做的事，由 agent 用 pm_create_task 创建任务（只写标题 + 说明）";
-        acts.append(talkBtn);
-        head.append(acts);
-        card.append(head);
-        const banner = el("div", "dps-meta-line");
-        banner.append(badge(`可开工 ${summary.readyTasks.length}`, "st-done"), badge(`被阻塞 ${summary.blockedTasks.length}`, summary.blockedTasks.length ? "warn" : ""), badge(`待审批拆分 ${summary.pendingSplits.length}`, summary.pendingSplits.length ? "draft" : ""));
-        card.append(banner);
+        const talk = () => startSession({ kind: "task", toast: "正在新建任务沟通会话…" });
+        headSlot.append(pageHead("任务", "和 agent 沟通创建任务（只写标题 + 说明）；执行、审核按需发起，大任务由 agent 在会话中按需拆分；完成由人点「完成」确认", [
+          btn("和 agent 沟通", "ai", talk, "sparkles")
+        ]));
         if (summary.pendingSplits.length) {
+          const band = el("div", "dps-band");
+          band.append(el("div", "dps-band-title", "需要你处理"));
           summary.pendingSplits.forEach((s) => {
-            const row = flowRow(`${s.code}「${s.title}」的拆分成待审批（${s.children} 个子任务）`, btn("审批拆分", "primary dps-btn-sm", () => openSplitReview(s.id), "check"));
-            card.append(row);
+            band.append(flowRow(`${s.code}「${s.title}」的拆分待审批（${s.children} 个子任务）`, btn("审批拆分", "primary dps-btn-sm", () => openSplitReview(s.id), "check")));
           });
+          container.append(band);
         }
         const tasks = B().tasks || [];
         if (!tasks.length) {
-          const empty = el("div", "dps-empty");
-          empty.append(el("strong", "", "还没有任务"), el("div", "", "点右上角「和 agent 沟通」，聊清楚要做的事后由 agent 创建任务。"));
-          card.append(empty);
-          container.append(card);
+          container.append(emptyState("还没有任务", "点右上角「和 agent 沟通」，聊清楚要做的事后由 agent 创建任务。", [btn("和 agent 沟通", "ai", talk, "sparkles")]));
           return;
         }
-        const table = el("table", "dps-table");
+
+        const bar = el("div", "dps-filterbar");
+        const statusSel = selectEl([{ value: "", label: "全部状态" }, ...["todo", "doing", "review", "done", "cancelled"].map((value) => ({ value, label: L.task[value] }))], state.taskFilterStatus);
+        const search = inputEl("search", "搜索标题或编号", state.taskFilterQ);
+        search.setAttribute("aria-label", "搜索任务");
+        bar.append(statusSel, search, el("span", "dps-spacer"), el("span", "dps-muted", `可开工 ${summary.readyTasks.length} · 被阻塞 ${summary.blockedTasks.length}`));
+        container.append(bar);
+
+        const wrap = el("div", "dps-table-wrap");
+        const table = el("table", "dps-table dps-task-table");
         const thead = el("thead");
         const hr = el("tr");
         ["编号", "标题", "状态", "依赖 / 拆分", "操作"].forEach((x) => hr.append(el("th", "", x)));
         thead.append(hr);
         table.append(thead);
-        const tbody = el("tbody");
+        wrap.append(table);
+        container.append(wrap);
+
         const ids = new Set(tasks.map((t) => t.id));
         const roots = tasks.filter((t) => !t.parentTaskId || !ids.has(t.parentTaskId)).sort((a, b) => a.id - b.id);
-        const renderRow = (task, depth) => {
-          const kids = taskKidsV5(task.id);
-          const parent = task.parentTaskId ? tasks.find((t) => t.id === task.parentTaskId) : null;
-          const splitPendingBlocked = task.splitPending && parent && parent.splitStatus !== "approved";
-          const tr = el("tr");
-          tr.append(el("td", "dps-nowrap", task.code));
-          const titleTd = el("td");
-          const tc = el("div", "dps-title-cell");
-          if (depth) tc.append(el("span", "dps-tree-caret", "└"));
-          const tb = el("button", "dps-btn dps-btn-sm", () => openTaskDrawerV5(task.id));
-          tb.style.padding = "1px 6px"; tb.style.minHeight = "22px"; tb.textContent = task.title;
-          tc.append(tb);
-          titleTd.append(tc);
-          tr.append(titleTd);
-          const stTd = el("td"); stTd.append(badge(L.task[task.status] || task.status, task.status)); tr.append(stTd);
-          const dTd = el("td");
-          if ((task.blockedBy || []).length) dTd.append(badge("阻塞：" + task.blockedBy.join("、"), "blocked"), " ");
-          if (task.splitStatus === "pending") dTd.append(badge("拆分待审批", "draft"), " ");
-          if (task.splitStatus === "rejected") dTd.append(badge("拆分已打回", "rejected"), " ");
-          if (splitPendingBlocked) dTd.append(badge("等待审批", "draft"), " ");
-          if (kids.length && depth === 0) dTd.append(el("span", "dps-muted", `${kids.length} 个子任务`));
-          if (!dTd.childNodes.length) dTd.append(el("span", "dps-muted", "-"));
-          tr.append(dTd);
-          const aTd = el("td");
-          const ac = el("div", "dps-actions-cell");
-          if (kids.length) {
-            if (task.splitStatus === "pending") ac.append(btn("审批拆分", "primary dps-btn-sm", () => openSplitReview(task.id), "check"));
-            else if (task.splitStatus === "rejected") ac.append(btn("重新拆分", "ai dps-btn-sm", () => startBreakdownSession({ taskCode: task.code }), "sparkles"));
-            else ac.append(btn("查看子任务", "dps-btn-sm", () => openTaskDrawerV5(task.id)));
-          } else if (splitPendingBlocked) {
-            ac.append(btn("审批父任务拆分", "dps-btn-sm", () => openSplitReview(parent.id)));
-          } else if (task.status === "todo") {
-            ac.append(btn("执行", "ai dps-btn-sm", () => startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }), "sparkles"));
-            ac.append(btn("拆分设计", "dps-btn-sm", () => startBreakdownSession({ taskCode: task.code }), "sparkles"));
-            ac.append(btn("完成", "accept dps-btn-sm", () => mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`), "check"));
-          } else if (task.status === "doing") {
-            ac.append(btn("执行会话", "ai dps-btn-sm", () => startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }), "sparkles"));
-            ac.append(btn("拆分设计", "dps-btn-sm", () => startBreakdownSession({ taskCode: task.code }), "sparkles"));
-            ac.append(btn("完成", "accept dps-btn-sm", () => mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`), "check"));
-          } else if (task.status === "review") {
-            ac.append(btn("审核", "primary dps-btn-sm", () => startTaskReviewV5(task, "working-tree"), "review"));
-            if ((task.sessionIds || []).length) ac.append(btn("按记录审核", "ai dps-btn-sm", () => startTaskReviewV5(task, "sessions", task.sessionIds), "sessions"));
-            ac.append(btn("完成", "accept dps-btn-sm", () => mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`), "check"));
-          } else if (task.status === "done") {
-            ac.append(btn("审核", "dps-btn-sm", () => startTaskReviewV5(task, "working-tree"), "review"));
-            ac.append(btn("重开", "dps-btn-sm", () => mutateTaskV5(task, { status: "todo" }, `${task.code} 已重开`)));
-          } else {
-            ac.append(btn("重开", "dps-btn-sm", () => mutateTaskV5(task, { status: "todo" }, `${task.code} 已重开`)));
+        const renderRows = () => {
+          const q = state.taskFilterQ.trim().toLowerCase();
+          const st = state.taskFilterStatus;
+          const filtered = Boolean(q || st);
+          const matches = (t) => (!st || t.status === st)
+            && (!q || String(t.title).toLowerCase().includes(q) || String(t.code).toLowerCase().includes(q));
+          const tbody = el("tbody");
+          const addRow = (task, depth) => {
+            const kids = taskKidsV5(task.id);
+            const parent = task.parentTaskId ? tasks.find((t) => t.id === task.parentTaskId) : null;
+            const splitPendingBlocked = task.splitPending && parent && parent.splitStatus !== "approved";
+            const tr = el("tr", "row-click");
+            tr.addEventListener("click", () => openTaskDrawerV5(task.id));
+            tr.append(el("td", "dps-code", task.code));
+            const titleTd = el("td");
+            const tc = el("div", "dps-title-cell");
+            if (depth) tc.append(el("span", "dps-tree-caret", "└"));
+            tc.append(el("span", "dps-name", task.title));
+            if (task.priority === "P0" || task.priority === "P1") tc.append(el("span", "dps-tag", task.priority));
+            titleTd.append(tc);
+            tr.append(titleTd);
+            const stTd = el("td");
+            stTd.append(badge(L.task[task.status] || task.status, task.status));
+            taskAttentionBadges(task).forEach((b) => stTd.append(" ", b));
+            tr.append(stTd);
+            const dTd = el("td");
+            if ((task.blockedBy || []).length) dTd.append(badge("阻塞：" + task.blockedBy.join("、"), "blocked"), " ");
+            if (task.splitStatus === "pending") dTd.append(badge("拆分待审批", "draft"), " ");
+            if (task.splitStatus === "rejected") dTd.append(badge("拆分已打回", "rejected"), " ");
+            if (splitPendingBlocked) dTd.append(badge("等待审批", "draft"), " ");
+            if (kids.length && depth === 0) dTd.append(el("span", "dps-muted", `${kids.length} 个子任务`));
+            if (!dTd.childNodes.length) dTd.append(el("span", "dps-muted", "-"));
+            tr.append(dTd);
+            const aTd = el("td");
+            const ac = el("div", "dps-actions-cell");
+            const acts = taskRowActions(task, parent, kids, splitPendingBlocked);
+            if (acts.length) {
+              const [first, ...rest] = acts;
+              ac.append(btn(first.label, (first.cls ? first.cls + " " : "") + "dps-btn-sm", (e) => { e.stopPropagation(); first.fn(); }, first.icon));
+              if (rest.length) ac.append(rowMenuBtn(rest.map((a) => ({ label: a.label, icon: a.icon, onClick: a.fn })), "更多操作"));
+            }
+            aTd.append(ac);
+            tr.append(aTd);
+            tbody.append(tr);
+            if (!filtered) kids.forEach((c) => addRow(c, depth + 1));
+          };
+          if (filtered) tasks.filter(matches).sort((a, b) => a.id - b.id).forEach((t) => addRow(t, 0));
+          else roots.forEach((t) => addRow(t, 0));
+          if (!tbody.childNodes.length) {
+            const tr = el("tr");
+            const td = el("td", "dps-muted", "没有匹配的任务");
+            td.colSpan = 5;
+            tr.append(td);
+            tbody.append(tr);
           }
-          aTd.append(ac);
-          tr.append(aTd);
-          tbody.append(tr);
-          kids.forEach((c) => renderRow(c, depth + 1));
+          const old = table.querySelector("tbody");
+          if (old) old.remove();
+          table.append(tbody);
         };
-        roots.forEach((t) => renderRow(t, 0));
-        table.append(tbody);
-        card.append(tableWrap(table));
-        container.append(card);
+        // 筛选只重绘表体，保留输入框焦点与滚动位置
+        statusSel.addEventListener("change", () => { state.taskFilterStatus = statusSel.value; renderRows(); });
+        search.addEventListener("input", () => { state.taskFilterQ = search.value; renderRows(); });
+        renderRows();
       }
 
       // ---- Tab：概览 ----
@@ -1573,9 +2651,8 @@ window.__ModuleLoader__.load({
         const cur = B().stage && B().stage.currentPhase;
         statusLine.append(el("span", "", "当前里程碑："),
           cur ? badge(cur.name, cur.status === "in_progress" ? "in_progress" : "planned") : el("span", "dps-muted", "无进行中的里程碑"));
-        statusLine.append(el("span", "", "项目状态："), badge(L.project[p.status] || p.status, p.status));
         statCard.append(statusLine);
-        // 模式建议（design / fix）：信号可解释；默认模式与审核策略在项目设置里改
+        // 模式建议（design / fix）：信号可解释；默认模式 / 审核策略沿用项目既有配置
         const ms = B().modeSuggestion;
         if (ms) {
           const modeLine = el("div", "dps-meta-line");
@@ -1635,45 +2712,41 @@ window.__ModuleLoader__.load({
         container.append(actCard);
       }
 
-      // ---- Tab：文档 ----
-      function renderDocs(container) {
+      // ---- Tab：文档（固定概览文档 + 自由格式、无分类的其他文档） ----
+      function renderDocs(container, headSlot) {
+        headSlot.append(pageHead("文档", "固定一篇概览文档 + 自由格式、无分类的其他文档；正文由 agent 在文档会话中沟通后写入并留版", [
+          btn("从工作区生成文档", "ai", startDocsInitSession, "sparkles")
+        ]));
         const cols = el("div", "dps-cols-docs");
-        const left = el("div", "dps-tree-box");
-        const leftHead = el("div", "dps-card-head");
-        leftHead.style.margin = "0 0 4px";
-        leftHead.append(el("h3", "", "文档树"));
-        left.append(leftHead);
-        const tree = docTree();
-        if (!tree.length) left.append(el("div", "dps-tree-hint dps-empty", "暂无文档：和 agent 沟通，由它创建并维护文档"));
-        tree.forEach(({ d, depth }) => {
+        const tree = el("aside", "dps-tree-box");
+        tree.append(el("div", "dps-tree-head", `文档（${B().docs.length}）`));
+        const items = docTree();
+        if (!items.length) tree.append(el("div", "dps-muted", "暂无文档：和 agent 沟通，由它创建并维护文档"));
+        items.forEach(({ d, depth }) => {
           const item = el("button", "dps-tree-item" + (d.id === state.docSelectedId ? " active" : ""));
           item.type = "button";
           item.style.paddingLeft = 8 + depth * 14 + "px";
           if (depth) item.append(el("span", "dps-tree-caret", "└"));
           item.append(icon(d.isOverview ? "overview" : "file"));
-          item.append(el("span", "dps-tree-name", `${d.title} (${d.code})`));
+          item.append(el("span", "dps-tree-name", d.title));
+          if (d.isOverview) item.append(badge("固定", "creating"));
+          else item.append(el("span", "dps-tree-code", d.code));
           item.addEventListener("click", () => { state.docSelectedId = d.id; state.docMode = "read"; renderAll(); });
-          left.append(item);
+          tree.append(item);
         });
-        cols.append(left);
+        cols.append(tree);
 
         const right = el("div", "dps-card dps-doc-card");
         const doc = B().docs.find((x) => x.id === state.docSelectedId);
-        if (!doc) {
-          right.append(el("div", "dps-empty", "在左侧文档树选择一篇查看"));
-          cols.append(right);
-          container.append(cols);
-          return;
-        }
-        if (state.docMode === "edit") { renderDocEdit(right, doc); }
-        else if (state.docMode === "history") { renderDocHistory(right, doc); }
-        else { renderDocRead(right, doc); }
+        if (!doc) right.append(el("div", "dps-empty", "在文档列表中选择一篇文档查看"));
+        else if (state.docMode === "edit") renderDocEdit(right, doc);
+        else if (state.docMode === "history") renderDocHistory(right, doc);
+        else renderDocRead(right, doc);
         cols.append(right);
         container.append(cols);
         bindXref(container);
       }
-
-      // 大纲 chip 点击：滚到章节并高亮一下（系统开启「减弱动态效果」时直接跳转）
+      // 目录项点击：滚到章节并高亮一下（系统开启「减弱动态效果」时直接跳转）
       function jumpToSection(h2) {
         const smooth = !window.matchMedia || !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         h2.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
@@ -1681,73 +2754,91 @@ window.__ModuleLoader__.load({
         void h2.offsetWidth; // 强制回流，重复点击同一章也能重新触发高亮
         h2.classList.add("flash");
       }
+      // 文档列表按钮：宽屏有左侧文档树时隐藏，阅读区较窄时由它弹出菜单切换文档
+      function docPickerButton(current) {
+        const picker = btn("", "dps-btn dps-btn-sm dps-doc-switch", null, "file");
+        picker.append(el("span", "", "文档列表"), el("span", "dps-doc-count", String(B().docs.length)), icon("chevron", "dps-doc-chev"));
+        picker.title = "切换文档";
+        picker.setAttribute("aria-haspopup", "menu");
+        picker.setAttribute("aria-expanded", "false");
+        picker.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const items = [{ heading: `切换文档 · ${B().docs.length} 篇` }];
+          docTree().forEach(({ d }) => {
+            items.push({
+              doc: { code: d.code, title: d.title, isOverview: !!d.isOverview, active: d.id === current.id },
+              onClick: () => {
+                if (d.id === current.id) return;
+                state.docSelectedId = d.id;
+                state.docMode = "read";
+                renderAll();
+              }
+            });
+          });
+          openPopMenu(picker, items);
+        });
+        return picker;
+      }
+      // 目录按钮：用单行入口 + 弹出章节列表替代铺开的 chip 云，避免长标题把正文挤到屏幕外
+      function docTocButton(heads) {
+        const toc = btn("", "dps-btn dps-btn-sm dps-doc-toc-btn", null, "list");
+        toc.append(el("span", "", "目录"), el("span", "dps-doc-count", String(heads.length)), icon("chevron", "dps-doc-chev"));
+        toc.title = `本文目录（${heads.length} 节）`;
+        toc.setAttribute("aria-haspopup", "menu");
+        toc.setAttribute("aria-expanded", "false");
+        toc.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openPopMenu(toc, [
+            { heading: `本文目录 · ${heads.length} 节` },
+            ...heads.map((h2, i) => ({
+              toc: true, index: i + 1, label: h2.textContent,
+              onClick: () => jumpToSection(h2)
+            }))
+          ]);
+        });
+        return toc;
+      }
       function renderDocRead(right, doc) {
-        // 头部：图标 + 编号 / 状态 / 版本 + 标题 + 大纲
-        const hero = el("div", "dps-doc-hero");
-        const tile = el("div", "dps-doc-icon" + (doc.isOverview ? " dps-ov" : ""));
-        tile.append(icon(doc.isOverview ? "overview" : "file"));
-        const copy = el("div", "dps-doc-copy");
-        const eyebrow = el("div", "dps-doc-eyebrow");
-        eyebrow.append(el("span", "dps-code-chip", doc.code), badge(L.doc[doc.status], doc.status));
-        eyebrow.append(el("span", "", "更新 " + fmtTime(doc.updatedAt) + " · v" + doc.version));
-        copy.append(eyebrow, el("h2", "dps-doc-title", doc.title));
-        hero.append(tile, copy);
-        right.append(hero);
         const view = el("div", "dps-doc-view dps-doc-paper");
         view.innerHTML = doc.content ? mdToHtml(doc.content, { hints: true }) : "";
         // 正文首个一级标题与文档标题相同 → 不重复显示（标题已在头部）
         const firstH1 = view.firstElementChild;
         if (firstH1 && firstH1.tagName === "H1" && firstH1.textContent.trim() === String(doc.title).trim()) firstH1.remove();
-        // 大纲：二级标题列成 chips（最多 8 个）
         const heads = [...view.querySelectorAll("h2")];
-        if (heads.length) {
-          const outline = el("nav", "dps-doc-outline");
-          outline.setAttribute("aria-label", "本文大纲");
-          const label = el("span", "dps-doc-outline-label");
-          label.append(icon("list"), "大纲");
-          outline.append(label);
-          heads.slice(0, 8).forEach((h2, i) => {
-            const chip = el("button", "dps-doc-ol");
-            chip.type = "button";
-            chip.title = "跳到「" + h2.textContent + "」";
-            chip.append(el("i", "", String(i + 1).padStart(2, "0")), h2.textContent);
-            chip.addEventListener("click", () => jumpToSection(h2));
-            outline.append(chip);
-          });
-          if (heads.length > 8) outline.append(el("span", "dps-muted", "+" + (heads.length - 8)));
-          copy.append(outline);
-        }
-        right.append(view);
-        if (!doc.content) {
-          const empty = el("div", "dps-empty");
-          empty.append(el("strong", "", "还是一篇空文档"), el("div", "", "正文由 agent 在沟通后总结写入：和 agent 聊聊文档内容，由它起草并保存。"));
-          const cta = el("div", "dps-empty-cta");
-          cta.append(btn("和 agent 沟通撰写", "ai", () => startDocSession(doc), "sparkles"));
-          cta.append(btn("编辑信息", "", () => { state.docMode = "edit"; renderAll(); }, "edit"));
-          empty.append(cta);
-          view.append(empty);
-        }
-        const actions = el("div", "dps-dialog-actions dps-doc-foot");
-        actions.append(el("span", "dps-spacer"));
-        if (doc.content) {
-          const aiBtn = btn("和 agent 沟通修改", "ai", () => startDocSession(doc), "sparkles");
-          aiBtn.title = `在绑定工作区新建文档会话：和 agent 沟通后由它总结修改 ${doc.code} 正文（自动留版）`;
-          actions.append(aiBtn);
-        }
-        actions.append(
-          btn("编辑信息", "", () => { state.docMode = "edit"; renderAll(); }, "edit"),
-          btn("历史版本", "", () => { state.docMode = "history"; renderAll(); }, "history")
-        );
-        if (!doc.isOverview) {
-          actions.append(btn("删除", "danger", () => {
-            confirmModal("删除文档", `确认删除文档 ${doc.code}「${doc.title}」及其子文档？`, () => {
-              rpc("doc.delete", { id: doc.id }).then(() => { state.docSelectedId = null; closeDrawer(); reloadBundle().then(renderAll); toast("文档已删除"); });
-            }, true, "删除");
-          }, "trash"));
-        }
-        right.append(actions);
-      }
 
+        const head = el("div", "dps-doc-head");
+        const copy = el("div", "dps-doc-copy");
+        const eyebrow = el("div", "dps-doc-eyebrow");
+        eyebrow.append(el("span", "dps-code-chip", doc.code), badge(L.doc[doc.status], doc.status), el("span", "", `更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`));
+        copy.append(el("h2", "dps-doc-title", doc.title), eyebrow);
+        const acts = el("div", "dps-actions-cell dps-doc-acts");
+        if (B().docs.length) acts.append(docPickerButton(doc));
+        if (heads.length) acts.append(docTocButton(heads));
+        const aiBtn = btn(doc.content ? "和 agent 沟通修改" : "和 agent 沟通撰写", "ai dps-btn-sm", () => pickDocsForSession(doc), "sparkles");
+        aiBtn.title = `选择一篇或多篇文档，在绑定工作区新建文档会话：和 agent 沟通后由它总结写入所选文档正文（自动留版）`;
+        acts.append(aiBtn);
+        const menu = [
+          { label: "编辑信息", icon: "edit", onClick: () => { state.docMode = "edit"; renderAll(); } },
+          { label: "历史版本", icon: "history", onClick: () => { state.docMode = "history"; renderAll(); } }
+        ];
+        if (!doc.isOverview) {
+          menu.push({ sep: true }, {
+            label: "删除文档", icon: "trash", danger: true, onClick: () => {
+              confirmModal("删除文档", `确认删除文档 ${doc.code}「${doc.title}」？`, () => {
+                rpc("doc.delete", { id: doc.id }).then(() => { state.docSelectedId = null; closeDrawer(); reloadBundle().then(renderAll); toast("文档已删除"); });
+              }, true, "删除");
+            }
+          });
+        }
+        acts.append(rowMenuBtn(menu, "更多操作"));
+        head.append(copy, acts);
+        right.append(head, view);
+        if (!doc.content) {
+          view.append(emptyState("还是一篇空文档", "正文由 agent 在沟通后总结写入：和 agent 聊聊文档内容，由它起草并保存。", [
+            btn("和 agent 沟通撰写", "ai", () => pickDocsForSession(doc), "sparkles")
+          ]));
+        }
+      }
       // 编辑态只改文档基本信息；正文由 agent 在会话中总结写入（不提供手写 textarea）
       function renderDocEdit(right, doc) {
         const meta = el("div", "dps-meta-line");
@@ -1766,7 +2857,7 @@ window.__ModuleLoader__.load({
         const note = el("div", "dps-doc-ai-note");
         note.append(icon("sparkles"), el("span", "", "正文不支持直接手写：和 agent 沟通后由它总结写入并自动留版"));
         note.append(el("span", "dps-spacer"));
-        note.append(btn(doc.content ? "和 agent 沟通修改" : "和 agent 沟通撰写", "ai dps-btn-sm", () => startDocSession(doc), "sparkles"));
+        note.append(btn(doc.content ? "和 agent 沟通修改" : "和 agent 沟通撰写", "ai dps-btn-sm", () => pickDocsForSession(doc), "sparkles"));
         const preview = el("div", "dps-doc-view dps-doc-paper dps-doc-ro");
         if (doc.content) {
           preview.innerHTML = mdToHtml(doc.content, { hints: true });
@@ -1977,8 +3068,8 @@ window.__ModuleLoader__.load({
         h2.append(el("h3", "", "已定稿需求"), el("small", "", "变更会自动记录并同步文档（留版）；只有已定稿需求可以拆任务"));
         c2.append(h2);
         if (unsplitted.length) {
-          const goBreak = btn(unsplitted.length > 1 ? `批量拆成任务 (${unsplitted.length})` : "拆成任务", "ai dps-btn-sm", () => startBreakdownSession({ requirementCodes: unsplitted.map((r) => r.code) }), "sparkles");
-          goBreak.title = "发起拆分会话，让 agent 为未拆的已定稿需求建立功能模块任务";
+          const goBreak = btn(unsplitted.length > 1 ? `批量拆成任务 (${unsplitted.length})` : "拆成任务", "ai dps-btn-sm", () => splitInSessionHint(), "sparkles");
+          goBreak.title = "请在会话中让 agent 拆分任务（结果仍需人工审批）";
           c2.append(flowRow(`还有 ${unsplitted.length} 条已定稿需求未拆成任务，一键交给 agent 拆解为功能模块任务`, goBreak));
           c2.lastChild.style.marginBottom = "10px";
         }
@@ -2057,8 +3148,8 @@ window.__ModuleLoader__.load({
           } else {
             const count = reqTaskCount(r.id);
             if (!count) {
-              const split = btn("拆成任务", "dps-btn-sm ai", () => startBreakdownSession({ requirementCodes: [r.code] }), "sparkles");
-              split.title = `发起拆分会话，让 agent 为 ${r.code} 拆出功能模块任务（前后端一起）`;
+              const split = btn("拆成任务", "dps-btn-sm ai", () => splitInSessionHint(), "sparkles");
+              split.title = `请在会话中让 agent 为 ${r.code} 拆分任务（结果仍需人工审批）`;
               acts.append(split);
             } else {
               const goTasks = el("button", "dps-link-chip", `${count} 个任务`);
@@ -2069,7 +3160,7 @@ window.__ModuleLoader__.load({
               acts.append(goTasks);
             }
             const menuItems = [
-              ...(count ? [{ label: "补充拆任务", icon: "sparkles", onClick: () => startBreakdownSession({ requirementCodes: [r.code] }) }] : []),
+              ...(count ? [{ label: "补充拆任务", icon: "sparkles", onClick: () => splitInSessionHint() }] : []),
               { label: "变更 / 编辑", icon: "edit", onClick: () => requirementForm(r) },
               { label: "打回…", icon: "undo", danger: true, onClick: () => rejectForm(r) },
               { sep: true },
@@ -2380,7 +3471,7 @@ window.__ModuleLoader__.load({
         search.style.minWidth = "150px";
         search.addEventListener("input", () => {
           state.taskFilterQ = search.value;
-          renderMain();
+          renderAll();
           // 重绘后恢复搜索框焦点与光标位置
           const next = mainEl.querySelector(".dps-task-search");
           if (next) {
@@ -2417,14 +3508,14 @@ window.__ModuleLoader__.load({
             chip.title = on ? "点击取消选择" : "点击选择";
             chip.addEventListener("click", () => {
               if (on) state.breakdownOff.add(r.id); else state.breakdownOff.delete(r.id);
-              renderMain();
+              renderAll();
             });
             chips.append(chip);
           });
           const chosen = pending.filter((r) => !state.breakdownOff.has(r.id));
-          const go = btn("拆成任务", "ai dps-btn-sm", () => startBreakdownSession({ requirementCodes: chosen.map((r) => r.code) }), "sparkles");
+          const go = btn("拆成任务", "ai dps-btn-sm", () => splitInSessionHint(), "sparkles");
           go.disabled = !chosen.length;
-          go.title = "发起拆分会话：为每个功能模块建一个顶层任务（前后端一起），大任务再按步骤拆子任务";
+          go.title = "请在会话中让 agent 拆分任务（结果仍需人工审批）";
           card.append(flowRow(pending.length + " 条已定稿需求待拆成功能模块任务（点需求可取消选择）", go, chips));
         }
         return card;
@@ -2560,7 +3651,7 @@ window.__ModuleLoader__.load({
               menuItems.push({ label: "执行会话", icon: "sparkles", onClick: () => startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }) });
             }
             if (task.level < 3) {
-              menuItems.push({ label: "拆子任务", icon: "sparkles", onClick: () => startBreakdownSession({ taskCodes: [task.code] }) });
+              menuItems.push({ label: "拆子任务", icon: "sparkles", onClick: () => splitInSessionHint() });
             }
             if (task.status !== "doing" && !children.length) {
               menuItems.push({ label: "审核未提交代码", icon: "review", onClick: () => startReview(task, "working-tree") });
@@ -2615,11 +3706,9 @@ window.__ModuleLoader__.load({
         }
         return acts;
       }
-      // 任务变更后的阶段/项目推进提示（只提示、一键确认；不自动改状态）
+      // 任务变更后的状态提示（只提示，不自动改状态）
       function afterTaskMutation(data) {
         if (!data) return;
-        if (data.phaseReady) toast(`阶段「${data.phaseName}」的顶层任务已全部完成 → 到「阶段」页标记完成`);
-        if (data.projectReady) toast("所有阶段已完成 → 可把项目转入维护阶段");
         if (data.statusHint) toast(data.statusHint);
       }
       // 发起审核：先落库（REV 记录 + 变更集快照），再新建独立审核会话（不复用任务会话）
@@ -2887,8 +3976,8 @@ window.__ModuleLoader__.load({
             subActs.style.justifyContent = "flex-start";
             subActs.style.marginTop = "8px";
             if (activeTask) {
-              const splitBtn = btn("拆子任务", "dps-btn-sm ai", () => { closeDrawer(); startBreakdownSession({ taskCodes: [task.code] }); }, "sparkles");
-              splitBtn.title = "发起拆分会话，让 agent 按步骤拆出子任务";
+              const splitBtn = btn("拆子任务", "dps-btn-sm ai", () => { closeDrawer(); splitInSessionHint(); }, "sparkles");
+              splitBtn.title = "请在会话中让 agent 拆分任务（结果仍需人工审批）";
               subActs.append(splitBtn);
             }
             subActs.append(btn("手动添加子任务", "dps-btn-sm", () => { closeDrawer(); taskForm(task); }, "plus"));
@@ -2972,85 +4061,52 @@ window.__ModuleLoader__.load({
         }, true);
       }
 
-      // ---- Tab：④ 审核验收（先落库 → agent 分析 → 自动联动；验收 / 打回 / 忽略 / 采纳规范为人的动作） ----
-      function renderReviews(container) {
-        const reviews = B().reviews || [];
-        const selected = reviews.find((r) => r.id === state.selectedReviewId) || reviews[0] || null;
-        const card = el("div", "dps-card");
-        const head = el("div", "dps-card-head");
-        head.append(el("h3", "", "审核记录"), el("small", "", "先落库再由 agent 分析，结论自动写回任务状态与描述；最终验收通过由人确认"));
-        const acts = el("div", "dps-actions-cell");
-        acts.append(btn("按会话记录审核", "dps-btn-sm", () => pickSessionsForReview(null), "sessions"));
-        acts.append(btn("审核未提交代码", "primary dps-btn-sm", () => pickTaskForReview("选择要审核的任务（当前未提交代码）", (t) => startReview(t, "working-tree")), "review"));
-        head.append(acts);
-        card.append(head);
+      // ---- Tab：审核（先落库 → agent 分析 → 自动联动；验收 / 打回 / 忽略意见由人裁决） ----
+      function renderReviews(container, headSlot) {
+        headSlot.append(pageHead("审核", "任务结束后发起审核：先落库，再新建独立审核会话；结论留在本页，由人验收或打回", [
+          btn("按会话记录审核", "", () => pickSessionsForReview(null), "sessions"),
+          btn("审核未提交代码", "primary", () => pickTaskForReview("选择要审核的任务（当前未提交代码）", (t) => startReview(t, "working-tree")), "review")
+        ]));
+        const reviews = (B().reviews || []).slice().sort((a, b) => String(b.startedAt || "").localeCompare(String(a.startedAt || "")));
         if (!reviews.length) {
-          const empty = el("div", "dps-empty");
-          empty.append(
-            el("strong", "", "还没有审核记录"),
-            el("div", "", "可在任务行「审核」或点右上角发起审核，落库后一键启动审核会话让 agent 分析。")
-          );
-          const cta = el("div", "dps-empty-cta");
-          cta.append(btn("前往任务执行", "dps-btn-sm", () => goTab("tasks"), null, "arrow"));
-          empty.append(cta);
-          card.append(empty);
-        } else {
-          const table = el("table", "dps-table");
-          const thead = el("thead");
-          const hr = el("tr");
-          ["编号", "类型", "对象", "模式", "状态", "问题", "符合度", "时间", "操作"].forEach((x) => hr.append(el("th", "", x)));
-          thead.append(hr);
-          table.append(thead);
-          const tbody = el("tbody");
-          reviews.forEach((rv) => {
-            const isSel = selected && selected.id === rv.id;
-            const tr = el("tr", "row-click" + (isSel ? " row-active" : ""));
-            tr.addEventListener("click", () => { state.selectedReviewId = rv.id; renderAll(); });
-            tr.append(el("td", "", rv.code), el("td", "", L.reviewType[rv.type] || rv.type), el("td", "", rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : "-"));
-            const mTd = el("td"); mTd.append(badge(L.mode[rv.mode] || rv.mode || "-", "mode-" + (rv.mode || "fix"))); tr.append(mTd);
-            const stTd = el("td"); stTd.append(badge(rv.stale ? "已过期" : (L.review[rv.status] || rv.status), rv.stale ? "stale" : rv.status)); tr.append(stTd);
-            const major = (rv.findings || []).filter((f) => ["blocker", "major"].includes(f.severity)).length;
-            tr.append(el("td", "", ["requested", "running"].includes(rv.status) && !rv.stale ? "-" : (major ? `${major} 主要` : "0 主要")));
-            tr.append(el("td", "", rv.conformance ? (L.conformance[rv.conformance] || rv.conformance) : "-"));
-            tr.append(el("td", "dps-nowrap", fmtTime(rv.finishedAt || rv.startedAt)));
-            const actTd = el("td");
-            const rvTask = B().tasks.find((t) => t.id === rv.taskId);
-            const rvActs = el("div", "dps-actions-cell");
-            if (["requested", "running"].includes(rv.status) && !rv.stale) {
-              const goAi = btn("发起审核会话", "dps-btn-sm ai", (e) => {
-                if (e && e.stopPropagation) e.stopPropagation();
-                startSession({ kind: "review", reviewCode: rv.code, taskCode: rv.taskCode || "", toast: `正在新建审核会话（${rv.code}）…` });
-              }, "sparkles");
-              goAi.title = "新建审核会话并预填提示词，交给 agent 分析改动";
-              rvActs.append(goAi);
-            } else if (rv.status === "passed" && rvTask && rvTask.status === "review") {
-              rvActs.append(btn("去验收", "dps-btn-sm accept", () => { state.selectedReviewId = rv.id; renderAll(); }, "check"));
-            } else {
-              rvActs.append(btn(isSel ? "查看中" : "查看", "dps-btn-sm", () => { state.selectedReviewId = rv.id; renderAll(); }));
-            }
-            actTd.append(rvActs);
-            tr.append(actTd);
-            tbody.append(tr);
-          });
-          table.append(tbody);
-          card.append(table);
+          container.append(emptyState("还没有审核记录", "在任务行点「审核」，或用右上角按钮发起审核；落库后一键启动独立审核会话让 agent 分析。", [
+            btn("前往任务页", "", () => goTab("tasks"), null, "arrow")
+          ]));
+          return;
         }
-        container.append(card);
-        if (selected) container.append(reviewDetail(selected));
+        const selected = reviews.find((r) => r.id === state.selectedReviewId) || reviews[0];
+        const cols = el("div", "dps-cols-reviews");
+        const list = el("div", "dps-rv-list");
+        reviews.forEach((rv) => {
+          const item = el("button", "dps-rv-item" + (rv.id === selected.id ? " active" : ""));
+          item.type = "button";
+          const top = el("div", "dps-rv-top");
+          top.append(el("b", "", rv.code), badge(rv.stale ? "已过期" : (L.review[rv.status] || rv.status), rv.stale ? "stale" : rv.status));
+          item.append(
+            top,
+            el("div", "dps-rv-title", rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : "（未关联任务）"),
+            el("div", "dps-rv-meta", `${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`)
+          );
+          item.addEventListener("click", () => { state.selectedReviewId = rv.id; renderAll(); });
+          list.append(item);
+        });
+        cols.append(list, reviewDetail(selected));
+        container.append(cols);
       }
       function reviewDetail(rv) {
-        const card = el("div", "dps-card");
-        const head = el("div", "dps-card-head");
-        head.append(el("h3", "", `${rv.code} · ${L.reviewType[rv.type] || rv.type}`), el("small", "", `对象 ${rv.taskCode ? `${rv.taskCode}「${rv.taskTitle || ""}」` : "-"} · 模式 ${L.mode[rv.mode] || "-"} · 发起 ${fmtTime(rv.startedAt)}${rv.finishedAt ? " · 完成 " + fmtTime(rv.finishedAt) : ""} · 发起方 ${rv.createdBy === "agent" ? "agent" : "人"}`));
-        card.append(head);
+        const card = cardEl(
+          `${rv.code} · ${L.reviewType[rv.type] || rv.type}`,
+          `对象 ${rv.taskCode ? `${rv.taskCode}「${rv.taskTitle || ""}」` : "-"} · 发起 ${fmtTime(rv.startedAt)}${rv.finishedAt ? " · 完成 " + fmtTime(rv.finishedAt) : ""} · 发起方 ${rv.createdBy === "agent" ? "agent" : "人"}`
+        );
         const st = el("div", "dps-meta-line");
         st.append(badge(rv.stale ? "已过期" : (L.review[rv.status] || rv.status), rv.stale ? "stale" : rv.status));
-        if (rv.conformance) st.append(el("span", "", "符合度："), badge(L.conformance[rv.conformance] || rv.conformance, rv.conformance === "yes" ? "st-done" : rv.conformance === "no" ? "rejected" : "draft"));
+        if (rv.conformance) st.append(el("span", "", "符合度"), badge(L.conformance[rv.conformance] || rv.conformance, rv.conformance === "yes" ? "st-done" : rv.conformance === "no" ? "rejected" : "draft"));
         if (["requested", "running"].includes(rv.status) && !rv.stale) st.append(el("span", "dps-muted", "等待 agent 分析（/pm review " + rv.code + "）"));
         card.append(st);
+
         // 变更集快照（Host 侧只读 git：HEAD / 文件 / +/- / diff 哈希）
         const cs = rv.changeSet || {};
-        const box = el("div", "dps-handoff");
+        const box = el("div", "dps-box");
         const hd = el("div", "dps-handoff-head");
         hd.append(el("b", "", "变更集快照"));
         if (cs.available) hd.append(el("span", "dps-code", "HEAD " + cs.head), el("span", "dps-code", "diff " + cs.diffHash), el("span", "", cs.stat || ""));
@@ -3060,30 +4116,32 @@ window.__ModuleLoader__.load({
           const fl = el("div", "dps-files");
           cs.files.forEach((f) => {
             const s = el("span", "dps-file", `${f.status} ${f.path} `);
-            const add = el("b", "", "+" + f.add); const del = el("i", "", " −" + f.del);
-            s.append(add, del);
+            s.append(el("b", "", "+" + f.add), el("i", "", " −" + f.del));
             fl.append(s);
           });
           box.append(fl);
         }
         card.append(box);
-        const copyCmdBtn = () => btn("复制 /pm 指令", "dps-btn-sm", () => {
+
+        const copyCmd = () => {
           const text = `/pm review ${rv.code}`;
           if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast("已复制：" + text)).catch(() => toast(text));
           else toast(text);
-        });
+        };
         if (["requested", "running"].includes(rv.status) && !rv.stale) {
           const rvActs = el("div", "dps-dialog-actions");
           rvActs.style.justifyContent = "flex-start";
           rvActs.style.marginTop = "10px";
           const goAi = btn("发起审核会话", "ai", () => startSession({ kind: "review", reviewCode: rv.code, taskCode: rv.taskCode || "", toast: `正在新建审核会话（${rv.code}）…` }), "sparkles");
           goAi.title = "在绑定工作区新建审核会话并预填 review.md 提示词";
-          rvActs.append(goAi, copyCmdBtn(), el("span", "dps-muted", "发送后 agent 会按五维清单分析并自动写回结论"));
+          rvActs.append(goAi, btn("复制 /pm 指令", "", copyCmd), el("span", "dps-muted", "发送后 agent 会按五维清单分析并自动写回结论"));
           card.append(rvActs);
           return card;
         }
+
         if (rv.summary) {
           const s = el("div", "dps-callout " + (rv.status === "passed" ? "ok" : "warn"));
+          s.style.marginTop = "10px";
           s.append(el("b", "", rv.status === "passed" ? "审核通过：任务进入 / 保持待验收，等待你验收" : "审核不通过：任务已自动打回进行中，审核意见已写入任务描述"));
           s.append(el("div", "", rv.summary));
           card.append(s);
@@ -3093,40 +4151,48 @@ window.__ModuleLoader__.load({
         card.append(el("div", "dps-sub", "五维审核结果" + (findings.length ? "" : "（报告未包含 findings）")));
         DIMS.forEach(([dim, label]) => {
           const fs = findings.filter((f) => dimOf(f.category) === dim);
-          const row = el("div", "dps-finding");
-          row.append(el("div", "", fs.length ? String(fs.length) : "✓"), el("div", "dps-f-title", label));
-          const rt = el("div");
-          fs.forEach((f) => rt.append(findingRow(rv, f)));
-          if (!fs.length) rt.append(el("div", "dps-f-detail", "未发现问题"));
-          row.append(rt);
+          const row = el("div", "dps-finding" + (fs.length ? " has" : ""));
+          const body = el("div");
+          body.append(el("div", "dps-f-title", label));
+          fs.forEach((f) => body.append(findingRow(rv, f)));
+          if (!fs.length) body.append(el("div", "dps-f-detail", "未发现问题"));
+          row.append(el("span", "dps-finding-count", fs.length ? String(fs.length) : "✓"), body);
           card.append(row);
         });
         // 会话要求逐条核对（按会话审核）
         if ((rv.expectations || []).length) {
           card.append(el("div", "dps-sub", "会话要求逐条核对"));
+          const wrap = el("div", "dps-table-wrap");
           const table = el("table", "dps-table");
+          const thead = el("thead");
           const hr = el("tr");
           ["要求", "来源", "状态", "证据 / 说明"].forEach((x) => hr.append(el("th", "", x)));
-          table.append(hr);
+          thead.append(hr);
+          table.append(thead);
+          const tbody = el("tbody");
           rv.expectations.forEach((e) => {
             const tr = el("tr");
             tr.append(el("td", "", e.text));
             const src = e.source || {};
             const s = B().sessions.find((x) => x.sessionId === src.sessionId);
             tr.append(el("td", "", s ? `${s.title} · ${src.role === "assistant" ? "助手" : "用户"}` : (src.sessionId || "-")));
-            const stTd = el("td"); stTd.append(badge(L.exp[e.status] || e.status, e.status === "met" ? "st-done" : e.status === "unmet" ? "rejected" : "draft")); tr.append(stTd);
-            tr.append(el("td", "", e.evidence || "-"));
-            table.append(tr);
+            const stTd = el("td");
+            stTd.append(badge(L.exp[e.status] || e.status, e.status === "met" ? "st-done" : e.status === "unmet" ? "rejected" : "draft"));
+            tr.append(stTd, el("td", "", e.evidence || "-"));
+            tbody.append(tr);
           });
-          card.append(table);
+          table.append(tbody);
+          wrap.append(table);
+          card.append(wrap);
         }
         // 规范沉淀建议
         if ((rv.specSuggestions || []).length) {
           card.append(el("div", "dps-sub", "规范沉淀建议（避免重复问题）"));
           rv.specSuggestions.forEach((sg, i) => {
-            const row = el("div", "dps-handoff");
+            const row = el("div", "dps-box");
             const h = el("div", "dps-handoff-head");
             h.append(el("b", "", sg.title), badge(L.specCat[sg.category] || sg.category));
+            h.append(el("span", "dps-spacer"));
             h.append(sg.applied ? badge("已采纳", "st-done") : btn("采纳为规范", "dps-btn-sm accept", () => decide(rv, "apply_spec", { suggestionIndex: i }), "check"));
             row.append(h, el("div", "dps-handoff-body", sg.content));
             card.append(row);
@@ -3141,10 +4207,10 @@ window.__ModuleLoader__.load({
             card.append(r);
           });
         }
-        // 人的动作：绿色验收通过 / 谨慎打回 / 关闭 / 复制指令
+        // 人的动作：验收通过 / 打回；关闭与复制指令收进 ⋯ 菜单
         const task = B().tasks.find((t) => t.id === rv.taskId);
         const actions = el("div", "dps-dialog-actions");
-        actions.style.marginTop = "10px";
+        actions.style.marginTop = "14px";
         if (rv.status === "passed" && task && task.status === "review") {
           actions.append(btn("验收通过（任务 → 已完成）", "accept", () => decide(rv, "accept"), "check"));
         }
@@ -3155,14 +4221,12 @@ window.__ModuleLoader__.load({
             submitCls: "danger-solid",
             fields: [{ key: "note", label: "打回意见（写入任务交接）", type: "textarea" }],
             onSubmit: (v) => rpc("review.decide", { id: rv.id, action: "reject", note: v.note }).then((res) => { toast("已打回，任务回到进行中"); state.selectedReviewId = rv.id; return reloadBundle().then(renderAll).then(() => afterTaskMutation(res)); })
-          }), "undo"));
+          })));
         }
-        if (rv.status !== "closed") actions.append(btn("关闭审核记录", "", () => decide(rv, "close")));
-        actions.append(btn("复制 /pm 指令", "", () => {
-          const text = `/pm review ${rv.code}`;
-          if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast("已复制：" + text)).catch(() => toast(text));
-          else toast(text);
-        }));
+        actions.append(el("span", "dps-spacer"));
+        const more = [{ label: "复制 /pm 指令", icon: "file", onClick: copyCmd }];
+        if (rv.status !== "closed") more.push({ label: "关闭审核记录", icon: "check", onClick: () => decide(rv, "close") });
+        actions.append(rowMenuBtn(more, "更多操作"));
         card.append(actions);
         return card;
       }
@@ -3222,70 +4286,59 @@ window.__ModuleLoader__.load({
       }
 
       // ---- Tab：会话（项目 ↔ DSH 会话记录） ----
-      function renderSessions(container) {
-        const card = el("div", "dps-card");
-        const head = el("div", "dps-card-head");
-        head.append(el("h3", "", "关联会话记录"), el("small", "", "勾选会话可发起「按会话审核」；模式（设计 / 修复）可点击徽标切换"));
-        const headActs = el("div", "dps-actions-cell");
-        const reviewSelBtn = btn("按所选会话审核", "dps-btn-sm", () => {
+      function renderSessions(container, headSlot) {
+        const sessions = B().sessions || [];
+        const reviewSelBtn = btn("按所选会话审核", "", () => {
           if (!state.selectedSessions.length) return;
           pickTaskForReview(`选择要审核的任务（对照所选 ${state.selectedSessions.length} 个会话）`, (t) => startReview(t, "sessions", state.selectedSessions.slice()));
         }, "review");
         const syncReviewSelBtn = () => {
           const n = state.selectedSessions.length;
           reviewSelBtn.disabled = n === 0;
-          reviewSelBtn.className = "dps-btn dps-btn-sm" + (n ? " primary" : "");
+          reviewSelBtn.className = "dps-btn" + (n ? " primary" : "");
           reviewSelBtn.title = n ? `按已勾选的 ${n} 个会话核对改动` : "先勾选下方会话记录";
           const span = reviewSelBtn.querySelector("span");
           if (span) span.textContent = n ? `按所选会话审核 (${n})` : "按所选会话审核";
         };
         syncReviewSelBtn();
-        headActs.append(reviewSelBtn);
-        const generic = btn("新建会话", "ai dps-btn-sm", () => startSession({ kind: "custom", toast: "正在新建会话…" }), "sparkles");
-        generic.title = "按项目上下文新建会话：agent 先 pm_get_context，再按你的诉求工作";
-        headActs.append(generic);
-        head.append(headActs);
-        card.append(head);
-        const sessions = B().sessions || [];
+        headSlot.append(pageHead("会话", "项目关联的会话纪要；勾选后可按所选会话发起审核", [
+          reviewSelBtn,
+          btn("新建会话", "ai", () => startSession({ kind: "custom", toast: "正在新建会话…" }), "sparkles")
+        ]));
+
         if (!sessions.length) {
-          const empty = el("div", "dps-empty");
-          empty.append(el("strong", "", "还没有关联会话"),
-            el("div", "", "可在文档 / 任务 / 审核页一键发起会话，或在对话中由 agent 自动登记，也可从下方本机工作区最近会话中关联。"));
-          const cta = el("div", "dps-empty-cta");
-          cta.append(btn("新建会话", "dps-btn-sm", () => startSession({ kind: "custom", toast: "正在新建会话…" }), "sparkles"));
-          empty.append(cta);
-          card.append(empty);
+          container.append(emptyState("还没有关联会话", "可在文档 / 任务 / 审核页一键发起会话，或在对话中由 agent 自动登记，也可从下方本机工作区最近会话中关联。", [
+            btn("新建会话", "ai", () => startSession({ kind: "custom", toast: "正在新建会话…" }), "sparkles")
+          ]));
         }
         sessions.forEach((s) => {
-          const row = el("div", "dps-handoff");
-          row.style.marginBottom = "8px";
-          const headRow = el("div", "dps-handoff-head");
+          const card = el("div", "dps-card dps-sess");
+          const headRow = el("div", "dps-sess-head");
           // 多选（按会话审核）+ 模式徽标（点击切换）
-          const sel = el("input"); sel.type = "checkbox"; sel.checked = state.selectedSessions.includes(s.sessionId);
+          const sel = el("input");
+          sel.type = "checkbox";
+          sel.checked = state.selectedSessions.includes(s.sessionId);
           sel.title = "勾选后可「按所选会话审核」";
+          sel.setAttribute("aria-label", `勾选会话「${s.title}」`);
           sel.addEventListener("change", () => {
             if (sel.checked) { if (!state.selectedSessions.includes(s.sessionId)) state.selectedSessions.push(s.sessionId); }
             else state.selectedSessions = state.selectedSessions.filter((x) => x !== s.sessionId);
             syncReviewSelBtn();
           });
-          headRow.append(sel);
-          headRow.append(el("b", "", s.title));
+          headRow.append(sel, el("b", "", s.title));
           const modeBadge = badge(L.mode[s.mode] || "模式未记录", s.mode ? "mode-" + s.mode : "");
           modeBadge.title = "点击切换设计 / 修复模式";
           modeBadge.style.cursor = "pointer";
           modeBadge.addEventListener("click", () => rpc("session.mode", { sessionId: s.sessionId, projectId: B().project.id, mode: s.mode === "design" ? "fix" : "design", title: s.title }).then((d) => { toast(`会话「${s.title}」模式 → ${L.mode[d.session.mode]}`); reloadBundle().then(renderAll); }).catch((e) => toast(e.message, true)));
-          headRow.append(modeBadge);
-          headRow.append(el("span", "", fmtTime(s.linkedAt)));
-          if (s.deviceName) headRow.append(el("span", "", "设备 " + s.deviceName));
+          headRow.append(modeBadge, el("span", "dps-muted", fmtTime(s.linkedAt)));
+          if (s.deviceName) headRow.append(el("span", "dps-muted", "设备 " + s.deviceName));
           const sid = el("span", "dps-code", String(s.sessionId).slice(0, 18) + (String(s.sessionId).length > 18 ? "…" : ""));
           sid.title = s.sessionId + "（点击复制完整 id）";
           sid.style.cursor = "pointer";
           sid.addEventListener("click", () => {
             navigator.clipboard?.writeText(String(s.sessionId)).then(() => toast("会话 id 已复制")).catch(() => {});
           });
-          headRow.append(sid);
-          headRow.append(el("span", "dps-spacer"));
-          headRow.append(rowMenuBtn([
+          headRow.append(sid, el("span", "dps-spacer"), rowMenuBtn([
             {
               label: "移除关联", icon: "trash", danger: true, onClick: () => {
                 confirmModal("移除会话记录", `确认移除「${s.title}」？只移除关联，不影响会话本身。`, () => {
@@ -3294,61 +4347,66 @@ window.__ModuleLoader__.load({
               }
             }
           ], `更多操作（${s.title}）`));
-          row.append(headRow);
-          const body = el("div", "dps-doc-view");
-          body.innerHTML = s.summary ? mdToHtml(s.summary) : "";
-          row.append(body);
-          if (s.decisions) {
-            row.append(el("div", "dps-sub", "关键决策"));
-            const d = el("div", "dps-doc-view");
-            d.innerHTML = mdToHtml(s.decisions);
-            row.append(d);
+          card.append(headRow);
+          if (s.summary) {
+            const body = el("div", "dps-doc-view");
+            body.innerHTML = mdToHtml(s.summary);
+            card.append(body);
           }
-          if (s.outputs) {
-            row.append(el("div", "dps-sub", "产出 / 下一步"));
-            const o = el("div", "dps-doc-view");
-            o.innerHTML = mdToHtml(s.outputs);
-            row.append(o);
+          if (s.decisions || s.outputs) {
+            const details = el("details", "dps-details");
+            details.append(el("summary", "", "关键决策与产出"));
+            if (s.decisions) {
+              details.append(el("div", "dps-sub", "关键决策"));
+              const d = el("div", "dps-doc-view");
+              d.innerHTML = mdToHtml(s.decisions);
+              details.append(d);
+            }
+            if (s.outputs) {
+              details.append(el("div", "dps-sub", "产出 / 下一步"));
+              const o = el("div", "dps-doc-view");
+              o.innerHTML = mdToHtml(s.outputs);
+              details.append(o);
+            }
+            card.append(details);
           }
-          // 要求清单（按会话审核的依据）+ 关联审核
+          // 要求清单（按会话审核的依据）+ 关联审核 + 引用
           if (Array.isArray(s.expectations) && s.expectations.length) {
             const ex = el("div", "dps-meta-line");
-            ex.append(el("span", "", "要求清单："));
+            ex.style.marginTop = "8px";
+            ex.append(el("span", "", "要求清单"));
             s.expectations.forEach((x) => ex.append(el("span", "dps-tag", x)));
-            row.append(ex);
+            card.append(ex);
           }
           if (Array.isArray(s.reviewRefs) && s.reviewRefs.length) {
             const rr = el("div", "dps-meta-line");
-            rr.append(el("span", "", "关联审核："));
+            rr.append(el("span", "", "关联审核"));
             s.reviewRefs.forEach((code) => {
               const b = badge(code, "confirmed");
               b.style.cursor = "pointer";
               b.addEventListener("click", () => { const rv = (B().reviews || []).find((x) => x.code === code); if (rv) { state.selectedReviewId = rv.id; goTab("reviews"); } });
               rr.append(b);
             });
-            row.append(rr);
+            card.append(rr);
           }
           if (Array.isArray(s.refs) && s.refs.length) {
             const refs = el("div", "dps-meta-line");
-            refs.append(el("span", "", "引用："));
+            refs.append(el("span", "", "引用"));
             s.refs.forEach((code) => {
               const b = el("span", "dps-xref", code);
               b.setAttribute("data-code", code);
               refs.append(b);
             });
-            row.append(refs);
+            card.append(refs);
           }
-          card.append(row);
+          container.append(card);
         });
-        container.append(card);
 
         // 本机工作区最近会话（未关联的弱关联列表，异步填充）
         const binding = state.bindings.find((b) => b.projectId === B().project.id && b.deviceName === state.deviceName);
-        const wsCard = el("div", "dps-card");
-        const wsHead = el("div", "dps-card-head");
-        wsHead.append(el("h3", "", "本机工作区最近会话"), el("small", "", "未关联的会话点「关联纪要」登记为项目的会话记录"));
-        wsCard.append(wsHead);
-        const wsBody = el("div", "");
+        const wsCard = cardEl("本机工作区最近会话", "未关联的会话点「关联纪要」登记为项目的会话记录");
+        wsCard.style.marginTop = "12px";
+        const wsBody = el("div");
         wsBody.textContent = "加载中…";
         wsCard.append(wsBody);
         container.append(wsCard);
@@ -3358,22 +4416,19 @@ window.__ModuleLoader__.load({
         }
         rpc("workspace.sessions", { dshWorkspaceName: binding.dshWorkspaceName }).then((data) => {
           wsBody.textContent = "";
-          if (!data.available) { wsBody.append(el("div", "dps-empty", data.hint || "会话查询服务不可用")); return; }
-          if (!data.sessions.length) { wsBody.append(el("div", "dps-empty", "该工作区下暂无最近会话")); return; }
+          if (!data.available) { wsBody.append(el("div", "dps-muted", data.hint || "会话查询服务不可用")); return; }
+          if (!data.sessions.length) { wsBody.append(el("div", "dps-muted", "该工作区下暂无最近会话")); return; }
           const linked = new Set(sessions.map((s) => s.sessionId));
           data.sessions.forEach((ws) => {
-            const row = el("div", "dps-handoff");
-            row.style.marginBottom = "6px";
+            const row = el("div", "dps-box");
             const headRow = el("div", "dps-handoff-head");
-            headRow.append(el("b", "", ws.title));
-            headRow.append(el("span", "", fmtTime(ws.createdAt)));
-            headRow.append(el("span", "dps-spacer"));
-            if (linked.has(ws.id)) headRow.append(el("span", "dps-badge st-done", "已关联"));
+            headRow.append(el("b", "", ws.title), el("span", "", fmtTime(ws.createdAt)), el("span", "dps-spacer"));
+            if (linked.has(ws.id)) headRow.append(badge("已关联", "st-done"));
             else headRow.append(btn("关联纪要", "dps-btn-sm", () => linkOneSession(ws)));
             row.append(headRow);
             wsBody.append(row);
           });
-        }).catch((e) => { wsBody.textContent = ""; wsBody.append(el("div", "dps-empty", e.message)); });
+        }).catch((e) => { wsBody.textContent = ""; wsBody.append(el("div", "dps-muted", e.message)); });
         bindXref(container);
       }
 
@@ -3504,19 +4559,10 @@ window.__ModuleLoader__.load({
       }
 
       // ---- Tab：动态 ----
-      function renderActivity(container) {
+      function renderActivity(container, headSlot) {
+        headSlot.append(pageHead("动态", "文档、任务、拆分审批、审核、会话等操作留痕"));
         const card = el("div", "dps-card");
-        const actHead = el("div", "dps-card-head");
-        actHead.append(el("h3", "", "全部动态"));
-        card.append(actHead);
-        const list = el("div", "dps-activity");
-        if (!B().activity.length) list.append(el("div", "dps-empty", "暂无动态"));
-        B().activity.forEach((a) => {
-          const row = el("div", "dps-act");
-          row.append(el("time", "", fmtTime(a.at)), el("span", "", a.summary));
-          list.append(row);
-        });
-        card.append(list);
+        card.append(activityList(B().activity || []));
         container.append(card);
       }
 
@@ -3526,45 +4572,69 @@ window.__ModuleLoader__.load({
         closePopMenu();
         if (!headEl || !mainEl) return;
         headEl.textContent = "";
-        headEl.append(buildHead());
         mainEl.textContent = "";
+        shellEl.classList.toggle("no-side", !state.bundle);
         const section = el("div", "dps-section");
-        if (state.bundle) renderProjectDetail(section);
-        else renderProjectList(section);
-        mainEl.append(section);
-      }
-      function renderMain() {
-        closePopMenu();
-        if (!mainEl) return;
-        mainEl.textContent = "";
-        const section = el("div", "dps-section");
-        if (state.bundle) renderProjectDetail(section);
-        else renderProjectList(section);
+        const headSlot = el("div", "dps-page-slot");
+        const main = el("main", "dps-main");
+        const body = el("div");
+        main.append(body);
+        section.append(headSlot, main);
+        if (state.bundle) {
+          headEl.append(buildSide());
+          renderProjectDetail(body, headSlot);
+        } else {
+          renderProjectList(body, headSlot);
+        }
         mainEl.append(section);
       }
 
       function build() {
         root = el("div", "dps-root");
         root.id = ROOT_ID;
-        const shell = el("div", "dps-shell");
-        headEl = el("div");
-        mainEl = el("main", "dps-main");
+        shellEl = el("div", "dps-shell");
+        headEl = el("div", "dps-side-slot");
+        mainEl = el("div", "dps-body");
         drawer = el("div", "dps-drawer dps-hidden");
         toastWrap = el("div", "dps-toast-wrap");
+        toastWrap.setAttribute("role", "status");
+        toastWrap.setAttribute("aria-live", "polite");
         popMenuEl = el("div", "dps-pop-menu dps-hidden");
         popMenuAnchor = null;
-        shell.append(headEl, mainEl, drawer, toastWrap);
-        root.append(shell, popMenuEl);
+        shellEl.append(headEl, mainEl, drawer, toastWrap);
+        root.append(shellEl, popMenuEl);
         const onDocClick = () => closePopMenu();
-        const onDocKey = (e) => { if (e.key === "Escape") closePopMenu(); };
+        const onDocKey = (e) => {
+          if (e.key === "Escape") {
+            if (popMenuEl && !popMenuEl.classList.contains("dps-hidden")) { closePopMenu(); return; }
+            if (drawer && !drawer.classList.contains("dps-hidden")) { e.preventDefault(); closeDrawer(); }
+            return;
+          }
+          if (e.key !== "Tab" || !drawer || drawer.classList.contains("dps-hidden")) return;
+          const dialog = drawer.querySelector(".dps-dialog");
+          if (!dialog) return;
+          const items = [...dialog.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')]
+            .filter((node) => node.getClientRects().length > 0);
+          if (!items.length) { e.preventDefault(); dialog.focus(); return; }
+          const first = items[0];
+          const last = items[items.length - 1];
+          const active = document.activeElement;
+          if (e.shiftKey && (active === first || active === dialog || !dialog.contains(active))) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && active === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        };
         const onMainScroll = () => closePopMenu();
         document.addEventListener("click", onDocClick);
         document.addEventListener("keydown", onDocKey);
-        mainEl.addEventListener("scroll", onMainScroll, { passive: true });
+        mainEl.addEventListener("scroll", onMainScroll, { capture: true, passive: true });
         disposers.push(() => {
           document.removeEventListener("click", onDocClick);
           document.removeEventListener("keydown", onDocKey);
-          mainEl.removeEventListener("scroll", onMainScroll);
+          mainEl.removeEventListener("scroll", onMainScroll, { capture: true });
         });
       }
 
@@ -3664,6 +4734,36 @@ window.__ModuleLoader__.load({
         });
       } catch (error) {
         console.warn("[dsh-project-sync] host conversation service skipped:", error instanceof Error ? error.message : error);
+      }
+
+      // DSH 输入框 @ 菜单：列出会话所在工作区绑定项目的文档（只返回元数据；引用是逻辑编号，不占用 / 不依赖工作区文件）
+      try {
+        ctx.inject(["inputTriggers"], (scope) => {
+          const inputTriggers = scope.inputTriggers || (typeof scope.get === "function" ? scope.get("inputTriggers") : null);
+          if (!inputTriggers || typeof inputTriggers.registerSource !== "function") return;
+          scope.effect(() => inputTriggers.registerSource(createPmDocRefSource()), "dsh-project-sync: @ doc reference source");
+        });
+      } catch (error) {
+        console.warn("[dsh-project-sync] @ doc reference source skipped:", error instanceof Error ? error.message : error);
+      }
+      // 会话消息里的 [[DOC-xxx]]：注册文本规则 + 自定义节点渲染（文档引用 chip）
+      try {
+        ctx.inject(["uiConversation"], (scope) => {
+          const uiConversation = scope.uiConversation || (typeof scope.get === "function" ? scope.get("uiConversation") : null);
+          if (!uiConversation || !uiConversation.userText || typeof uiConversation.userText.register !== "function") return;
+          scope.effect(() => uiConversation.userText.register(pmDocRefRule), "dsh-project-sync: doc reference user-text rule");
+        });
+      } catch (error) {
+        console.warn("[dsh-project-sync] doc reference user-text rule skipped:", error instanceof Error ? error.message : error);
+      }
+      try {
+        ctx.slots.inject("conversation.user.text.node", () => ctx.slots.register({
+          name: "conversation.user.text.node",
+          key: PM_DOC_REF_RULE_ID,
+          priority: 100
+        }, DocRefChip));
+      } catch (error) {
+        console.warn("[dsh-project-sync] doc reference chat renderer skipped:", error instanceof Error ? error.message : error);
       }
 
       // 主工作区表面：点击侧栏入口后整个主区域渲染本工作台

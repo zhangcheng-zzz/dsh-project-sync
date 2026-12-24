@@ -1,5 +1,5 @@
 // 服务层冒烟（v0.5）：临时数据文件跑通
-//   建项目+绑定 → 固定概览 + 无分类其他文档 → 任务直接执行 → 大任务拆分设计（待审批 → 打回 → 修订 → 批准 → 依赖排队）
+//   建项目+绑定 → 固定概览 + 无分类其他文档 → 任务直接执行 → 会话内大任务拆分（待审批 → 打回 → 修订 → 批准 → 依赖排队）
 //   → 任务结束点审核（新建独立审核会话，不复用任务会话）→ 审核结论 → 验收 → 工具 / 命令 / 迁移 / 定位。
 // 数据文件与工作区注册表（DSH_HOME 固件）均指向临时目录，不触碰本机真实数据。
 // 运行：node scripts/smoke.mjs
@@ -8,7 +8,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createService, registerTools, defaultStore, runPmCommand, SKILLS, PROMPT_SECTION_TEXT } from "../index.js";
+import { createService, registerTools, defaultStore, runPmCommand, SKILLS, PROMPT_SECTION_TEXT, parseResultContent } from "../index.js";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const wsParent = path.dirname(repoRoot);
@@ -63,6 +63,21 @@ bundle = await service.projectOpen({ id: project.id });
 assert.equal(bundle.docs.length, 2);
 assert.equal(bundle.stage.steps[0].done, true);
 ok("概览 + 其他文档，文档步完成");
+// 输入框 @ 文档引用：按会话目录定位绑定项目，只返回元数据（正文仍由 pm_get_doc 读取）
+const docRefs = await service.docReferenceList({ cwd: wsParent });
+assert.equal(docRefs.located, true, "按工作区目录定位绑定项目");
+assert.equal(docRefs.project.code, "SMK");
+assert.equal(docRefs.docs.length, 2);
+assert.ok(docRefs.docs.some((d) => d.code === overview.code && d.isOverview === true));
+assert.ok(docRefs.docs.some((d) => d.code === small.doc.code && d.title === "部署说明" && d.isOverview === false));
+assert.ok(docRefs.docs.every((d) => !("content" in d)), "@ 文档引用清单只返回元数据，不返回正文");
+const docRefsByProject = await service.docReferenceList({ projectCode: "SMK" });
+assert.equal(docRefsByProject.located, true);
+assert.equal(docRefsByProject.docs.length, 2);
+const noDocRefs = await service.docReferenceList({});
+assert.equal(noDocRefs.located, false, "无目录 / 无项目时不返回文档引用");
+assert.deepEqual(noDocRefs.docs, []);
+ok("@ 文档引用清单：按工作区绑定项目定位，元数据可列举");
 
 step("③ 任务：按需执行；依赖阻塞与认领");
 const t1 = await service.taskCreate({ projectId: project.id, title: "初始化仓库", detail: "建立目录与 README", priority: "P1" });
@@ -81,8 +96,8 @@ bundle = await service.projectOpen({ id: project.id });
 assert.equal(bundle.tasks.find((t) => t.id === id1).status, "review");
 ok("普通任务认领 → 交接 → review；依赖阻塞生效");
 
-step("④ 大任务拆分设计：待审批 → 打回 → 修订 → 批准 → 子任务排队");
-const big = await service.taskCreate({ projectId: project.id, title: "大任务：搭建监控体系", detail: "范围较大需要拆分设计" });
+step("④ 大任务拆分（会话内工具落库）：待审批 → 打回 → 修订 → 批准 → 子任务排队");
+const big = await service.taskCreate({ projectId: project.id, title: "大任务：搭建监控体系", detail: "范围较大需要拆分" });
 const bigId = big.task.id;
 const pending = await service.taskSplit({
   parentTaskId: bigId, note: "先采集，再告警，最后看板",
@@ -148,10 +163,6 @@ const reviewSession = await service.sessionStart({ projectId: project.id, kind: 
 assert.equal(reviewSession.available, true);
 assert.notEqual(reviewSession.sessionId, taskSessionId, "审核会话必须是新会话，不能复用任务执行会话");
 assert.equal(createdSessions.length, 2);
-const bd = await service.sessionStart({ projectId: project.id, kind: "breakdown", taskCode: "TASK-001" });
-assert.match(bd.prompt, /playbooks[\\/]breakdown\.md/);
-assert.equal(bd.available, true);
-await fails(() => service.sessionStart({ projectId: project.id, kind: "breakdown" }), /缺少要拆分设计的大任务编号/, "拆分会话必须给任务编号");
 // 审核报告 → 通过 → 任务待验收；不通过 → 任务回到进行中
 const report = await service.reviewReport({ code: doneReview.review.code, projectId: project.id, verdict: "pass", conformance: "yes", findings: [], summary: "符合任务说明" });
 assert.equal(report.review.status, "passed");
@@ -225,6 +236,24 @@ assert.equal(completed.task.status, "done", "用户在工作台点「完成」�
 const talkSession = await service.sessionStart({ projectId: project.id, kind: "task" });
 assert.equal(talkSession.available, true, "任务沟通会话可新建");
 assert.match(talkSession.prompt, /playbooks[\\/]task\.md/, "任务沟通会话预填 task.md 引用");
+const docsInitSession = await service.sessionStart({ projectId: project.id, kind: "docs-init" });
+assert.equal(docsInitSession.available, true, "文档生成会话可新建");
+assert.match(docsInitSession.prompt, /playbooks[\\/]docs-init\.md/, "文档生成会话预填 docs-init.md 引用");
+// 文档会话：单篇兼容 + 多篇文档一起沟通（按所选顺序去重，提示词列出全部目标文档）
+const singleDocSession = await service.sessionStart({ projectId: project.id, kind: "doc", docCode: overview.code });
+assert.equal(singleDocSession.available, true, "单篇文档会话可新建");
+assert.match(singleDocSession.prompt, /文档 DOC-001「项目总览」/, "单篇文档会话提示词包含目标文档");
+assert.equal(singleDocSession.title, "文档会话 · DOC-001");
+const multiDocSession = await service.sessionStart({ projectId: project.id, kind: "doc", docCode: overview.code, docCodes: [overview.code, small.doc.code, "DOC-001"] });
+assert.equal(multiDocSession.available, true, "多篇文档会话可新建");
+assert.match(multiDocSession.prompt, /playbooks[\\/]doc\.md/, "多篇文档会话预填 doc.md 引用");
+assert.match(multiDocSession.prompt, /文档 DOC-001「项目总览」、DOC-002「部署说明」/, "多篇文档会话提示词列出全部目标文档且去重");
+assert.equal(multiDocSession.title, "文档会话 · DOC-001、DOC-002");
+assert.notEqual(multiDocSession.sessionId, singleDocSession.sessionId, "多篇文档会话同样新建独立会话");
+await fails(() => service.sessionStart({ projectId: project.id, kind: "doc", docCodes: [overview.code, "DOC-999"] }), /未找到文档 DOC-999/, "多篇含不存在文档应拒绝");
+await fails(() => service.sessionStart({ projectId: project.id, kind: "doc", docCodes: [] }), /缺少要沟通的文档编号/, "文档会话至少需要一篇文档");
+await fails(() => service.sessionStart({ projectId: project.id, kind: "doc", docCodes: Array.from({ length: 51 }, (_, i) => `DOC-${String(i + 1).padStart(3, "0")}`) }), /一次最多沟通 50 篇文档/, "超过 50 篇应拒绝");
+assert.match(SKILLS.find((s) => s.name === "pm-doc").content, /多篇/, "pm-doc 技能说明多篇文档处理");
 ok(names.length + " 个工具主路径与错误路径通过");
 
 step("⑦ /pm 斜杠命令 + 技能与提示区");
@@ -255,10 +284,161 @@ assert.equal(SKILLS.length, 6);
 assert.deepEqual(SKILLS.map((s) => s.name).sort(), ["pm-doc", "pm-execute", "pm-review-diff", "pm-review-sessions", "pm-split", "pm-task"]);
 assert.ok(SKILLS.every((s) => s.content.length > 200 && s.whenToUse));
 assert.match(SKILLS.find((s) => s.name === "pm-task").content, /pm_create_task/);
+assert.match(SKILLS.find((s) => s.name === "pm-split").content, /当前会话/, "拆分在当前会话中提出并落库");
+assert.match(SKILLS.find((s) => s.name === "pm-execute").content, /pm_break_down_tasks/, "执行会话发现任务过大时走 pm-split");
+assert.ok(!SKILLS.some((s) => s.content.includes("breakdown.md")), "不再有独立拆分设计会话提示词");
 assert.ok(PROMPT_SECTION_TEXT.split("\n").length <= 10);
+assert.match(PROMPT_SECTION_TEXT, /\[\[DOC-xxx\]\].*pm_get_doc/, "提示区说明 [[DOC-xxx]] 是项目文档引用，用 pm_get_doc 读取正文");
 ok("命令与技能符合 v0.5");
 
-step("⑧ 存储与迁移");
+step("⑧ 任务结果卡：轻量格式解析、选项 / 补充数据作答与旧文本回退");
+const doneCard = parseResultContent("状态：完成\n结论：已修复登录提示\n要点：\n- 交付：登录页文案\n- 自测：通过\n");
+assert.equal(doneCard.formatted, true);
+assert.equal(doneCard.state, "done");
+assert.equal(doneCard.summary, "已修复登录提示");
+assert.deepEqual(doneCard.points, ["交付：登录页文案", "自测：通过"]);
+const askCard = parseResultContent("**状态**：待处理\n**结论**：需要你确认口径\n**待选择**：\n- 账单时区用哪一种？选项：A. 北京 | B. UTC\n**待提供**：\n- 请贴出 30:00 前后的 Nginx 日志（最后 50 行）");
+assert.equal(askCard.state, "needs_input", "有待选择 / 待提供时以待你处理为准");
+assert.equal(askCard.summary, "需要你确认口径");
+assert.deepEqual(askCard.choices, [{ key: "c1", question: "账单时区用哪一种", options: ["A. 北京", "B. UTC"] }]);
+assert.deepEqual(askCard.requests, [{ key: "r1", label: "请贴出 30:00 前后的 Nginx 日志（最后 50 行）" }]);
+const multiCard = parseResultContent("状态：待处理\n结论：需要确认排查范围\n待选择（可多选）：\n- 先覆盖哪些平台？选项：A. 微信 | B. 银商 | C. 拉卡拉");
+assert.deepEqual(multiCard.choices, [{ key: "c1", question: "先覆盖哪些平台", multiple: true, options: ["A. 微信", "B. 银商", "C. 拉卡拉"] }], "标签括注（可多选）解析为多选");
+assert.equal(parseResultContent("状态：待处理\n待选择：\n- 选择要排查的实例（可多选）？选项：A. 实例一 | B. 实例二").choices[0].multiple, true, "问题里标注可多选同样识别并清理文案");
+assert.equal("multiple" in askCard.choices[0], false, "未标注多选时仍为单选");
+assert.equal(parseResultContent("状态：阻塞\n结论：等生产权限").state, "blocked");
+assert.equal(parseResultContent("状态：完成（待审核）\n结论：已交付").state, "done", "完成后的待审核不会误判为待你处理");
+assert.equal(parseResultContent("状态：待你确认\n结论：请确认是否发布").state, "needs_input");
+assert.equal(parseResultContent("已完成 / 自测通过").formatted, false, "旧纯文本交接保持可读回退，不强行解析");
+const resultTask = await service.taskCreate({ projectId: project.id, title: "结果卡作答测试", detail: "验证任务内选项与补充数据" });
+const resultTaskId = resultTask.task.id;
+const firstResult = await service.taskUpdate({
+  id: resultTaskId,
+  patch: {
+    status: "review",
+    handoff: "状态：待处理\n结论：需要确认时区口径\n要点：\n- 已定位到两处账单日切\n待选择：\n- 账单时区用哪一种？选项：A. 北京 | B. UTC\n待提供：\n- 请贴出 30:00 前后的 Nginx 日志（最后 50 行）"
+  }
+});
+const firstAt = firstResult.task.handoffs.at(-1).at;
+bundle = await service.projectOpen({ id: project.id });
+let resultTaskNow = bundle.tasks.find((t) => t.id === resultTaskId);
+assert.equal(resultTaskNow.result.formatted, true);
+assert.equal(resultTaskNow.result.state, "needs_input");
+assert.equal(resultTaskNow.responses.length, 0);
+await fails(() => service.taskRespond({ id: resultTaskId, handoffAt: "2000-01-01T00:00:00.000Z", kind: "choice", key: "c1", answer: "A. 北京" }), /已不存在或已更新/, "过期结果卡不可提交");
+await fails(() => service.taskRespond({ id: resultTaskId, handoffAt: firstAt, kind: "choice", key: "c1", answer: "C. 其他" }), /不在该问题的选项内/, "选择必须是结果卡给出的选项");
+await fails(() => service.taskRespond({ id: resultTaskId, handoffAt: firstAt, kind: "input", key: "c1", answer: "x" }), /补充项已不存在/, "回答类型与问题类型必须对应");
+await service.taskRespond({ id: resultTaskId, handoffAt: firstAt, kind: "choice", key: "c1", answer: "A. 北京" });
+const longLog = "ERROR settle timeout at 00:00\nretry=2\n" + "x".repeat(700) + "\nTAIL_MARKER_42";
+await service.taskRespond({ id: resultTaskId, handoffAt: firstAt, kind: "input", key: "r1", answer: longLog });
+bundle = await service.projectOpen({ id: project.id });
+resultTaskNow = bundle.tasks.find((t) => t.id === resultTaskId);
+assert.equal(resultTaskNow.responses.length, 2);
+assert.equal(resultTaskNow.responses.find((r) => r.kind === "choice").prompt, "账单时区用哪一种");
+assert.equal(resultTaskNow.responses.find((r) => r.kind === "input").prompt, "请贴出 30:00 前后的 Nginx 日志（最后 50 行）");
+assert.match(resultTaskNow.responses.find((r) => r.kind === "input").answer, /ERROR settle timeout/);
+// 同一问题改答覆盖旧值，不累积重复回答
+await service.taskRespond({ id: resultTaskId, handoffAt: firstAt, kind: "choice", key: "c1", answer: "B. UTC" });
+bundle = await service.projectOpen({ id: project.id });
+resultTaskNow = bundle.tasks.find((t) => t.id === resultTaskId);
+assert.equal(resultTaskNow.responses.filter((r) => r.kind === "choice").length, 1);
+assert.equal(resultTaskNow.responses.find((r) => r.kind === "choice").answer, "B. UTC");
+// 直接发回原会话后的 sentAt 标记：全部标记；改答清除该项的 sentAt，可再次发送
+assert.equal(resultTaskNow.responses.every((r) => r.sentAt === null), true, "新回答默认未发送");
+await fails(() => service.taskAnswersSent({ id: resultTaskId, handoffAt: "2000-01-01T00:00:00.000Z" }), /已更新/, "过期结果卡不能标记已发送");
+const sentAll = await service.taskAnswersSent({ id: resultTaskId, handoffAt: firstAt });
+assert.equal(sentAll.sent, 2);
+assert.equal(sentAll.marked, 2);
+bundle = await service.projectOpen({ id: project.id });
+resultTaskNow = bundle.tasks.find((t) => t.id === resultTaskId);
+assert.equal(resultTaskNow.responses.every((r) => Boolean(r.sentAt)), true, "发送成功后回答带 sentAt");
+assert.equal((await service.taskAnswersSent({ id: resultTaskId, handoffAt: firstAt })).marked, 0, "重复标记幂等");
+await service.taskRespond({ id: resultTaskId, handoffAt: firstAt, kind: "input", key: "r1", answer: longLog + "\nUPDATED" });
+bundle = await service.projectOpen({ id: project.id });
+resultTaskNow = bundle.tasks.find((t) => t.id === resultTaskId);
+assert.equal(resultTaskNow.responses.find((r) => r.kind === "choice").sentAt === null, false, "其它已发回答仍保留 sentAt");
+assert.equal(resultTaskNow.responses.find((r) => r.kind === "input").sentAt, null, "改答后该项需重新发送");
+// 直接投递接口：校验目标会话与回答，由宿主以插件触发消息唤醒原执行会话；成功后只标记未发送项
+const dispatchSession = await service.sessionStart({ projectId: project.id, kind: "execute", taskCode: resultTask.task.code });
+const dispatchedJobs = [];
+service.attachAnswerDispatcher(async (job) => { dispatchedJobs.push(job); return { accepted: true }; });
+await fails(() => service.taskAnswerDispatch({ id: resultTaskId, handoffAt: firstAt, sessionId: "session-other", text: "继续" }), /不是该任务的执行会话/, "拒绝向非任务执行会话投递");
+await fails(() => service.taskAnswerDispatch({ id: resultTaskId, handoffAt: firstAt, sessionId: dispatchSession.sessionId, text: "  " }), /缺少要发送的回答内容/, "空回答不能投递");
+await fails(() => service.taskAnswerDispatch({ id: resultTaskId, handoffAt: "2000-01-01T00:00:00.000Z", sessionId: dispatchSession.sessionId, text: "继续" }), /已更新/, "过期结果卡不能投递");
+const dispatched = await service.taskAnswerDispatch({ id: resultTaskId, handoffAt: firstAt, sessionId: dispatchSession.sessionId, text: "继续 TASK：继续处理" });
+assert.equal(dispatched.delivered, true);
+assert.equal(dispatched.marked, 1, "投递成功只标记改答项");
+assert.equal(dispatchedJobs.length, 1);
+assert.equal(dispatchedJobs[0].sessionId, dispatchSession.sessionId);
+assert.equal(dispatchedJobs[0].taskCode, resultTask.task.code);
+assert.equal(dispatchedJobs[0].text, "继续 TASK：继续处理");
+assert.equal((await service.taskAnswersSent({ id: resultTaskId, handoffAt: firstAt })).marked, 0, "投递已标记后重复标记幂等");
+bundle = await service.projectOpen({ id: project.id });
+resultTaskNow = bundle.tasks.find((t) => t.id === resultTaskId);
+// 不带 taskCode 的全局上下文只带短预览，避免大段日志占用 token
+const ctxPreview = await run("pm_get_context", {});
+const previewMine = ctxPreview.responses.filter((r) => r.task === resultTaskNow.code);
+assert.equal(previewMine.length, 2);
+assert.equal(previewMine.find((r) => r.kind === "input").truncated, true, "全局上下文中的长日志截断为预览");
+assert.equal(previewMine.find((r) => r.kind === "input").answer.includes("TAIL_MARKER_42"), false);
+assert.equal(previewMine.find((r) => r.kind === "input").chars, (longLog + "\nUPDATED").length);
+assert.ok(ctxPreview.responsesTotal >= 2);
+// 续作时按 taskCode 只读该任务最新 handoff 对应的完整回答
+const ctxAfterAnswer = await run("pm_get_context", { taskCode: resultTaskNow.code });
+const myResponses = ctxAfterAnswer.responses.filter((r) => r.task === resultTaskNow.code);
+assert.equal(myResponses.length, 2);
+assert.ok(myResponses.every((r) => r.prompt && r.answer), "回答带上原问题，便于续作");
+assert.equal(myResponses.find((r) => r.kind === "input").answer.includes("TAIL_MARKER_42"), true, "按任务读取不截断回答");
+assert.equal(myResponses.find((r) => r.kind === "input").truncated, undefined);
+assert.equal(ctxAfterAnswer.responsesTask, resultTaskNow.code);
+// 新的结果卡即使同一毫秒内写入也使用新时间戳；旧问题不能再提交
+const secondResult = await service.taskUpdate({ id: resultTaskId, patch: { handoff: "状态：完成\n结论：已按 UTC 口径确认并处理" } });
+const secondAt = secondResult.task.handoffs.at(-1).at;
+assert.ok(secondAt > firstAt, "结果记录时间戳严格递增");
+await fails(() => service.taskRespond({ id: resultTaskId, handoffAt: firstAt, kind: "choice", key: "c1", answer: "A. 北京" }), /已不存在或已更新/, "旧结果卡的选项已被新结果替换");
+bundle = await service.projectOpen({ id: project.id });
+resultTaskNow = bundle.tasks.find((t) => t.id === resultTaskId);
+assert.equal(resultTaskNow.result.state, "done");
+assert.equal(resultTaskNow.result.summary, "已按 UTC 口径确认并处理");
+assert.equal(ctxAfterAnswer.responses.some((r) => r.task === resultTaskNow.code), true, "新结果写入前回答可被 agent 读取");
+const ctxAfterDone = await run("pm_get_context", { taskCode: resultTaskNow.code });
+const myOldResponses = ctxAfterDone.responses.filter((r) => r.task === resultTaskNow.code);
+assert.equal(myOldResponses.length, 0, "新结果替换后不再把旧回答当作当前待处理项");
+// 旧纯文本交接回退为原文展示
+await service.taskUpdate({ id: resultTaskId, patch: { handoff: "已完成 / 自测通过" } });
+bundle = await service.projectOpen({ id: project.id });
+resultTaskNow = bundle.tasks.find((t) => t.id === resultTaskId);
+assert.equal(resultTaskNow.result.formatted, false);
+assert.equal(resultTaskNow.result.summary, "");
+assert.match(SKILLS.find((s) => s.name === "pm-execute").content, /待选择/);
+assert.match(SKILLS.find((s) => s.name === "pm-execute").content, /待提供/);
+assert.match(defs.get("pm_handoff").description, /待选择/);
+// 多选：必须提交选项数组，去重校验并覆盖旧答案
+const multiTask = await service.taskCreate({ projectId: project.id, title: "多选作答测试", detail: "验证多选结果卡" });
+const multiTaskId = multiTask.task.id;
+const multiUpdate = await service.taskUpdate({
+  id: multiTaskId,
+  patch: { status: "review", handoff: "状态：待处理\n结论：需要确认排查范围\n待选择（可多选）：\n- 先覆盖哪些平台？选项：A. 微信 | B. 银商 | C. 拉卡拉" }
+});
+const multiAt = multiUpdate.task.handoffs.at(-1).at;
+await fails(() => service.taskRespond({ id: multiTaskId, handoffAt: multiAt, kind: "choice", key: "c1", answer: "A. 微信" }), /至少选择一个选项/, "多选必须提交 answers 数组");
+await fails(() => service.taskRespond({ id: multiTaskId, handoffAt: multiAt, kind: "choice", key: "c1", answers: [] }), /至少选择一个选项/, "多选至少一项");
+await fails(() => service.taskRespond({ id: multiTaskId, handoffAt: multiAt, kind: "choice", key: "c1", answer: "A. 微信、X. 未知", answers: ["A. 微信", "X. 未知"] }), /不在该问题的选项内/, "多选不得包含选项外内容");
+const multiSaved = await service.taskRespond({ id: multiTaskId, handoffAt: multiAt, kind: "choice", key: "c1", answer: "A. 微信、B. 银商", answers: ["A. 微信", "B. 银商"] });
+assert.deepEqual(multiSaved.response.answers, ["A. 微信", "B. 银商"]);
+assert.equal(multiSaved.response.answer, "A. 微信、B. 银商");
+await service.taskRespond({ id: multiTaskId, handoffAt: multiAt, kind: "choice", key: "c1", answer: "C. 拉卡拉", answers: ["C. 拉卡拉", "C. 拉卡拉"] });
+bundle = await service.projectOpen({ id: project.id });
+const multiNow = bundle.tasks.find((t) => t.id === multiTaskId);
+assert.equal(multiNow.result.choices[0].multiple, true);
+assert.equal(multiNow.responses.filter((r) => r.kind === "choice").length, 1, "多选改答覆盖旧值");
+assert.deepEqual(multiNow.responses[0].answers, ["C. 拉卡拉"], "多选答案去重存储");
+assert.equal(multiNow.responses[0].answer, "C. 拉卡拉");
+const multiCtx = await run("pm_get_context", { taskCode: multiNow.code });
+assert.equal(multiCtx.responses.find((r) => r.task === multiNow.code).answer, "C. 拉卡拉");
+ok("解析（单选 / 多选 / 完成 / 待处理 / 阻塞 / 旧纯文本回退）、选项与输入作答、覆盖与续作读取");
+
+step("⑨ 存储与迁移");
 const store = JSON.parse(await fs.readFile(tmp, "utf8"));
 assert.equal(store.schemaVersion, 6);
 assert.equal(defaultStore().schemaVersion, 6);

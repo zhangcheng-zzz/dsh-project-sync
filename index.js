@@ -2,7 +2,7 @@
  * dsh-project-sync — 项目管理工作台（v0.5，对应 docs/REQUIREMENTS.html）
  *
  * - 项目 = 一篇固定的概览文档（项目简介 / 项目规则 / 文档索引）+ 自由格式的其他文档（无分类）；
- * - 任务：大部分任务直接执行；大任务可先拆分设计，拆分结果进入「待审批」，人工批准后子任务才可执行，
+ * - 任务：大部分任务直接执行；大任务由 agent 在会话中按需提出拆分，拆分结果进入「待审批」，人工批准后子任务才可执行，
  *   父任务作为总任务按依赖排队分发；任务完成后在任务页点「审核」；
  * - 审核：从未提交代码或执行会话记录发起，审核会话必须新建、不能续用任务会话；
  * - 执行 / 审核结果各自留在任务页与审核页；不再保留需求、拆分方案、模块、阶段、规范实体；
@@ -58,6 +58,13 @@ const ACTIVITY_LIMIT = 2000;
 const PLAYBOOKS_DIR = fileURLToPath(new URL("./playbooks/", import.meta.url));
 
 function nowIso() { return new Date().toISOString(); }
+// 结果卡上的回答按 handoff.at 绑定；同一任务连续写两条结果也保证时间戳严格递增
+function nextHandoffAt(task) {
+  const list = Array.isArray(task.handoffs) ? task.handoffs : [];
+  const last = list.length ? Date.parse(list[list.length - 1].at) : NaN;
+  const now = Date.now();
+  return new Date(Number.isFinite(last) && last >= now ? last + 1 : now).toISOString();
+}
 function cleanText(value, max = 200) { return String(value ?? "").trim().slice(0, max); }
 function clampInt(value, fallback, min, max) {
   const parsed = Number.parseInt(String(value), 10);
@@ -68,6 +75,183 @@ function pick(value, allowed, fallback) {
   return allowed.includes(text) ? text : fallback;
 }
 const labelOf = (map, key) => map[key] || String(key || "");
+
+// ---- 任务结果卡（agent 在最新 handoff 里写的轻量文本格式；解析失败时回退为纯文本） ----
+// 约定格式（无内容的段省略）：
+//   状态：完成 | 待处理 | 阻塞
+//   结论：一句话
+//   要点：
+//   - ...
+//   待选择：
+//   - 问题？选项：A. xx | B. xx
+//   待选择（可多选）：
+//   - 问题？选项：A. xx | B. xx | C. xx
+//   待提供：
+//   - 需要的资料（用途 / 格式）
+const RESULT_LABEL_ALIASES = {
+  summary: ["结论", "结果", "摘要", "总结", "完成情况", "conclusion", "summary", "result"],
+  points: ["要点", "关键点", "关键要点", "重点", "主要结果", "交付", "交付物", "points", "highlights", "keypoints"],
+  choices: ["待选择", "需要你选择", "需要选择", "需你选择", "请你选择", "选项", "choices", "questions"],
+  requests: ["待提供", "需要你提供", "需要提供", "需你提供", "请你提供", "待补充", "需要补充", "需要你补充", "需要补充的数据", "requests", "needs"]
+};
+function resultLabelKey(label) {
+  // 允许标签带属性括注，如「待选择（可多选）」「待选择（单选）」
+  const key = String(label ?? "").replace(/[（(][^）)]*[）)]/g, "").replace(/[*_`#\s:：]/g, "").toLowerCase();
+  if (!key) return null;
+  for (const [name, aliases] of Object.entries(RESULT_LABEL_ALIASES)) {
+    if (aliases.includes(key)) return name;
+  }
+  return null;
+}
+function resultChoiceMultiple(text) { return /可多选|多选|多项选择|multiple[\s-]?(?:select|choice)?/i.test(String(text ?? "")); }
+function resultCleanChoiceQuestion(value) {
+  return resultPlain(value)
+    .replace(/[（(\[]\s*(?:可多选|多选|多项选择|单选|single(?:\s*choice)?|multiple(?:\s*(?:select|choice))?)\s*[）)\]]/gi, "")
+    .replace(/[?？:：]+$/, "")
+    .trim();
+}
+function resultPlain(value) { return String(value ?? "").replace(/\*\*|__|`/g, "").trim(); }
+function resultStripBullet(line) { return String(line ?? "").replace(/^\s*(?:[-*•·]|\d+[.)、])\s+/, "").trim(); }
+function resultStatusOf(value) {
+  const text = resultPlain(value);
+  if (!text) return null;
+  if (/阻塞|受阻|blocked|stuck/i.test(text)) return "blocked";
+  if (/(?:未|没)(?:完成|做完)|incomplete|not\s*done/i.test(text)) return "needs_input";
+  // 「完成（待审核 / 待验收）」仍是完成；明确等用户选择 / 补充 / 确认才算待处理
+  if (/待处理|待选择|待提供|待补充|待你|待回复|待确认|需要你|需你|需要选择|需要提供|pending|needs?[_\s-]?input/i.test(text)) return "needs_input";
+  if (/完成|done|complete/i.test(text)) return "done";
+  if (/待|需|选择|提供|补充|确认/i.test(text)) return "needs_input";
+  return null;
+}
+function parseResultContent(content) {
+  const result = {
+    formatted: false,
+    state: null,
+    summary: "",
+    points: [],
+    choices: [],
+    requests: []
+  };
+  const summaryParts = [];
+  const loose = [];
+  let section = null;
+  let choiceMultiple = false;
+  const skipItem = (text) => /^(?:无|暂无|没有|none|n\/a|-)$/i.test(text);
+  const addPoint = (line) => {
+    const text = resultPlain(resultStripBullet(line));
+    if (!text || skipItem(text) || result.points.length >= 10) return;
+    result.points.push(text.slice(0, 500));
+  };
+  const addRequest = (line) => {
+    const text = resultPlain(resultStripBullet(line));
+    if (!text || skipItem(text) || result.requests.length >= 8) return;
+    result.requests.push({ key: `r${result.requests.length + 1}`, label: text.slice(0, 500) });
+  };
+  const addChoice = (line, inheritedMultiple = false) => {
+    const text = resultPlain(resultStripBullet(line));
+    if (!text || skipItem(text) || result.choices.length >= 8) return;
+    let question = text;
+    let optionsText = "";
+    const optionMark = /\s*[（(]?\s*(?:选项|可选|options?)\s*[:：]\s*/i.exec(text);
+    if (optionMark) {
+      question = text.slice(0, optionMark.index).trim();
+      optionsText = text.slice(optionMark.index + optionMark[0].length).trim();
+    } else if (/[|｜]/.test(text)) {
+      const parts = text.split(/[|｜]/);
+      question = String(parts.shift() || "").trim();
+      optionsText = parts.join(" | ");
+    } else {
+      addRequest(text); // 没有选项的问题按自由补充处理
+      return;
+    }
+    const options = optionsText
+      .replace(/^[（(]\s*/, "").replace(/[）)]\s*$/, "")
+      .split(/[|｜]/)
+      .map((item) => resultPlain(item).replace(/^[（(]\s*/, "").replace(/[）)]\s*$/, "").trim())
+      .filter((item) => item && !skipItem(item));
+    if (!options.length) { addRequest(text); return; }
+    const multiple = Boolean(inheritedMultiple || resultChoiceMultiple(question) || resultChoiceMultiple(text));
+    result.choices.push({
+      key: `c${result.choices.length + 1}`,
+      question: resultCleanChoiceQuestion(question) || "请选择",
+      ...(multiple ? { multiple: true } : {}),
+      options: options.slice(0, 8).map((item) => item.slice(0, 300))
+    });
+  };
+  const lines = String(content ?? "").replace(/\r\n?/g, "\n").split("\n");
+  for (const sourceLine of lines) {
+    const line = sourceLine.trim();
+    if (!line || /^```/.test(line)) continue;
+    const bulleted = /^(?:[-*•·]|\d+[.)、])\s+/.test(line);
+    // 状态行可以出现在任何位置
+    let match = /^(?:\*\*|__)?\s*(?:状态|status)\s*(?:\*\*|__)?\s*[:：]\s*(.*)$/i.exec(line);
+    if (match) {
+      result.formatted = true;
+      const state = resultStatusOf(match[1]);
+      if (state) result.state = state;
+      continue;
+    }
+    // Markdown 标题
+    match = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
+    if (match) {
+      const key = resultLabelKey(match[1]);
+      if (key) {
+        result.formatted = true;
+        section = key;
+        choiceMultiple = key === "choices" && resultChoiceMultiple(match[1]);
+      } else {
+        section = null;
+        choiceMultiple = false;
+      }
+      continue;
+    }
+    // 整行是标签（**待选择** / 待选择 / 待选择：）
+    match = bulleted ? null : /^(?:\*\*|__)?\s*([^:：*`]{1,24}?)\s*(?:\*\*|__)?\s*[:：]?\s*$/.exec(line);
+    if (match) {
+      const key = resultLabelKey(match[1]);
+      if (key) {
+        result.formatted = true;
+        section = key;
+        choiceMultiple = key === "choices" && resultChoiceMultiple(match[1]);
+        continue;
+      }
+    }
+    // 标签 + 行内内容（结论：xxx / 要点：xxx / 待选择：- xxx）
+    match = bulleted ? null : /^(?:\*\*|__)?\s*([^:：*`]{1,24}?)\s*(?:\*\*|__)?\s*[:：]\s*(.*)$/.exec(line);
+    if (match) {
+      const key = resultLabelKey(match[1]);
+      if (key) {
+        result.formatted = true;
+        const rest = match[2] || "";
+        section = key;
+        choiceMultiple = key === "choices" && resultChoiceMultiple(match[1]);
+        if (key === "summary") { if (rest.trim()) summaryParts.push(resultPlain(rest)); }
+        else if (key === "points") { if (rest.trim()) addPoint(rest); }
+        else if (key === "choices") { if (rest.trim()) addChoice(rest, choiceMultiple); }
+        else if (key === "requests") { if (rest.trim()) addRequest(rest); }
+        continue;
+      }
+    }
+    if (section === "summary") {
+      const text = resultPlain(resultStripBullet(line));
+      if (text) summaryParts.push(text);
+    } else if (section === "points") {
+      addPoint(line);
+    } else if (section === "choices") {
+      addChoice(line, choiceMultiple);
+    } else if (section === "requests") {
+      addRequest(line);
+    } else {
+      loose.push(resultPlain(line));
+    }
+  }
+  if (result.choices.length || result.requests.length) result.state = "needs_input";
+  if (result.formatted && !summaryParts.length && !result.points.length && !result.choices.length && !result.requests.length && loose.length) {
+    summaryParts.push(loose.join(" "));
+  }
+  result.summary = summaryParts.join(" ").replace(/\s{2,}/g, " ").trim().slice(0, 1200);
+  return result;
+}
 
 // ---- 本地 JSON 存储层（后续换 MySQL 时仅替换本节） ----
 
@@ -517,7 +701,7 @@ function writeBackChecklistRefs(store, projectId, created) {
 }
 
 // 主流程 3 步：① 概览与文档 → ② 任务执行 → ③ 审核验收
-function deriveStage(project, docs, tasks, reviews = []) {
+function deriveStage(docs, tasks, reviews = []) {
   const overview = docs.find((d) => d.isOverview) || null;
   const overviewReady = Boolean(overview)
     && (overview.status === "published" || !/（一两句话说明项目是什么/.test(overview.content || ""));
@@ -530,15 +714,13 @@ function deriveStage(project, docs, tasks, reviews = []) {
   const closedReviews = (reviews || []).filter((r) => r.status === "closed").length;
   const defs = {
     docs: { key: "docs", label: "概览文档", tab: "docs", done: overviewReady, count: docs.length, hint: "用文档会话与 agent 沟通，写入简短的概览（规则 + 文档索引）与其他文档" },
-    tasks: { key: "tasks", label: "任务执行", tab: "tasks", done: allTopDone && pendingSplits === 0, count: activeTop.length ? `${topDone}/${activeTop.length}` : 0, alert: pendingSplits > 0, hint: pendingSplits ? `有 ${pendingSplits} 个大任务的拆分等待人工审批` : "新建任务并执行；大任务先拆分设计、人工审批后再分发执行" },
+    tasks: { key: "tasks", label: "任务执行", tab: "tasks", done: allTopDone && pendingSplits === 0, count: activeTop.length ? `${topDone}/${activeTop.length}` : 0, alert: pendingSplits > 0, hint: pendingSplits ? `有 ${pendingSplits} 个大任务的拆分等待人工审批` : "新建任务并执行；大任务由 agent 在会话中按需拆分，人工审批后再分发执行" },
     reviews: { key: "reviews", label: "审核验收", tab: "reviews", done: openReviews === 0 && (closedReviews > 0 || allTopDone), count: openReviews || closedReviews, alert: openReviews > 0, hint: openReviews ? `有 ${openReviews} 个未关闭审核待分析或裁决` : "任务结束后在任务页点「审核」，审核会话独立新建" }
   };
-  const status = project ? project.status : "creating";
-  const steps = status === "archived" ? [] : [defs.docs, defs.tasks, defs.reviews];
+  const steps = [defs.docs, defs.tasks, defs.reviews];
   const current = (steps.find((s) => !s.done) || {}).key || null;
   const next = current ? steps.find((s) => s.key === current) : null;
   return {
-    mode: status,
     steps,
     current,
     nextStep: next
@@ -549,12 +731,11 @@ function deriveStage(project, docs, tasks, reviews = []) {
   };
 }
 
-// ---- 模式建议（design / fix）：按项目状态、进行中任务、待确认需求、最近会话模式、项目默认模式打分 ----
+// ---- 模式建议（design / fix）：按进行中任务、待确认需求、最近会话模式、项目默认模式打分 ----
 function suggestMode(store, project) {
   const signals = [];
   let d = 0;
   let f = 0;
-  if (project.status === "creating") { d++; signals.push("项目处于创建阶段"); } else { f++; signals.push("项目处于维护阶段"); }
   const pid = project.id;
   const active = store.tasks.filter((t) => t.projectId === pid && ["doing", "review"].includes(t.status));
   if (active.length) { f++; signals.push(`${active.length} 个任务进行中`); }
@@ -568,19 +749,7 @@ function suggestMode(store, project) {
   return { mode: d >= f ? "design" : "fix", signals };
 }
 
-// ---- 任务变更后的项目推进提示（只提示，由用户确认） ----
-function progressHints(store, task) {
-  const project = store.projects.find((p) => p.id === task.projectId);
-  let projectReady = false;
-  if (project && project.status === "creating") {
-    const activeTop = store.tasks.filter((t) => t.projectId === task.projectId && !t.parentTaskId && t.status !== "cancelled");
-    const openReviews = (store.reviews || []).filter((r) => r.projectId === task.projectId && !["closed", "stale"].includes(r.status));
-    projectReady = activeTop.length > 0 && activeTop.every((t) => t.status === "done") && openReviews.length === 0;
-  }
-  return { projectReady };
-}
-
-// ---- 批量建任务（手动新建 / 拆分设计 / agent 共用的底层写入） ----
+// ---- 批量建任务（手动新建 / 会话内拆分 / agent 共用的底层写入） ----
 // parent 为空 → 顶层任务；否则为 parent 的子任务。splitPending 子任务在父任务拆分审批通过前不可领取。
 function insertTasks(store, parent, items, preset, userId) {
   const created = [];
@@ -609,7 +778,7 @@ function insertTasks(store, parent, items, preset, userId) {
       splitPending: Boolean(preset.splitPending),
       sessionIds: [],
       startedAt: null, doneAt: null,
-      handoffs: [], reviewBlocks: [], lastReviewId: null,
+      handoffs: [], responses: [], reviewBlocks: [], lastReviewId: null,
       createdAt: nowIso(), updatedAt: nowIso(), version: 1
     };
     store.tasks.push(task);
@@ -717,6 +886,7 @@ function createService(options) {
   const file = options.file;
   let sessionQuery = null; // 可选注入的会话查询服务（dsh-session-query）
   let hostInvoke = null; // 可选注入的宿主网关调用（typertGateway：新建会话 / 派发命令 / 发消息）
+  let answerDispatcher = null; // 可选注入：把结果卡回答作为插件触发消息发回原执行会话（不显示成用户气泡）
   const settings = {
     deviceName: cleanText(options.deviceName, 60) || "本机",
     localWorkspaceName: cleanText(options.localWorkspaceName, 120),
@@ -725,6 +895,7 @@ function createService(options) {
 
   const attachSessionQuery = (sq) => { sessionQuery = sq || null; };
   const attachHostGateway = (fn) => { hostInvoke = typeof fn === "function" ? fn : null; };
+  const attachAnswerDispatcher = (fn) => { answerDispatcher = typeof fn === "function" ? fn : null; };
 
   // 当前会话：Host 契约 Agent = { id: SessionId }
   const resolveSessionIdFromExec = (exec) => {
@@ -820,11 +991,19 @@ function createService(options) {
     const docs = store.docs.filter((d) => d.projectId === pid);
     const tasks = store.tasks
       .filter((t) => t.projectId === pid)
-      .map((t) => ({
-        ...t,
-        blockedBy: taskBlockedBy(store, t).map((d) => d.code),
-        childCount: store.tasks.filter((c) => c.parentTaskId === t.id && c.status !== "cancelled").length
-      }));
+      .map((t) => {
+        const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
+        const latestHandoff = handoffs.length ? handoffs[handoffs.length - 1] : null;
+        return {
+          ...t,
+          handoffs,
+          responses: Array.isArray(t.responses) ? t.responses : [],
+          blockedBy: taskBlockedBy(store, t).map((d) => d.code),
+          childCount: store.tasks.filter((c) => c.parentTaskId === t.id && c.status !== "cancelled").length,
+          // 最新结果卡（由最新 handoff 文本解析；旧纯文本 formatted=false）
+          result: latestHandoff ? { at: latestHandoff.at, ...parseResultContent(latestHandoff.content) } : null
+        };
+      });
     const reviews = (store.reviews || [])
       .filter((r) => r.projectId === pid)
       .sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || ""))
@@ -833,7 +1012,7 @@ function createService(options) {
         const task = taskById(store, r.taskId);
         return { ...r, stale, taskCode: task ? task.code : null, taskTitle: task ? task.title : null };
       });
-    const stage = deriveStage(project, docs, tasks, reviews);
+    const stage = deriveStage(docs, tasks, reviews);
     const openReviews = reviews.filter((r) => !["closed", "stale"].includes(r.status));
     const pendingSplits = tasks.filter((t) => t.splitStatus === "pending").map((t) => ({ id: t.id, code: t.code, title: t.title, children: t.childCount }));
     const leafTasks = tasks.filter((t) => t.childCount === 0);
@@ -853,7 +1032,7 @@ function createService(options) {
         .sort((a, b) => (b.linkedAt || "").localeCompare(a.linkedAt || "")),
       activity: store.activity.filter((a) => a.projectId === pid).slice(-100).reverse(),
       summary,
-      stage: { ...stage, readyForMaintenance: Boolean(project) && project.status === "creating" && summary.readyTasks.length === 0 && openReviews.length === 0 && tasks.some((t) => t.status === "done") }
+      stage
     };
   };
 
@@ -872,6 +1051,7 @@ function createService(options) {
     // 供 apply() 挂载可选的会话查询服务 / 宿主网关
     attachSessionQuery,
     attachHostGateway,
+    attachAnswerDispatcher,
 
     // ---- 工作区与绑定 ----
     async workspaceList() {
@@ -951,6 +1131,35 @@ function createService(options) {
         projects: store.projects,
         bindings: store.bindings
       }));
+    },
+    // DSH 输入框 @ 文档引用：只返回元数据，正文仍由 agent 用 pm_get_doc 按项目 + 文档编号读取。
+    // 逻辑引用不依赖正文存储方式：当前读本地 JSON，之后文档迁到数据库只需替换存储实现，标识（项目代号 + DOC 编号）不变。
+    async docReferenceList(args = {}) {
+      const cwd = cleanText(args.cwd, 512);
+      const projectCode = cleanText(args.projectCode, 32).toUpperCase();
+      let project = null;
+      if (projectCode) {
+        project = await readStore(file, (store) => store.projects.find((p) => p.code === projectCode) || null);
+      } else if (cwd) {
+        const located = await service.locate({ cwd });
+        if (located && located.located && located.project) project = located.project;
+      }
+      if (!project) return { located: false, project: null, docs: [] };
+      return readStore(file, (store) => {
+        const fresh = store.projects.find((p) => p.id === project.id) || project;
+        const docs = store.docs
+          .filter((d) => d.projectId === fresh.id)
+          .map((d) => ({
+            id: d.id, code: d.code, title: d.title,
+            isOverview: d.isOverview === true,
+            status: d.status, version: d.version, updatedAt: d.updatedAt
+          }));
+        return {
+          located: true,
+          project: { id: fresh.id, code: fresh.code, name: fresh.name },
+          docs
+        };
+      });
     },
     async projectCreate(args) {
       const code = cleanText(args.code, 32).toUpperCase();
@@ -1654,8 +1863,9 @@ function createService(options) {
           delete patch.handoff;
           if (content) {
             if (!Array.isArray(task.handoffs)) task.handoffs = [];
+            if (!Array.isArray(task.responses)) task.responses = [];
             task.handoffs.push({
-              at: nowIso(), userId: settings.defaultUserId,
+              at: nextHandoffAt(task), userId: settings.defaultUserId,
               device: settings.deviceName, content: content.slice(0, 4000)
             });
             logActivity(store, {
@@ -1701,11 +1911,10 @@ function createService(options) {
         task.updatedAt = nowIso();
         task.version += 1;
         const parents = recomputeAncestors(store, task.id, settings.defaultUserId);
-        const hints = progressHints(store, task);
-        return { task, parents, ...hints, statusHint };
+        return { task, parents, statusHint };
       });
     },
-    // 大任务拆分设计落库：子任务先挂「待审批」，人工批准后才可领取；重复调用会替换上一版待审批子任务
+    // 会话内大任务拆分落库：子任务先挂「待审批」，人工批准后才可领取；重复调用会替换上一版待审批子任务
     async taskSplit(args) {
       const items = Array.isArray(args.items) ? args.items : [];
       if (!items.length) fail("拆分内容不能为空", 422);
@@ -1732,7 +1941,7 @@ function createService(options) {
         logActivity(store, {
           projectId: parent.projectId, userId: settings.defaultUserId,
           entity: "task", entityId: parent.id, action: "split",
-          summary: `大任务 ${parent.code} 拆分设计已落库：${created.length} 个子任务待人工审批`
+          summary: `大任务 ${parent.code} 拆分已落库：${created.length} 个子任务待人工审批`
         });
         return { parent, children: created, pendingApproval: true };
       });
@@ -1803,8 +2012,9 @@ function createService(options) {
       return withStore(file, (store) => {
         const task = findOr404(store.tasks, args.id, "任务");
         if (!Array.isArray(task.handoffs)) task.handoffs = [];
+        if (!Array.isArray(task.responses)) task.responses = [];
         task.handoffs.push({
-          at: nowIso(), userId: settings.defaultUserId,
+          at: nextHandoffAt(task), userId: settings.defaultUserId,
           device: settings.deviceName, content: content.slice(0, 4000)
         });
         task.updatedAt = nowIso();
@@ -1814,6 +2024,124 @@ function createService(options) {
           summary: `任务 ${task.code} 新增交接记录`
         });
         return { task };
+      });
+    },
+    // 人工在任务结果卡里作答：选择某个选项，或提交补充数据（SQL 结果 / 日志等）。
+    // 绑定到对应 handoff（at）+ ask.key；同一 handoff 的同一问题再次提交会覆盖旧回答。
+    async taskRespond(args) {
+      const kind = cleanText(args.kind, 20);
+      if (!["choice", "input"].includes(kind)) fail("回答类型无效", 422);
+      const handoffAt = cleanText(args.handoffAt, 40);
+      const key = cleanText(args.key, 40);
+      if (!handoffAt || !key) fail("缺少结果卡定位信息，请刷新后重试", 422);
+      return withStore(file, (store) => {
+        const task = findOr404(store.tasks, args.id, "任务");
+        const list = Array.isArray(task.handoffs) ? task.handoffs : [];
+        const latest = list.length ? list[list.length - 1] : null;
+        if (!latest || latest.at !== handoffAt) {
+          fail("对应的结果记录已不存在或已更新，请刷新后重试", 409);
+        }
+        // 问题的 prompt / 选项边界以最新 handoff 的解析结果为准，不信任客户端回传
+        const card = parseResultContent(latest.content);
+        let prompt = "";
+        let answer = "";
+        let answers = null;
+        if (kind === "choice") {
+          const ask = card.choices.find((c) => c.key === key);
+          if (!ask) fail("对应的问题已不存在，请刷新后重试", 409);
+          if (ask.multiple) {
+            const picked = Array.isArray(args.answers) ? args.answers : [];
+            const unique = [...new Set(picked.map((value) => String(value ?? "").trim()).filter(Boolean))];
+            if (!unique.length) fail("请至少选择一个选项", 422);
+            if (unique.some((value) => !ask.options.includes(value))) fail("所选选项不在该问题的选项内，请刷新后重试", 422);
+            answers = unique;
+            answer = unique.join("、");
+          } else {
+            answer = String(args.answer ?? "").trim();
+            if (!answer) fail("回答内容不能为空", 422);
+            if (!ask.options.includes(answer)) fail("所选选项不在该问题的选项内，请刷新后重试", 422);
+            answers = [answer];
+          }
+          prompt = ask.question;
+        } else {
+          const ask = card.requests.find((r) => r.key === key);
+          if (!ask) fail("对应的补充项已不存在，请刷新后重试", 409);
+          answer = String(args.answer ?? "").trim();
+          if (!answer) fail("回答内容不能为空", 422);
+          prompt = ask.label;
+        }
+        if (answer.length > 12000) fail("回答过长（最多 12000 字符），请精简后再提交", 413);
+        if (!Array.isArray(task.responses)) task.responses = [];
+        const record = {
+          at: nowIso(), userId: settings.defaultUserId, device: settings.deviceName,
+          handoffAt, kind, key,
+          prompt: prompt.slice(0, 500),
+          answer: answer.slice(0, 12000),
+          sentAt: null,
+          ...(answers ? { answers } : {})
+        };
+        const existing = task.responses.find((r) => r.handoffAt === handoffAt && r.kind === kind && r.key === key);
+        if (existing) Object.assign(existing, record);
+        else task.responses.push(record);
+        task.updatedAt = nowIso();
+        task.version += 1;
+        logActivity(store, {
+          projectId: task.projectId, userId: settings.defaultUserId,
+          entity: "task", entityId: task.id, action: "respond",
+          summary: `任务 ${task.code} 已提交人工${kind === "choice" ? "选择" : "补充数据"}`
+        });
+        return { task, response: existing || record };
+      });
+    },
+    // 工作台已把回答直接发送回原执行会话后标记；再次改答会清掉 sentAt，允许重新发送
+    async taskAnswersSent(args) {
+      const handoffAt = cleanText(args.handoffAt, 40);
+      if (!handoffAt) fail("缺少结果卡定位信息，请刷新后重试", 422);
+      return withStore(file, (store) => {
+        const task = findOr404(store.tasks, args.id, "任务");
+        const list = Array.isArray(task.handoffs) ? task.handoffs : [];
+        const latest = list.length ? list[list.length - 1] : null;
+        if (!latest || latest.at !== handoffAt) fail("对应的结果记录已更新，请刷新后重试", 409);
+        const replies = (Array.isArray(task.responses) ? task.responses : []).filter((r) => r && r.handoffAt === handoffAt);
+        if (!replies.length) fail("还没有可发送给 Agent 的回答", 409);
+        const at = nowIso();
+        let marked = 0;
+        replies.forEach((r) => { if (!r.sentAt) { r.sentAt = at; marked += 1; } });
+        if (marked) { task.updatedAt = at; task.version += 1; }
+        return { task, sent: replies.length, marked, sentAt: at };
+      });
+    },
+    // 把回答作为「插件触发」的通知消息发回原执行会话，唤醒 agent 继续，但聊天流不显示成蓝色用户气泡
+    async taskAnswerDispatch(args) {
+      const handoffAt = cleanText(args.handoffAt, 40);
+      const sessionId = cleanText(args.sessionId, 200);
+      const text = String(args.text == null ? "" : args.text).trim();
+      if (!handoffAt) fail("缺少结果卡定位信息，请刷新后重试", 422);
+      if (!sessionId) fail("缺少目标执行会话", 422);
+      if (!text) fail("缺少要发送的回答内容", 422);
+      if (text.length > 16000) fail("发送内容过长，请精简后再发送", 413);
+      if (!answerDispatcher) fail("当前宿主暂不支持把回答直接发回原会话，请重启 DeepSeek Harness 后再试", 503);
+      return withStore(file, async (store) => {
+        const task = findOr404(store.tasks, args.id, "任务");
+        const list = Array.isArray(task.handoffs) ? task.handoffs : [];
+        const latest = list.length ? list[list.length - 1] : null;
+        if (!latest || latest.at !== handoffAt) fail("对应的结果记录已更新，请刷新后重试", 409);
+        const replies = (Array.isArray(task.responses) ? task.responses : []).filter((r) => r && r.handoffAt === handoffAt);
+        if (!replies.length) fail("还没有可发送给 Agent 的回答", 409);
+        if (!(Array.isArray(task.sessionIds) && task.sessionIds.includes(sessionId))) {
+          fail("目标会话不是该任务的执行会话", 409);
+        }
+        await answerDispatcher({
+          sessionId, text,
+          taskId: task.id, taskCode: task.code, handoffAt,
+          projectId: task.projectId
+        });
+        const at = nowIso();
+        let marked = 0;
+        replies.forEach((r) => { if (!r.sentAt) { r.sentAt = at; marked += 1; } });
+        task.updatedAt = at;
+        task.version += 1;
+        return { task, delivered: true, sessionId, sent: replies.length, marked, sentAt: at };
       });
     },
 
@@ -1935,12 +2263,21 @@ function createService(options) {
       const projectId = Number(args.projectId);
       if (!projectId) fail("缺少项目", 422);
       const kindRaw = cleanText(args.kind, 32) || "custom";
-      const kind = ["execute", "review", "review-sessions", "breakdown", "doc", "task", "custom"].includes(kindRaw) ? kindRaw : "custom";
+      const kind = ["execute", "review", "review-sessions", "doc", "docs-init", "task", "custom"].includes(kindRaw) ? kindRaw : "custom";
       const taskCode = cleanText(args.taskCode, 32).toUpperCase();
       const reviewCode = cleanText(args.reviewCode, 32).toUpperCase();
-      const docCode = cleanText(args.docCode, 32).toUpperCase();
-      if (kind === "breakdown" && !taskCode) fail("缺少要拆分设计的大任务编号", 422);
-      if (kind === "doc" && !docCode) fail("缺少要沟通的文档编号", 422);
+      // 文档会话支持一次沟通多篇：docCodes 为编号数组（兼容旧的单个 docCode）
+      const rawDocCodes = [
+        ...(Array.isArray(args.docCodes) ? args.docCodes : []),
+        args.docCode
+      ];
+      const docCodes = [];
+      for (const raw of rawDocCodes) {
+        const code = cleanText(raw, 32).toUpperCase();
+        if (code && !docCodes.includes(code)) docCodes.push(code);
+      }
+      if (kind === "doc" && !docCodes.length) fail("缺少要沟通的文档编号", 422);
+      if (kind === "doc" && docCodes.length > 50) fail("一次最多沟通 50 篇文档", 422);
       const sessionIds = Array.isArray(args.sessionIds) ? args.sessionIds.map((s) => cleanText(s, 120)).filter(Boolean).slice(0, 20) : [];
       const extra = String(args.prompt ?? "").trim().slice(0, 2000);
       const snap = await readStore(file, (store) => {
@@ -1948,19 +2285,25 @@ function createService(options) {
         const binding = store.bindings.find((b) => b.projectId === projectId && b.deviceName === settings.deviceName) || null;
         if (taskCode && !store.tasks.some((t) => t.projectId === projectId && t.code === taskCode)) fail(`未找到任务 ${taskCode}`, 404);
         if (reviewCode && !(store.reviews || []).some((r) => r.projectId === projectId && r.code === reviewCode)) fail(`未找到审核 ${reviewCode}`, 404);
-        let docTarget = null;
+        const docTargets = [];
         if (kind === "doc") {
-          docTarget = store.docs.find((d) => d.projectId === projectId
-            && (d.code === docCode || (docCode === "OVERVIEW" && d.isOverview))) || null;
-          if (!docTarget) fail(`未找到文档 ${docCode}`, 404);
+          const missing = [];
+          const seenIds = new Set();
+          for (const code of docCodes) {
+            const found = store.docs.find((d) => d.projectId === projectId
+              && (d.code === code || (code === "OVERVIEW" && d.isOverview))) || null;
+            if (!found) { missing.push(code); continue; }
+            if (!seenIds.has(found.id)) { seenIds.add(found.id); docTargets.push(found); }
+          }
+          if (missing.length) fail(`未找到文档 ${missing.join("、")}`, 404);
         }
         return {
           project: { code: project.code, name: project.name },
           binding: binding ? { ...binding } : null,
-          doc: docTarget ? { code: docTarget.code, title: docTarget.title } : null
+          docs: docTargets.map((d) => ({ code: d.code, title: d.title }))
         };
       });
-      const { project, binding, doc: docTarget } = snap;
+      const { project, binding, docs: docTargets } = snap;
       if (!binding || !binding.dshWorkspaceName) {
         fail(`项目尚未绑定本机工作区（设备 ${settings.deviceName}）：请先在项目右上角 ⋯ 菜单「绑定本机工作区」`, 409);
       }
@@ -1971,16 +2314,21 @@ function createService(options) {
       if (!cwd || !path.isAbsolute(cwd)) {
         fail(`无法解析本机工作区「${wsName}」的目录路径：请在项目 ⋯ 菜单重新绑定工作区`, 409);
       }
-      const labelMap = { execute: "执行会话", review: "审核会话", "review-sessions": "审核会话", breakdown: "拆分设计会话", doc: "文档会话", task: "任务沟通会话", custom: "新会话" };
+      const labelMap = { execute: "执行会话", review: "审核会话", "review-sessions": "审核会话", doc: "文档会话", "docs-init": "文档生成会话", task: "任务沟通会话", custom: "新会话" };
       const label = labelMap[kind];
-      const modeMap = { execute: "fix", review: "fix", "review-sessions": "fix", breakdown: "design", doc: "design", task: "design" };
+      const modeMap = { execute: "fix", review: "fix", "review-sessions": "fix", doc: "design", "docs-init": "design", task: "design" };
       let mode = pick(args.mode, MODES, kind === "custom" ? null : modeMap[kind]);
       let title;
       if (kind === "execute") title = `执行会话 · ${taskCode || project.code}`;
       else if (kind === "review") title = `审核会话 · ${reviewCode || taskCode || project.code}`;
       else if (kind === "review-sessions") title = `审核会话 · ${project.code}`;
-      else if (kind === "breakdown") title = `拆分设计会话 · ${taskCode}`;
-      else if (kind === "doc") title = `文档会话 · ${docTarget.code}`;
+      else if (kind === "doc") {
+        const label = docTargets.length <= 3
+          ? docTargets.map((d) => d.code).join("、")
+          : `${docTargets[0].code} 等 ${docTargets.length} 篇`;
+        title = `文档会话 · ${label}`;
+      }
+      else if (kind === "docs-init") title = `文档生成会话 · ${project.code}`;
       else if (kind === "task") title = `任务沟通会话 · ${project.code}`;
       else title = `新会话 · ${project.code}`;
       // 详细流程在插件 playbooks/<kind>.md 中；输入框只预填「文件引用 chip + 项目/任务/审核号」
@@ -1988,7 +2336,9 @@ function createService(options) {
       const parts = [kind, `项目 ${project.code}`];
       if (taskCode) parts.push(`任务 ${taskCode}`);
       if (reviewCode) parts.push(`审核 ${reviewCode}`);
-      if (kind === "doc" && docTarget) parts.push(`文档 ${docTarget.code}「${docTarget.title}」`);
+      if (kind === "doc" && docTargets.length) {
+        parts.push(`文档 ${docTargets.map((d) => `${d.code}「${d.title}」`).join("、")}`);
+      }
       if (kind === "review-sessions" && sessionIds.length) parts.push(`会话 ${sessionIds.join("、")}`);
       const playbookRelRaw = path.relative(cwd, playbookFile);
       const playbookInWorkspace = Boolean(playbookRelRaw) && !playbookRelRaw.startsWith("..") && !path.isAbsolute(playbookRelRaw);
@@ -2371,8 +2721,6 @@ function createService(options) {
             task.updatedAt = nowIso();
             task.version += 1;
             recomputeAncestors(store, task.id, settings.defaultUserId);
-            const h = progressHints(store, task);
-            if (h.projectReady) hints.push("顶层任务与审核均已完成，可把项目转入维护阶段");
             logActivity(store, {
               projectId: task.projectId, userId: settings.defaultUserId,
               entity: "task", entityId: task.id, action: "status_change",
@@ -2551,6 +2899,7 @@ function createRpc(service) {
       case "doc.delete": return service.docDelete(args);
       case "doc.revisions": return service.docRevisions(args);
       case "doc.rollback": return service.docRollback(args);
+      case "doc.referenceList": return service.docReferenceList(args);
       case "task.create": return service.taskCreate(args);
       case "task.update": return service.taskUpdate(args);
       case "task.split": return service.taskSplit(args);
@@ -2558,6 +2907,10 @@ function createRpc(service) {
       case "task.split.reject": return service.taskSplitReject(args);
       case "task.delete": return service.taskDelete(args);
       case "task.handoff": return service.taskHandoff(args);
+      case "task.respond": return service.taskRespond(args);
+      // 回答已由工作台直接发回原执行会话
+      case "task.answer.sent": return service.taskAnswersSent(args);
+      case "task.answer.dispatch": return service.taskAnswerDispatch(args);
       case "locate": return service.locate(args);
       case "dsh.workspace.list": return service.dshWorkspaces();
       case "workspace.sessions": return service.workspaceSessions(args);
@@ -2579,8 +2932,8 @@ function createRpc(service) {
 // ---- Agent 技能（由插件注册为运行时技能；模型按 description / whenToUse 自动加载，无需每次指定） ----
 const PROMPT_SECTION_TEXT = [
   "项目工作台（dsh-project-sync）：当前工作区若已绑定项目，开始工作前先调用 pm_get_context（含文档清单、可开工 / 被阻塞任务、待审批拆分、未关闭审核）。",
-  "可用技能（按需自动加载）：pm-task（和 agent 沟通创建任务）· pm-doc（文档撰写）· pm-execute（执行任务）· pm-split（大任务拆分设计）· pm-review-diff（审核未提交代码）· pm-review-sessions（按会话记录审核）。",
-  "规则：每个项目固定有一篇概览文档（保持简短：简介 / 规则 / 文档索引），其他文档没有分类、格式自由；没有需求 / 模块 / 阶段；任务创建以沟通为主，由 agent 经 pm_create_task 落库（只写标题 + 说明，不选流程），执行 / 拆分设计 / 审核按需发起，任务完成须由用户在工作台点「完成」确认（agent 不得置 done）；文档正文由 agent 沟通后总结并通过 pm_update_doc 写入（新文档也由 agent 经 pm_update_doc 新建）；审核会话必须新建、不得续用任务会话；审核先 pm_review_start 落库再分析。"
+  "可用技能（按需自动加载）：pm-task（和 agent 沟通创建任务）· pm-doc（文档撰写）· pm-execute（执行任务）· pm-split（会话中按需拆分大任务）· pm-review-diff（审核未提交代码）· pm-review-sessions（按会话记录审核）。",
+  "规则：每个项目固定有一篇概览文档（保持简短：简介 / 规则 / 文档索引），其他文档没有分类、格式自由；没有需求 / 模块 / 阶段；任务创建以沟通为主，由 agent 经 pm_create_task 落库（只写标题 + 说明，不选流程），执行 / 审核按需发起；大任务由 agent 在任务沟通或执行会话中按需提出拆分并用 pm_break_down_tasks 落库（仍需人工审批），不另起拆分会话；任务完成须由用户在工作台点「完成」确认（agent 不得置 done）；文档正文由 agent 沟通后总结并通过 pm_update_doc 写入（新文档也由 agent 经 pm_update_doc 新建）；审核会话必须新建、不得续用任务会话；审核先 pm_review_start 落库再分析；用户消息里的 [[DOC-xxx]] 是项目工作台文档引用（不是工作区文件路径），用 pm_get_doc(code) 按需读取当前正文。"
 ].join("\n");
 
 const SKILLS = [
@@ -2592,90 +2945,110 @@ const SKILLS = [
     content: [
       "# pm-task · 任务创建（和 agent 沟通）",
       "",
-      "目标：把用户要做的事聊清楚，总结成任务并落库；只创建任务，不在本会话里执行或拆分。",
+      "目标：把用户要做的事聊清楚，总结成任务并落库；创建任务不在本会话里开始执行。若要做的事明显是大任务，可在同一会话里先提出拆分建议，用户确认后按 pm-split 落库待人工审批。",
       "",
       "## 步骤",
       "1. `pm_get_context`：读项目现有任务与文档清单，避免重复建任务。",
       "2. 和用户沟通：目标、范围、验收要点 / 完成标准（一次 2–4 个关键点）；材料不足先问，不要编造。",
       "3. 整理任务清单：每条只有标题 + 说明（目标、范围、验收要点与续作需要的上下文）；有明确先后依赖时才写 dependsOn（填已有任务编号，如 TASK-003）。",
       "4. 向用户确认清单后调用 `pm_create_task` 落库（可一次多条）；汇报任务编号。",
-      "5. 不在这个会话里开始执行或拆分任务；需要执行时由用户在任务页点「执行」新建执行会话。",
-      "6. 收尾：`pm_link_session(mode: design, summary, decisions, outputs)`。",
+      "5. 如需要拆分（大任务）：在当前会话里向用户说明拆分子任务、依赖顺序与冲突点，用户确认后按 pm-split 调用 `pm_break_down_tasks(parentCode, items, note)` 落库；子任务进入「待人工审批」，等待用户在任务页批准。不要另起拆分会话，也不要开始执行子任务。",
+      "6. 不在这个会话里开始执行任务；需要执行时由用户在任务页点「执行」新建执行会话。",
+      "7. 收尾：`pm_link_session(mode: design, summary, decisions, outputs)`。",
       "",
       "## 规则",
       "- 创建任务只填标题与说明：不问优先级、负责人、工时，也不在创建时选执行 / 审核 / 拆分方式。",
+      "- 拆分必须由 agent 调用 `pm_break_down_tasks` 落库并等人工审批，不能只写在聊天里；小任务不要拆。",
       "- 不得替用户把任务置为已完成（done）：简单任务改完即可，也由用户在工作台点「完成」确认。"
     ].join("\n")
   },
   {
     name: "pm-split",
-    description: "项目工作台·大任务拆分设计：为指定的大任务输出拆分结果（一组子任务 + 依赖/顺序 + 风险说明）并落库，等人工在工作台审批通过后才分发执行；被驳回时按意见修订。",
-    whenToUse: "用户或工作台要求对某个大任务做「拆分设计 / 拆分任务 / 拆子任务」，或任务编号旁的拆分会话启动。",
+    description: "项目工作台·会话内按需拆分大任务：在任务沟通 / 执行会话中发现需要拆分时，先在会话里提出拆分建议并经用户确认，再用 pm_break_down_tasks 落库，等人工在工作台审批通过后才分发执行；被驳回时按意见修订。",
+    whenToUse: "用户在会话中要求拆分某个大任务（拆分设计 / 拆分任务 / 拆子任务），或 agent 在任务沟通 / 执行过程中发现任务范围过大、应拆成多个可独立验证的子任务。",
     source: "runtime",
     content: [
-      "# pm-split · 大任务拆分设计",
+      "# pm-split · 会话内按需拆分大任务",
       "",
-      "目标：只对少数大任务做拆分设计；拆分结果先落库为「待审批」，人工批准前不会执行。小任务不要拆。",
+      "目标：只对少数大任务做拆分；工作台没有单独的「拆分设计」按钮或拆分会话，直接在**当前会话**里与用户确认并落库。拆分结果先进入「待审批」，人工批准前不会执行。小任务不要拆。",
       "",
       "## 步骤",
       "1. `pm_get_context` 与 `pm_get_doc`：读目标任务的说明、交接记录、概览文档规则与其他文档，理解任务范围。",
-      "2. 设计拆分：按可独立验证的交付步骤或子模块拆成 2–8 个子任务；明确每个子任务的说明、依赖顺序；任务过多时由父任务作为总任务排队分发，并写清冲突点与执行顺序。",
-      "3. `pm_break_down_tasks(parentCode, items, note)` 一次落库拆分结果：子任务进入「待人工审批」，父任务作为总任务等待审批；items 每行「标题 | 说明 | 依赖子任务标题」或对象数组 {title, detail, dependsOn, priority, estHours}。",
-      "4. 如父任务拆分被打回（splitStatus=rejected，splitRejectNote 有意见）：按意见修改后再次调用 `pm_break_down_tasks(parentCode, ...)` 覆盖上一版待审批子任务。",
-      "5. 汇报拆分结果与顺序/冲突说明；不要开始执行子任务，等人工在工作台任务页审批通过。",
-      "6. 收尾：`pm_link_session(mode: design, summary, decisions, outputs)`。",
+      "2. 判断是否需要拆分：普通小任务直接执行，不需要拆；只有范围大、可拆成多个可独立验证步骤的任务才拆（一般 2–8 个子任务）。",
+      "3. 在当前会话里向用户说明拆分建议：按可独立交付验证的步骤拆成子任务，逐个写清标题、说明（范围与验证要点）、依赖顺序；任务较多时由父任务作为总任务排队分发，并写清并发 / 顺序 / 冲突调整。得到用户确认后再落库。",
+      "4. 调用 `pm_break_down_tasks(parentCode, items, note)` 一次落库：子任务进入「待人工审批」，父任务作为总任务等待审批；items 每行「标题 | 说明 | 依赖子任务标题」或对象数组 {title, detail, dependsOn, priority, estHours}。",
+      "5. 如父任务拆分被打回（splitStatus=rejected，splitRejectNote 有意见）：按意见修改后再次调用 `pm_break_down_tasks(parentCode, ...)` 覆盖上一版待审批子任务。",
+      "6. 汇报拆分结果与顺序 / 冲突说明；不要开始执行子任务，等人工在工作台任务页审批通过。",
+      "7. 收尾：`pm_link_session(mode: design, summary, decisions, outputs)`。",
       "",
       "## 规则",
-      "- 拆分结果必须经人工审批；审批前子任务不可领取。",
+      "- 拆分在当前会话中提出并落库，不新建专门的拆分会话；结果必须经人工在工作台审批，审批前子任务不可领取。",
       "- 不按前端 / 后端机械拆层；按可交付、可验证的步骤拆。",
       "- 大部分普通任务不拆分，直接走 pm-execute 执行流程。"
     ].join("\n")
   },
   {
     name: "pm-doc",
-    description: "项目工作台·文档撰写：与用户沟通澄清要点后，由 agent 总结成 Markdown 并用 pm_update_doc 写入（自动留版）。项目固定一篇概览文档保持简短（简介 / 规则 / 文档索引），细节放到其他文档；文档没有分类。",
-    whenToUse: "用户要写 / 改项目工作台里的文档正文（概览文档或任意文档），或说「初始化项目介绍」「整理进 DOC-xxx」。",
+    description: "项目工作台·文档撰写：与用户沟通澄清要点后，由 agent 总结成 Markdown 并用 pm_update_doc 写入（自动留版）；一次可沟通一篇或多篇目标文档。项目固定一篇概览文档保持简短（简介 / 规则 / 文档索引），细节放到其他文档；文档没有分类。",
+    whenToUse: "用户要写 / 改项目工作台里的一篇或多篇文档正文（概览文档或任意 DOC-xxx），或说「初始化项目介绍」「一起更新 DOC-xxx 和 DOC-yyy」。",
     source: "runtime",
     content: [
       "# pm-doc · 文档撰写流程",
       "",
       "目标：正文由 agent 在与用户沟通后总结写入；用户只补充信息与确认方向，不直接手写正文。",
+      "范围：提示词中列出的每篇目标文档（可能一篇或多篇）；多篇时逐篇读取、逐篇写入并汇报。",
       "",
       "## 步骤",
-      "1. `pm_get_context` 与 `pm_get_doc(code)`：读项目状态、文档清单与该文档当前正文（含版本），确认目标文档编号（概览文档可用 `overview`）。",
-      "2. 明确范围：用户只要求写概览 / 某个文档时，只更新该文档，**不要**额外生成拆分方案、任务或模块。",
+      "1. `pm_get_context` 与 `pm_get_doc(code)`：读文档清单；对提示词列出的每篇目标文档逐篇读取当前正文（含版本），确认目标文档编号（概览文档可用 `overview`）。",
+      "2. 明确范围：只更新提示词列出的目标文档（一篇或多篇），**不要**额外生成拆分方案、任务或模块，也不要擅自改动未列出的文档；多篇之间需要联动时先向用户确认。",
       "3. 概览文档（`overview`，项目固定一篇）保持简短：项目简介、项目整体规则、文档索引（其他文档名称 + 用途 / 读者）；具体流程、规则、细节放进对应文档，不要堆进概览。",
       "4. 其他文档格式随项目自由决定，没有固定章节，也没有分类；可以给人看也可以给 AI 看。需要新文档时用 `pm_update_doc(code: \"new\", title, content)` 新建（工作台不提供新建文档按钮）。",
-      "5. 写入：`pm_update_doc(code, content)` 整篇替换（或 `append` 追加），自动留版；可同时更新 `title / status`。",
-      "6. 向用户汇报改了哪些内容与版本号；仍不确定的信息标「待确认」并继续提问。",
+      "5. 写入：对每篇需要修改的目标文档逐一调用 `pm_update_doc(code, content)` 整篇替换（或 `append` 追加），自动留版；可同时更新 `title / status`。某篇确认无需改动时明确说明，不要为凑数而重写。",
+      "6. 向用户逐篇汇报改了哪些内容与版本号；仍不确定的信息标「待确认」并继续提问。",
       "7. 收尾：`pm_link_session(mode: design, summary, decisions, outputs)`。",
       "",
       "## 规则",
+      "- 多篇文档会话：以提示词列出的文档为全部范围，逐篇读取、写入并留版，不漏写，也不把内容写到范围之外的文档。",
       "- 不编造事实；信息不足先提问，写入前可先给提纲让用户确认。",
       "- 正文写入必须走 `pm_update_doc`（留版），不要只把正文贴在聊天里。",
+      "- 用户要从工作区生成整套项目文档（概览 + 多个子文档）时，按 `playbooks/docs-init.md` 的流程执行。",
       "- 不要在文档会话里调用拆分 / 建任务工具。"
     ].join("\n")
   },
   {
     name: "pm-execute",
-    description: "项目工作台·执行任务：领取可开工任务，先读任务说明、概览规则与其他文档再实现，写结构化交接并把任务推进到待审核；审核由工作台任务页另行新建审核会话完成。",
+    description: "项目工作台·执行任务：领取可开工任务，先读任务说明、概览规则与其他文档再实现，写简短的「结果卡」（状态 / 结论 / 要点 / 待选择 / 待提供）并把任务推进到待审核；审核由工作台任务页另行新建审核会话完成。",
     whenToUse: "用户或工作台要求「执行任务 TASK-xxx」「继续上次任务」「修一下这个报错」。",
     source: "runtime",
     content: [
       "# pm-execute · 执行任务流程",
       "",
       "## 步骤",
-      "1. `pm_get_context`：看 readyTasks（依赖已满足、拆分已审批）与 blockedTasks；确定要做的任务（用户指定优先）。",
-      "2. 读上下文：任务说明与最近交接、概览文档规则（`pm_get_doc(code: \"overview\")`）以及其他相关文档（`pm_get_doc` 列清单后按需读取）。",
+      "1. `pm_get_context`（续作指定任务时传 `taskCode`，读取该任务完整 `responses`）：看 readyTasks（依赖已满足、拆分已审批）、blockedTasks 与用户已提交的选择 / 补充数据；确定要做的任务（用户指定优先）。",
+      "2. 读上下文：任务说明、最近结果（handoff）与 `responses`、概览规则（`pm_get_doc(code: \"overview\")`）及其他相关文档（按需读取）。",
       "3. `pm_update_task(code, claim: true)` 认领；被阻塞或所属大任务拆分未审批时工具会拒绝——不要强行领取。",
-      "4. 按任务要求实现；进度用 `pm_update_task(progress)` 更新；如发现任务其实很大需要拆分，停下来说明并让用户从任务页发起拆分设计，不要自行改走拆分。",
-      "5. 写交接：`pm_handoff` 或 `pm_update_task(handoff)`，结构建议「已完成 / 自测 / 待确认」。",
-      "6. 完成后 `pm_update_task(status: review)` 标记待审核并停止；**不要**在同一会话里发起审核——用户会在任务页点「审核」新建独立审核会话。",
+      "4. 按任务要求实现；进度用 `pm_update_task(progress)` 更新。如发现任务其实很大需要拆分：停下当前执行，在会话里说明原因并给出拆分建议（子任务 / 依赖顺序 / 冲突）；用户确认后按 pm-split 调用 `pm_break_down_tasks` 落库，等待人工在任务页审批。不要继续按原任务执行，也不要自行开始子任务。",
+      "5. 写结果：`pm_handoff` 或 `pm_update_task(handoff)`，用简短的「结果卡」——无内容的段省略，结论一句话，要点 ≤5 条（不贴大段日志）：",
+      "   ```",
+      "   状态：完成 | 待处理 | 阻塞",
+      "   结论：一句话说清结果",
+      "   要点：",
+      "   - 交付 / 证据 / 影响",
+      "   待选择：",
+      "   - 问题？选项：A. xx | B. xx",
+      "   待选择（可多选）：",
+      "   - 问题？选项：A. xx | B. xx | C. xx",
+      "   待提供：",
+      "   - 缺少的数据（说明用途 / 格式，如 SQL 结果、日志）",
+      "   ```",
+      "   单选写「待选择」，多选写「待选择（可多选）」；有「待选择 / 待提供」时状态写「待处理」并停下，等用户在工作台任务详情作答；`pm_get_context(taskCode)` 的 `responses` 会带回答案，再按答案继续。",
+      "6. 完成后 `pm_update_task(status: review)` 标记待审核并停止。状态「完成」只表示你认为做完，任务完成仍由用户点「完成」确认；**不要**在同一会话里发起审核——用户会在任务页点「审核」新建独立审核会话。",
       "7. 收尾：`pm_link_session(mode: fix, summary, decisions, outputs)`。",
       "",
       "## 规则",
       "- 不得自行把任务置 done（done 由用户在审核 / 验收确认）。",
       "- 执行会话不写审核报告；审核必须由新的审核会话完成。",
+      "- 拆分只在当前会话中提出并经人工审批，不另起拆分会话；审批前不要执行子任务。",
       "- 其他文档按需读取，不要一次性通读全部文档。"
     ].join("\n")
   },
@@ -2758,7 +3131,7 @@ async function runPmCommand(invocation, service, agents) {
     case "context": {
       const b = await service.projectOpen({ id: project.id });
       const lines = [
-        `项目 ${project.code}「${project.name}」· ${b.stage.mode === "creating" ? "创建阶段" : b.stage.mode === "maintaining" ? "维护阶段" : "已归档"}`,
+        `项目 ${project.code}「${project.name}」`,
         `文档：${b.docs.map((d) => `${d.code} ${d.title}`).join("、") || "无"}`,
         `可开工任务：${b.summary.readyTasks.join(", ") || "无"}`,
         `被阻塞：${b.summary.blockedTasks.map((x) => `${x.code}←${x.blockedBy.join("/")}`).join(", ") || "无"}`,
@@ -2915,7 +3288,7 @@ function registerTools(ctx, service) {
           : null,
         hint: located.hint || null,
         projects: (located.projects || []).map((p) => ({
-          code: p.code, name: p.name, status: p.status,
+          code: p.code, name: p.name,
           workspace: (bindings.find((b) => b.projectId === p.id) || {}).dshWorkspaceName || null
         }))
       };
@@ -2924,8 +3297,15 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_get_context",
-    description: "拉取项目当前工作上下文（开始工作或换设备续作的入口）：项目状态、概览与其他文档清单、任务（可开工 / 被阻塞 / 待审批拆分）、我的任务、最近交接、未关闭审核与最近动态。",
-    parameters: { type: "object", additionalProperties: false, properties: { projectCode: codeParam } },
+    description: "拉取项目当前工作上下文（开始工作或换设备续作的入口）：概览与其他文档清单、任务（可开工 / 被阻塞 / 待审批拆分）、我的任务、最近交接与人工回答（responses，可传 taskCode 只取一个任务并读取完整回答）、未关闭审核与最近动态。",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        projectCode: codeParam,
+        taskCode: { type: "string", description: "只读取该任务最新结果卡对应的人工回答（完整）；不传时只返回各任务最近 20 条、每条最多 600 字预览，避免无关上下文占用 token" }
+      }
+    },
     execute: async (args = {}, exec) => {
       const r = await resolveProject(args, exec);
       if (r.error) return { error: r.error, projects: codeList(r.located) };
@@ -2934,10 +3314,34 @@ function registerTools(ctx, service) {
       const me = service.settings.defaultUserId;
       const openStatuses = ["todo", "doing", "review"];
       const overview = bundle.docs.find((d) => d.isOverview) || null;
+      const responseTaskCode = cleanText(args.taskCode, 32).toUpperCase();
+      const allResponses = bundle.tasks
+        .flatMap((t) => {
+          const latest = (t.handoffs || [])[(t.handoffs || []).length - 1];
+          if (!latest) return [];
+          return (t.responses || [])
+            .filter((r) => r.handoffAt === latest.at)
+            .map((r) => ({ task: t.code, at: r.at, kind: r.kind, prompt: r.prompt, answer: r.answer }));
+        })
+        .sort((a, b) => (a.at < b.at ? 1 : -1));
+      // 指定 taskCode（「继续沟通」续作）：返回该任务完整回答；不指定：只带最近 20 条 + 每条 600 字预览，避免大段日志把上下文撑爆
+      const scopedResponses = responseTaskCode ? allResponses.filter((r) => r.task === responseTaskCode) : allResponses;
+      const keptResponses = responseTaskCode ? scopedResponses : scopedResponses.slice(0, 20);
+      const responses = keptResponses.map((r) => {
+        const full = String(r.answer ?? "");
+        if (responseTaskCode) return { ...r, answer: full, chars: full.length };
+        const preview = full.length > 600 ? full.slice(0, 600) + "…" : full;
+        return { ...r, answer: preview, chars: full.length, ...(preview !== full ? { truncated: true } : {}) };
+      });
+      const responsesMeta = {
+        responsesTotal: scopedResponses.length,
+        responsesTruncated: !responseTaskCode && scopedResponses.length > keptResponses.length,
+        ...(responseTaskCode ? { responsesTask: responseTaskCode } : {})
+      };
       return {
         located: true,
         matchedBy: r.located.matchedBy,
-        project: { code: project.code, name: project.name, status: project.status, description: project.description, reviewPolicy: project.reviewPolicy },
+        project: { code: project.code, name: project.name, description: project.description, reviewPolicy: project.reviewPolicy },
         stage: { steps: bundle.stage.steps, current: bundle.stage.current, nextStep: bundle.stage.nextStep },
         summary: bundle.summary,
         overview: overview ? { code: overview.code, title: overview.title, content: overview.content } : null,
@@ -2962,6 +3366,8 @@ function registerTools(ctx, service) {
           .flatMap((t) => t.handoffs.map((h) => ({ task: t.code, at: h.at, device: h.device, content: h.content })))
           .sort((a, b) => (a.at < b.at ? 1 : -1))
           .slice(0, 10),
+        responses,
+        ...responsesMeta,
         openReviews: bundle.reviews.filter((rv) => !["closed", "stale"].includes(rv.status)).map((rv) => ({ code: rv.code, type: rv.type, status: rv.status, task: rv.taskCode })),
         recentActivity: bundle.activity.slice(0, 10)
       };
@@ -3016,7 +3422,7 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_update_task",
-    description: "推进任务：认领（claim：被依赖阻塞或大任务拆分未审批时拒绝）、改状态/进度/说明/依赖（dependsOn 任务编号数组）、写交接（handoff）。agent 完工后置 review 并停止；不得自行置 done（任务完成由用户在工作台点「完成」确认）。",
+    description: "推进任务：认领（claim：被依赖阻塞或大任务拆分未审批时拒绝）、改状态/进度/说明/依赖（dependsOn 任务编号数组）、写结果卡/交接（handoff）。agent 完工后置 review 并停止；不得自行置 done（任务完成由用户在工作台点「完成」确认）。",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -3029,7 +3435,7 @@ function registerTools(ctx, service) {
         detail: { type: "string", description: "补充任务说明/完成说明" },
         priority: { type: "string", description: "优先级", enum: PRIORITIES },
         dependsOn: { type: "array", items: { type: "string" }, description: "必须先完成的任务编号（如 [\"TASK-005\"]）；保存时检测环" },
-        handoff: { type: "string", description: "交接记录（已完成/自测/待确认），随本次更新一并写入" }
+        handoff: { type: "string", description: "结果卡（状态/结论/要点；需人工时加待选择/待提供，格式见 pm-execute），随本次更新一并写入" }
       },
       required: ["code"]
     },
@@ -3059,7 +3465,6 @@ function registerTools(ctx, service) {
       if (result.task.status === "review") hints.push("已完成待确认：请停止；用户会在任务页点「审核」或直接点「完成」确认。");
       else if (result.task.status === "doing") hints.push("进行中：完成后写 handoff，并将状态置为 review（不要在同一会话里发起审核；完成由用户点「完成」确认）。");
       if (result.statusHint) hints.push(result.statusHint);
-      if (result.projectReady) hints.push("顶层任务与审核均已完成，可在工作台把项目转入维护阶段。");
       return {
         updated: {
           code: result.task.code, status: result.task.status,
@@ -3067,7 +3472,6 @@ function registerTools(ctx, service) {
           blockedBy: taskBlockedByCodes(bundle, result.task)
         },
         parents: result.parents,
-        projectReady: result.projectReady,
         hint: hints.join(" ")
       };
     }
@@ -3079,14 +3483,14 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_handoff",
-    description: "给任务写交接记录（已完成什么、自测结果、下一步、注意事项）。跨设备继续工作的关键数据，任务完成或暂停时都应写一条。",
+    description: "给任务写结果卡/交接记录：状态（完成/待处理/阻塞）+ 一句话结论 + 要点；需要人工决策或补充数据时写「待选择」「待提供」，用户在任务详情里作答，答案在 pm_get_context.responses 读取。任务完成或暂停时都应写一条。",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
         code: { type: "string", description: "任务编号（如 TASK-004）" },
         projectCode: codeParam,
-        content: { type: "string", description: "交接内容（建议：已完成/自测/待确认）" }
+        content: { type: "string", description: "结果卡（状态/结论/要点，可选待选择/待提供，简短；格式见 pm-execute）" }
       },
       required: ["code", "content"]
     },
@@ -3098,7 +3502,7 @@ function registerTools(ctx, service) {
       const task = taskByCode(bundle, args.code);
       if (!task) return { error: `未找到任务 ${String(args.code || "").toUpperCase()}（项目 ${r.project.code}）` };
       const result = await service.taskHandoff({ id: task.id, content: args.content });
-      return { task: result.task.code, handoffs: result.task.handoffs.length, hint: "交接已记录，pm_get_context 可在其他设备读到。" };
+      return { task: result.task.code, handoffs: result.task.handoffs.length, hint: "结果已记录；用户的选择 / 补充数据可在 pm_get_context.responses 读取。" };
     }
   });
 
@@ -3199,7 +3603,7 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_break_down_tasks",
-    description: "大任务拆分设计：为 parentCode 大任务输出拆分结果（子任务列表 + 依赖顺序 + 说明），落库后子任务处于「待人工审批」，父任务作为总任务在审批通过后按依赖排队分发执行；人工批准前子任务不可领取。items 每行「标题 | 说明 | 依赖（子任务标题，逗号分隔）」，或对象数组 {title, detail, dependsOn, priority, estHours}。",
+    description: "会话内按需拆分大任务：在任务沟通 / 执行 / 通用会话中发现任务过大时，先向用户说明拆分建议，确认后为 parentCode 输出拆分结果（子任务列表 + 依赖顺序 + 说明）并落库；落库后子任务处于「待人工审批」，父任务作为总任务在审批通过后按依赖排队分发执行；人工批准前子任务不可领取。不另起拆分会话。items 每行「标题 | 说明 | 依赖（子任务标题，逗号分隔）」，或对象数组 {title, detail, dependsOn, priority, estHours}。",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -3507,6 +3911,38 @@ function apply(ctx, suppliedConfig = {}) {
   });
   // 宿主网关（typertGateway）：工作台一键发起规划会话用；用 get 而非 inject（该服务由后装载的行提供，注入会让整行 pending）
   service.attachHostGateway((namespace, method, args) => hostGatewayInvoke(ctx, namespace, method, args));
+  // 结果卡回答直接续作：以工作台插件通知（非用户输入）写回原会话，触发 agent 新一轮但不渲染成用户气泡
+  service.attachAnswerDispatcher(async (job) => {
+    const source = {
+      kind: "project-task-answer",
+      form: "notice",
+      summary: `已提交任务 ${job.taskCode} 的结果卡回答`,
+      taskId: job.taskId,
+      taskCode: job.taskCode,
+      handoffAt: job.handoffAt
+    };
+    const content = [{ type: "text", text: job.text }];
+    let agent = null;
+    try {
+      const agents = typeof ctx.get === "function" ? ctx.get("agents") : null;
+      if (agents && typeof agents.get === "function") agent = agents.get(job.sessionId);
+    } catch { agent = null; }
+    if (agent && typeof agent.followup === "function") {
+      agent.followup({ content, source });
+      return { accepted: true };
+    }
+    // 冷会话兜底：由 sessionController 恢复目标 Agent 后按同一来源投递
+    const controller = typeof ctx.get === "function" ? ctx.get("sessionController") : null;
+    if (controller && controller.commands && typeof controller.commands.prompt === "function") {
+      return controller.commands.prompt({
+        requestId: `dps-answer-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+        sessionId: job.sessionId,
+        mode: "queue",
+        content
+      }, source);
+    }
+    throw new Error("原执行会话尚未就绪，请稍后重试");
+  });
   // 技能：6 个运行时技能，模型按描述自动加载（无需每次指定）
   mountOptional(ctx, ["skills"], "skills", (c) => {
     if (typeof c.skills.register !== "function") return () => {};
@@ -3569,6 +4005,7 @@ export {
   migrateStore,
   name,
   parseOverviewChecklist,
+  parseResultContent,
   recomputeAncestors,
   registerTools,
   runPmCommand,
