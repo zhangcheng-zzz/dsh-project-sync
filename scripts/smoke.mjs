@@ -1,9 +1,11 @@
-// 服务层冒烟（v0.5）：临时数据文件跑通
-//   建项目+绑定 → 固定概览 + 无分类其他文档 → 任务直接执行 → 会话内大任务拆分（待审批 → 打回 → 修订 → 批准 → 依赖排队）
+// 服务层冒烟（v0.7 · 子任务模式）：临时数据文件跑通
+//   建项目+绑定 → 固定概览 + 无分类其他文档 → 任务直接执行 / 阻塞
+//   → 主任务 → 子任务（直接生效、仅两级、依赖排队、平均推进与状态自动汇总、重开回退、主任务保护）
 //   → 任务结束点审核（新建独立审核会话，不复用任务会话）→ 审核结论 → 验收 → 工具 / 命令 / 迁移 / 定位。
 // 数据文件与工作区注册表（DSH_HOME 固件）均指向临时目录，不触碰本机真实数据。
 // 运行：node scripts/smoke.mjs
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -96,53 +98,76 @@ bundle = await service.projectOpen({ id: project.id });
 assert.equal(bundle.tasks.find((t) => t.id === id1).status, "review");
 ok("普通任务认领 → 交接 → review；依赖阻塞生效");
 
-step("④ 大任务拆分（会话内工具落库）：待审批 → 打回 → 修订 → 批准 → 子任务排队");
-const big = await service.taskCreate({ projectId: project.id, title: "大任务：搭建监控体系", detail: "范围较大需要拆分" });
+step("④ 主任务 → 子任务（子任务模式）：直接生效、依赖排队、汇总与保护");
+const big = await service.taskCreate({ projectId: project.id, title: "大任务：搭建监控体系", detail: "范围较大需要子任务" });
 const bigId = big.task.id;
-const pending = await service.taskSplit({
+const createdSubs = await service.taskCreateSubtasks({
   parentTaskId: bigId, note: "先采集，再告警，最后看板",
   items: [
-    { title: "指标采集", detail: "采集基础指标", priority: "P1" },
-    { title: "告警规则", detail: "配置告警", priority: "P1" },
-    { title: "监控看板", detail: "汇总看板", priority: "P2" }
+    { title: "指标采集", detail: "采集基础指标", priority: "P1", estHours: 10 },
+    { title: "告警规则", detail: "配置告警", priority: "P1", estHours: 1 },
+    { title: "监控看板", detail: "汇总看板", priority: "P2", estHours: 1 }
   ]
 });
-assert.equal(pending.parent.splitStatus, "pending");
-assert.equal(pending.children.every((c) => c.splitPending), true);
-await fails(() => service.taskUpdate({ id: pending.children[0].id, patch: { claim: true } }), /拆分尚未审批通过/, "审批前子任务不可领取");
-await fails(() => service.taskSplitReject({ id: bigId, note: "" }), /必须填写意见/, "打回拆分必须写意见");
-await service.taskSplitReject({ id: bigId, note: "先补充依赖顺序" });
-bundle = await service.projectOpen({ id: project.id });
-assert.equal(bundle.tasks.find((t) => t.id === bigId).splitStatus, "rejected");
-assert.equal(bundle.tasks.find((t) => t.id === bigId).splitRejectNote, "先补充依赖顺序");
-assert.equal(bundle.summary.pendingSplits.length, 0);
-// 按打回意见修订：重新调用会覆盖上一版待审批子任务
-const revised = await service.taskSplit({
-  parentTaskId: bigId, note: "修订：采集 → 告警 → 看板",
-  items: [
-    { title: "指标采集", detail: "采集基础指标", priority: "P1" },
-    { title: "告警规则", detail: "配置告警", priority: "P1" },
-    { title: "监控看板", detail: "汇总看板", priority: "P2" }
-  ]
-});
-assert.equal(revised.parent.splitStatus, "pending");
-const kids = store => store;
+assert.equal(createdSubs.children.length, 3, "一次创建 3 个子任务");
+assert.equal(createdSubs.children.every((c) => !("splitPending" in c) && !("splitStatus" in c)), true, "子任务不再带拆分审批字段，直接生效");
 bundle = await service.projectOpen({ id: project.id });
 const bigKids = bundle.tasks.filter((t) => t.parentTaskId === bigId);
-assert.equal(bigKids.length, 3, "修订覆盖旧待审批子任务，不累积");
+assert.equal(bigKids.length, 3);
 const [k1, k2, k3] = bigKids.sort((a, b) => a.id - b.id);
+let bigNow = bundle.tasks.find((t) => t.id === bigId);
+assert.equal(bigNow.splitStatus, undefined, "拆分字段已移除");
+assert.equal(bigNow.status, "todo", "子任务全待开始时主任务为待开始");
+assert.equal(bigNow.progress, 0);
+assert.deepEqual(bigNow.subtaskSummary.counts, { todo: 3, doing: 0, review: 0, done: 0, cancelled: 0 });
+assert.equal("pendingSplits" in bundle.summary, false, "总览不再有待审批拆分");
+assert.equal(bundle.summary.readyTasks.includes(k1.code), true, "子任务创建后直接可开工");
+await fails(() => service.taskCreateSubtasks({ parentTaskId: bigId, items: [{ title: "重复创建" }] }), /已有 3 个子任务/, "同一主任务不可重复批量创建子任务");
+await fails(() => service.taskCreate({ projectId: project.id, title: "孙子任务", parentTaskId: k1.id }), /子任务下不能再建子任务/, "仅支持主任务 → 子任务两级");
+await fails(() => service.taskCreateSubtasks({ parentTaskId: k1.id, items: [{ title: "孙子任务" }] }), /本身是子任务/, "子任务下不可再创建子任务");
 await service.taskUpdate({ id: k2.id, patch: { dependsOn: [k1.id] } });
 await service.taskUpdate({ id: k3.id, patch: { dependsOn: [k2.id] } });
 await fails(() => service.taskUpdate({ id: k1.id, patch: { dependsOn: [k3.id] } }), /环形依赖/, "环检测");
-await service.taskSplitApprove({ id: bigId });
 bundle = await service.projectOpen({ id: project.id });
-assert.equal(bundle.tasks.find((t) => t.id === bigId).splitStatus, "approved");
-assert.equal(bundle.tasks.filter((t) => t.parentTaskId === bigId).every((t) => !t.splitPending), true);
-assert.equal(bundle.summary.readyTasks.includes(k1.code), true, "第一个子任务可开工");
+assert.equal(bundle.summary.readyTasks.includes(k1.code), true, "无依赖的第一个子任务可开工");
 assert.equal(bundle.summary.readyTasks.includes(k2.code), false, "后续子任务按依赖排队");
+assert.deepEqual(bundle.tasks.find((t) => t.id === k2.id).blockedBy, [k1.code]);
+await fails(() => service.taskUpdate({ id: bigId, patch: { claim: true } }), /包含 3 个子任务，不能直接认领/, "含子任务的主任务不能直接认领");
+await fails(() => service.taskUpdate({ id: bigId, patch: { progress: 50 } }), /进度由子任务自动汇总/, "主任务进度不可手改");
+await fails(() => service.taskUpdate({ id: bigId, patch: { status: "done" } }), /状态由子任务自动汇总/, "主任务状态不可手改");
 const c1 = await service.taskUpdate({ id: k1.id, patch: { claim: true } });
 assert.equal(c1.task.status, "doing");
-ok("拆分待审批 / 审批前不可领取 / 打回与修订 / 批准后按依赖排队");
+await service.taskUpdate({ id: k1.id, patch: { status: "done" } });
+bundle = await service.projectOpen({ id: project.id });
+bigNow = bundle.tasks.find((t) => t.id === bigId);
+assert.equal(bigNow.status, "doing");
+assert.equal(bigNow.progress, 33, "平均推进按子任务 progress 简单平均（1/3 完成，不受 estHours 影响）");
+assert.equal(bigNow.subtaskSummary.done, 1);
+assert.equal(bigNow.subtaskSummary.total, 3);
+assert.equal(bundle.summary.readyTasks.includes(k2.code), true, "前序子任务完成后下一个子任务解锁");
+await service.taskUpdate({ id: k2.id, patch: { claim: true } });
+await service.taskUpdate({ id: k2.id, patch: { status: "done" } });
+bundle = await service.projectOpen({ id: project.id });
+bigNow = bundle.tasks.find((t) => t.id === bigId);
+assert.equal(bigNow.progress, 67);
+assert.equal(bigNow.status, "doing");
+await service.taskUpdate({ id: k3.id, patch: { status: "done" } });
+bundle = await service.projectOpen({ id: project.id });
+bigNow = bundle.tasks.find((t) => t.id === bigId);
+assert.equal(bigNow.status, "done", "全部子任务完成后主任务自动汇总为已完成");
+assert.equal(bigNow.progress, 100);
+assert.ok(bigNow.doneAt, "主任务完成时间随汇总写入");
+// 重开子任务：主任务从已完成回退到进行中，进度随之下降；重新完成后再恢复 done
+await service.taskUpdate({ id: k2.id, patch: { status: "todo", progress: 0 } });
+bundle = await service.projectOpen({ id: project.id });
+bigNow = bundle.tasks.find((t) => t.id === bigId);
+assert.equal(bigNow.status, "doing", "重开子任务后主任务回退为进行中");
+assert.equal(bigNow.progress, 67);
+assert.equal(bigNow.doneAt, null);
+await service.taskUpdate({ id: k2.id, patch: { status: "done" } });
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.tasks.find((t) => t.id === bigId).status, "done");
+ok("子任务直接生效 / 仅两级 / 依赖排队 / 平均推进与状态自动汇总 / 重开回退 / 主任务保护");
 
 step("⑤ 审核：任务结束后发起，审核记录 + 新建独立审核会话（不复用任务会话）");
 const createdSessions = [];
@@ -156,6 +181,8 @@ service.attachHostGateway(async (namespace, method, args) => {
 });
 const taskSession = await service.sessionStart({ projectId: project.id, kind: "execute", taskCode: "TASK-001" });
 assert.equal(taskSession.available, true);
+assert.match(taskSession.prompt, /（execute · SMK · TASK-001）：$/, "会话提示词只留文件引用、（流程 id · 项目代号 · 编号）：，不再有说明性文字");
+assert.doesNotMatch(taskSession.prompt, /^按 |的流程执行|补充：/, "会话提示词不再套「按…的流程执行」外壳");
 const taskSessionId = taskSession.sessionId;
 const doneReview = await service.reviewStart({ projectId: project.id, taskId: id1, type: "working-tree", createdBy: "user", cwd: wsParent });
 assert.equal(doneReview.review.status, "requested");
@@ -171,6 +198,8 @@ assert.equal(bundle.reviews.filter((r) => r.taskId === id1 && r.type === "workin
 const reviewSession = await service.sessionStart({ projectId: project.id, kind: "review", reviewCode: doneReview.review.code, taskCode: "TASK-001" });
 assert.equal(reviewSession.available, true);
 assert.notEqual(reviewSession.sessionId, taskSessionId, "审核会话必须是新会话，不能复用任务执行会话");
+assert.match(reviewSession.prompt, /（review · SMK · TASK-001 · REV-\d+）：$/, "审核提示词只留文件引用、（流程 id · 项目代号 · 裸编号）：");
+assert.doesNotMatch(reviewSession.prompt, /项目 SMK|任务 TASK-001|审核 REV-/, "审核提示词不再写项目 / 任务 / 审核前缀");
 assert.equal(createdSessions.length, 2);
 bundle = await service.projectOpen({ id: project.id });
 const runningReview = bundle.reviews.find((r) => r.code === doneReview.review.code);
@@ -210,13 +239,25 @@ const beforeTasklessSessions = createdSessions.length;
 const taskSnapshot = (b) => b.tasks.map((t) => `${t.code}:${t.status}:${t.activeReview ? t.activeReview.code : ""}`).join("|");
 bundle = await service.projectOpen({ id: project.id });
 const tasksBeforeTaskless = taskSnapshot(bundle);
-const wsReview = await service.reviewStart({ projectId: project.id, type: "working-tree", createdBy: "user", cwd: repoRoot });
+// 变更集快照用隔离的临时 git 仓库验证，不依赖工作区当前有没有未提交改动
+const snapCwd = path.join(os.tmpdir(), `dps-smoke-snap-${process.pid}`);
+await fs.rm(snapCwd, { force: true, recursive: true });
+await fs.mkdir(snapCwd, { recursive: true });
+const snapGit = (args) => execFileSync("git", args, { cwd: snapCwd, stdio: "ignore", windowsHide: true });
+snapGit(["init", "-q"]);
+await fs.writeFile(path.join(snapCwd, "tracked.txt"), "v1\n");
+snapGit(["add", "tracked.txt"]);
+snapGit(["-c", "user.name=smoke", "-c", "user.email=smoke@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "init"]);
+await fs.writeFile(path.join(snapCwd, "tracked.txt"), "v2\n");
+await fs.writeFile(path.join(snapCwd, "untracked-smoke.txt"), "new\n");
+const wsReview = await service.reviewStart({ projectId: project.id, type: "working-tree", createdBy: "user", cwd: snapCwd });
 assert.equal(wsReview.created, true);
 assert.equal(wsReview.task, null, "未提交代码固定入口不选择、不关联任务");
 assert.equal(wsReview.review.taskId, null);
 assert.equal(wsReview.review.type, "working-tree");
 assert.equal(wsReview.review.changeSet.available, true, "固定入口审核当前工作区未提交代码并生成 git 变更集快照");
-assert.ok(wsReview.review.changeSet.files.some((f) => f.path === "playbooks/review-workspace.md"), "未跟踪文件也在快照内");
+assert.ok(wsReview.review.changeSet.files.some((f) => f.path === "tracked.txt"), "已跟踪文件改动在快照内");
+assert.ok(wsReview.review.changeSet.files.some((f) => f.path === "untracked-smoke.txt"), "未跟踪文件也在快照内");
 const wsReviewAgain = await service.reviewStart({ projectId: project.id, type: "working-tree", createdBy: "user", cwd: repoRoot });
 assert.equal(wsReviewAgain.created, false, "当前工作区进行中的未提交代码审核幂等");
 assert.equal(wsReviewAgain.review.code, wsReview.review.code);
@@ -238,6 +279,7 @@ assert.equal(wsReviewSession.available, true);
 assert.equal(createdSessions.length, beforeTasklessSessions + 1);
 assert.match(wsReviewSession.prompt, /review-workspace\.md/);
 assert.doesNotMatch(wsReviewSession.prompt, /TASK-\d+/, "固定审核提示词不包含任务号");
+assert.match(wsReviewSession.prompt, new RegExp(`（review · SMK · ${wsReview.review.code}）：$`), "固定审核提示词只留文件引用、（流程 id · 项目代号 · 审核号）：");
 assert.equal(wsReviewSession.playbook.name, "review-workspace.md");
 assert.equal(wsReviewSession.title, `审核会话 · ${wsReview.review.code}`);
 assert.match(reviewSession.prompt, /review\.md/, "任务审核仍使用 review.md");
@@ -274,7 +316,7 @@ const defs = new Map();
 registerTools({ tools: { register(t) { defs.set(t.name, t); return () => {}; } } }, service);
 const names = [...defs.keys()].filter((n) => n.startsWith("pm_")).sort();
 assert.deepEqual(names, [
-  "pm_break_down_tasks", "pm_create_task", "pm_get_context", "pm_get_doc", "pm_handoff", "pm_link_session",
+  "pm_create_subtasks", "pm_create_task", "pm_get_context", "pm_get_doc", "pm_handoff", "pm_link_session",
   "pm_list_projects", "pm_review_report", "pm_review_start", "pm_session_read",
   "pm_set_dependencies", "pm_update_doc", "pm_update_task"
 ]);
@@ -307,13 +349,16 @@ let docOut = await run("pm_get_doc", { code: "overview" });
 assert.equal(docOut.code, overview.code);
 assert.equal("category" in docOut, false, "pm_get_doc 不返回分类");
 const t3 = await service.taskCreate({ projectId: project.id, title: "对账任务" });
-out = await run("pm_break_down_tasks", { parentCode: t3.task.code, note: "两步", items: "第一步 | 导出 |\n第二步 | 复核 | 第一步" });
+out = await run("pm_create_subtasks", { parentCode: t3.task.code, note: "两步", items: "第一步 | 导出 |\n第二步 | 复核 | 第一步" });
 assert.equal(out.created.length, 2);
-assert.equal(out.pendingApproval, true);
+assert.equal(out.pendingApproval, undefined, "子任务不再有审批标记");
 assert.equal(out.created[1].dependsOn.includes(out.created[0].code), true, "行内依赖解析");
 const childCode = out.created[0].code;
 out = await run("pm_update_task", { code: childCode, claim: true });
-assert.match(out.error, /拆分尚未审批通过/);
+assert.equal(out.error, undefined, "子任务创建后可直接认领");
+assert.equal(out.updated.status, "doing");
+out = await run("pm_create_subtasks", { parentCode: t3.task.code, items: "重复 | 不应创建" });
+assert.match(out.error, /已有 2 个子任务/, "已有子任务时拒绝重复创建");
 out = await run("pm_set_dependencies", { code: childCode, dependsOn: [] });
 assert.equal(out.code, childCode);
 out = await run("pm_update_doc", { code: "new", title: "临时文档", content: "hello" });
@@ -354,12 +399,12 @@ assert.match(docsInitSession.prompt, /playbooks[\\/]docs-init\.md/, "文档生�
 // 文档会话：单篇兼容 + 多篇文档一起沟通（按所选顺序去重，提示词列出全部目标文档）
 const singleDocSession = await service.sessionStart({ projectId: project.id, kind: "doc", docCode: overview.code });
 assert.equal(singleDocSession.available, true, "单篇文档会话可新建");
-assert.match(singleDocSession.prompt, /文档 DOC-001「项目总览」/, "单篇文档会话提示词包含目标文档");
+assert.match(singleDocSession.prompt, /（doc · SMK · DOC-001「项目总览」）：$/, "单篇文档会话提示词只留文件引用、（流程 id · 项目代号 · 目标文档）：");
 assert.equal(singleDocSession.title, "文档会话 · DOC-001");
 const multiDocSession = await service.sessionStart({ projectId: project.id, kind: "doc", docCode: overview.code, docCodes: [overview.code, small.doc.code, "DOC-001"] });
 assert.equal(multiDocSession.available, true, "多篇文档会话可新建");
 assert.match(multiDocSession.prompt, /playbooks[\\/]doc\.md/, "多篇文档会话预填 doc.md 引用");
-assert.match(multiDocSession.prompt, /文档 DOC-001「项目总览」、DOC-002「部署说明」/, "多篇文档会话提示词列出全部目标文档且去重");
+assert.match(multiDocSession.prompt, /（doc · SMK · DOC-001「项目总览」、DOC-002「部署说明」）：$/, "多篇文档会话提示词列出全部目标文档且去重");
 assert.equal(multiDocSession.title, "文档会话 · DOC-001、DOC-002");
 assert.notEqual(multiDocSession.sessionId, singleDocSession.sessionId, "多篇文档会话同样新建独立会话");
 await fails(() => service.sessionStart({ projectId: project.id, kind: "doc", docCodes: [overview.code, "DOC-999"] }), /未找到文档 DOC-999/, "多篇含不存在文档应拒绝");
@@ -373,7 +418,7 @@ const followups = [];
 const agents = { get(id) { return id === "sess-smoke-1" ? { followup(msg) { followups.push(msg.content[0].text); } } : null; } };
 const inv = (rawInput) => ({ rawInput, agent: { id: "sess-smoke-1" } });
 let cmd = await runPmCommand(inv("context"), service, agents);
-assert.equal(cmd.kind, "success"); assert.match(cmd.text, /可开工任务/); assert.match(cmd.text, /待审批拆分/);
+assert.equal(cmd.kind, "success"); assert.match(cmd.text, /可开工任务/); assert.match(cmd.text, /子任务/);
 cmd = await runPmCommand(inv(""), service, agents);
 assert.match(cmd.text, /\/pm context/);
 const beforeSessions = createdSessions.length;
@@ -398,11 +443,11 @@ assert.equal(cmd.kind, "error", "/pm plan 已移除");
 cmd = await runPmCommand(inv("confirm REQ-001"), service, agents);
 assert.equal(cmd.kind, "error", "需求确认命令已移除");
 assert.equal(SKILLS.length, 6);
-assert.deepEqual(SKILLS.map((s) => s.name).sort(), ["pm-doc", "pm-execute", "pm-review-diff", "pm-review-sessions", "pm-split", "pm-task"]);
+assert.deepEqual(SKILLS.map((s) => s.name).sort(), ["pm-doc", "pm-execute", "pm-review-diff", "pm-review-sessions", "pm-subtask", "pm-task"]);
 assert.ok(SKILLS.every((s) => s.content.length > 200 && s.whenToUse));
 assert.match(SKILLS.find((s) => s.name === "pm-task").content, /pm_create_task/);
-assert.match(SKILLS.find((s) => s.name === "pm-split").content, /当前会话/, "拆分在当前会话中提出并落库");
-assert.match(SKILLS.find((s) => s.name === "pm-execute").content, /pm_break_down_tasks/, "执行会话发现任务过大时走 pm-split");
+assert.match(SKILLS.find((s) => s.name === "pm-subtask").content, /当前会话/, "子任务在当前会话中提出并落库");
+assert.match(SKILLS.find((s) => s.name === "pm-execute").content, /pm_create_subtasks/, "执行会话发现任务过大时创建子任务");
 assert.match(SKILLS.find((s) => s.name === "pm-review-diff").content, /额外问题/);
 assert.match(SKILLS.find((s) => s.name === "pm-review-diff").content, /整体流程/);
 const fixedWorkspacePrompt = await fs.readFile(new URL("../playbooks/review-workspace.md", import.meta.url), "utf8");
@@ -411,7 +456,7 @@ assert.match(fixedWorkspacePrompt, /整体流程/);
 assert.ok(!SKILLS.some((s) => s.content.includes("breakdown.md")), "不再有独立拆分设计会话提示词");
 assert.ok(PROMPT_SECTION_TEXT.split("\n").length <= 10);
 assert.match(PROMPT_SECTION_TEXT, /\[\[DOC-xxx\]\].*pm_get_doc/, "提示区说明 [[DOC-xxx]] 是项目文档引用，用 pm_get_doc 读取正文");
-ok("命令与技能符合 v0.5");
+ok("命令与技能符合 v0.7（子任务模式）");
 
 step("⑧ 任务结果卡：轻量格式解析、选项 / 补充数据作答与旧文本回退");
 const doneCard = parseResultContent("状态：完成\n结论：已修复登录提示\n要点：\n- 交付：登录页文案\n- 自测：通过\n");
@@ -560,12 +605,50 @@ const multiCtx = await run("pm_get_context", { taskCode: multiNow.code });
 assert.equal(multiCtx.responses.find((r) => r.task === multiNow.code).answer, "C. 拉卡拉");
 ok("解析（单选 / 多选 / 完成 / 待处理 / 阻塞 / 旧纯文本回退）、选项与输入作答、覆盖与续作读取");
 
-step("⑨ 存储与迁移");
+step("⑨ 会话关联清理：批量删除所选 + 一键清除（按项目隔离，只删工作台纪要记录）");
+const bulkProject = await service.projectCreate({ code: "CLEANUP", name: "会话关联清理" });
+const otherProject = await service.projectCreate({ code: "OTHER", name: "其他项目" });
+const bulkProjectId = bulkProject.project.id;
+const otherProjectId = otherProject.project.id;
+const linked1 = await service.sessionLink({ projectId: bulkProjectId, sessionId: "clean-sess-1", title: "会话一", summary: "纪要一", mode: "design" });
+const linked2 = await service.sessionLink({ projectId: bulkProjectId, sessionId: "clean-sess-2", title: "会话二", summary: "纪要二", mode: "fix" });
+await service.sessionLink({ projectId: bulkProjectId, sessionId: "clean-sess-3", title: "会话三", summary: "纪要三" });
+const linkedOther = await service.sessionLink({ projectId: otherProjectId, sessionId: "clean-other", title: "其他项目会话", summary: "其他项目纪要" });
+await fails(() => service.sessionUnlinkMany({ projectId: bulkProjectId }), /缺少要移除关联的会话记录/, "既未指定所选 ids 也未 all");
+await fails(() => service.sessionUnlinkMany({ projectId: 999999, all: true }), /未找到项目/, "项目必须存在");
+// 批量删除：只删当前项目中选中的记录；其他项目、重复 / 非法 id 不受影响
+let unlinkResult = await service.sessionUnlinkMany({
+  projectId: bulkProjectId,
+  ids: [linked1.session.id, linked2.session.id, linked1.session.id, linkedOther.session.id, -1, "bad"]
+});
+assert.equal(unlinkResult.removed, 2, "只移除所选的当前项目会话关联");
+assert.equal(unlinkResult.remaining, 1);
+bundle = await service.projectOpen({ id: bulkProjectId });
+assert.deepEqual(bundle.sessions.map((s) => s.sessionId), ["clean-sess-3"]);
+assert.ok(bundle.activity.some((a) => a.summary.includes("批量移除会话关联：2 条")), "批量移除写入动态（不删除 DSH 会话）");
+assert.equal((await service.projectOpen({ id: otherProjectId })).sessions.length, 1, "其他项目的会话关联不受影响");
+// 一键清除：清空当前项目全部关联，其他项目保留
+await service.sessionLink({ projectId: bulkProjectId, sessionId: "clean-sess-4", title: "会话四", summary: "纪要四" });
+await service.sessionLink({ projectId: bulkProjectId, sessionId: "clean-sess-5", title: "会话五", summary: "纪要五" });
+unlinkResult = await service.sessionUnlinkMany({ projectId: bulkProjectId, all: true });
+assert.equal(unlinkResult.removed, 3);
+assert.equal(unlinkResult.remaining, 0);
+bundle = await service.projectOpen({ id: bulkProjectId });
+assert.equal(bundle.sessions.length, 0, "一键清除后当前项目无会话关联");
+assert.ok(bundle.activity.some((a) => a.summary.includes("清除全部会话关联：3 条")), "一键清除写入动态");
+assert.equal((await service.projectOpen({ id: otherProjectId })).sessions.length, 1, "一键清除只影响当前项目");
+assert.equal((await service.sessionUnlinkMany({ projectId: bulkProjectId, all: true })).removed, 0, "空项目重复清除幂等");
+// 单条移除保持原语义，并删除关联后清掉空白夹具
+assert.equal((await service.sessionUnlink({ id: linkedOther.session.id })).removed, linkedOther.session.id);
+assert.equal((await service.projectOpen({ id: otherProjectId })).sessions.length, 0);
+ok("批量删除所选 / 一键清除按项目隔离、幂等；单条移除不受影响");
+
+step("⑩ 存储与迁移");
 const store = JSON.parse(await fs.readFile(tmp, "utf8"));
-assert.equal(store.schemaVersion, 6);
-assert.equal(defaultStore().schemaVersion, 6);
+assert.equal(store.schemaVersion, 7);
+assert.equal(defaultStore().schemaVersion, 7);
 assert.ok(Array.isArray(store.tasks) && store.tasks.length >= 7);
-// v4 旧数据（需求 / 模块 / 拆分方案 / 规范）迁移到 v6 后保留但不暴露；文档去分类、概览改 isOverview
+// v4 旧数据（需求 / 模块 / 拆分方案 / 规范）迁移到 v7 后保留但不暴露；文档去分类、概览改 isOverview
 const legacy = defaultStore();
 legacy.schemaVersion = 4;
 legacy.projects = [{ id: 1, code: "OLD", name: "旧项目", status: "creating", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), version: 1 }];
@@ -585,14 +668,46 @@ const legacyBundle = await legacyService.projectOpen({ id: 1 });
 assert.equal(legacyBundle.requirements.length, 0, "旧需求不再暴露");
 assert.equal(legacyBundle.modules.length, 0, "旧模块不再暴露");
 assert.equal(legacyBundle.proposals.length, 0, "旧拆分方案不再暴露");
-assert.equal(legacyBundle.tasks[0].splitStatus, "none", "旧任务补齐 v5 字段");
+assert.equal("splitStatus" in legacyBundle.tasks[0], false, "v7 清掉旧拆分审批字段");
 assert.equal(legacyBundle.docs[0].isOverview, true, "旧概览文档迁移为 isOverview");
 assert.equal(legacyBundle.docs[1].isOverview, false, "其他文档不是概览");
 assert.ok(legacyBundle.docs.every((d) => !("category" in d)), "迁移后文档去掉分类");
 await fs.rm(legacyFile, { force: true });
 await fs.rm(legacyFile + "." + process.pid + ".tmp", { force: true });
-ok("schemaVersion=6，v4 旧数据保留但不暴露，文档去分类");
+// v6 → v7：历史待审批拆分子任务直接转为普通子任务；历史多层任务压平为主任务 → 直接子任务，并按子任务重算主任务汇总
+const v6 = defaultStore();
+v6.schemaVersion = 6;
+v6.projects = [{ id: 1, code: "V6", name: "v6 迁移", status: "maintaining", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), version: 1 }];
+v6.docs = [{ id: 2, projectId: 1, code: "DOC-001", title: "项目总览", isOverview: true, content: "# V6\n\n## 项目简介\n迁移\n", status: "published", version: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }];
+const now = new Date().toISOString();
+const baseTask = { projectId: 1, level: 1, progress: 0, priority: "P2", dependsOn: [], handoffs: [], responses: [], sessionIds: [], createdAt: now, updatedAt: now, version: 1 };
+v6.tasks = [
+  { ...baseTask, id: 1, code: "TASK-001", title: "旧主任务", status: "todo", splitStatus: "pending", splitNote: "待审批", splitRejectNote: null, splitPending: false, autoProgress: true },
+  { ...baseTask, id: 2, code: "TASK-002", title: "旧待审批子任务", parentTaskId: 1, level: 2, status: "todo", splitStatus: "none", splitPending: true },
+  { ...baseTask, id: 3, code: "TASK-003", title: "旧多层孙任务", parentTaskId: 2, level: 3, status: "done", progress: 100, splitStatus: "none", splitPending: false }
+];
+const v6File = path.join(os.tmpdir(), `dps-smoke-v6-${process.pid}.json`);
+await fs.writeFile(v6File, JSON.stringify(v6));
+const v6Service = createService({ file: v6File, deviceName: "本机" });
+const v6Bundle = await v6Service.projectOpen({ id: 1 });
+assert.equal(v6Bundle.tasks.every((t) => !("splitStatus" in t) && !("splitPending" in t) && !("autoProgress" in t)), true, "v7 清掉拆分审批与手动接管字段");
+const v6Root = v6Bundle.tasks.find((t) => t.code === "TASK-001");
+const v6Middle = v6Bundle.tasks.find((t) => t.code === "TASK-002");
+const v6Leaf = v6Bundle.tasks.find((t) => t.code === "TASK-003");
+assert.equal(v6Middle.parentTaskId, 1, "历史待审批子任务转为普通子任务");
+assert.equal(v6Middle.level, 2);
+assert.equal(v6Leaf.parentTaskId, 1, "历史多层孙任务压平到主任务下的直接子任务");
+assert.equal(v6Leaf.level, 2);
+assert.equal(v6Root.childCount, 2);
+assert.deepEqual(v6Root.subtaskSummary.counts, { todo: 1, doing: 0, review: 0, done: 1, cancelled: 0 });
+assert.equal(v6Root.subtaskSummary.progress, 50, "迁移后主任务平均推进按子任务重算");
+assert.equal(v6Root.status, "doing", "迁移后主任务状态按子任务重算");
+assert.equal(v6Bundle.summary.readyTasks.includes("TASK-002"), true, "历史待审批子任务迁移后可直接开工");
+await fs.rm(v6File, { force: true });
+await fs.rm(v6File + "." + process.pid + ".tmp", { force: true });
+ok("schemaVersion=7，v4 旧数据保留但不暴露，v6 拆分审批迁移为子任务并重算汇总");
 
 console.log("\n全部通过 ✓");
 await fs.rm(tmp, { force: true });
 await fs.rm(home, { force: true, recursive: true });
+await fs.rm(snapCwd, { force: true, recursive: true });

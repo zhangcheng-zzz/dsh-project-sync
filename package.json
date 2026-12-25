@@ -1,9 +1,9 @@
 {
   "name": "dsh-project-sync",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
-  "description": "DSH 项目工作台：固定概览文档 + 自由格式、无分类的其他文档 + 任务（含大任务拆分审批）+ 独立审核会话",
+  "description": "DSH 项目工作台：固定概览文档 + 自由格式、无分类的其他文档 + 主任务 / 子任务（下拉页签、进度看板与自动汇总）+ 独立审核会话",
   "main": "./index.js",
   "exports": {
     ".": "./index.js",

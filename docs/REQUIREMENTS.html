@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dsh-project-sync · 项目工作台 需求文档（v0.6）</title>
+<title>dsh-project-sync · 项目工作台 需求文档（v0.7）</title>
 <style>
 :root{--bg:#f5f6fa;--panel:#fff;--ink:#1f2430;--muted:#667085;--line:#e6e8ef;--brand:#4f46e5;--brand-weak:#eef0ff;--ok:#17754c;--ok-weak:#e6f6ee;--warn:#a56207;--warn-weak:#fff4e0;--bad:#c73e37;--bad-weak:#fdeceb;--info:#1f6fb2;--info-weak:#e8f2fb}
 *{box-sizing:border-box}
@@ -50,6 +50,7 @@ tbody tr:hover{background:#fafbfe}
 .card{background:#f7f8fb;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .kv{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:13.5px;margin:8px 0}
 .kv dt{color:var(--muted)}.kv dd{margin:0}
+code,pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .small{font-size:12.5px;color:var(--muted)}
 @media(max-width:960px){.layout{grid-template-columns:1fr}nav.toc{position:static}.two{grid-template-columns:1fr}.hero h1{font-size:26px}}
 @media print{.hero{background:#1f2430}nav.toc{display:none}.layout{display:block}section{box-shadow:none;border:1px solid var(--line)}}
@@ -60,13 +61,13 @@ tbody tr:hover{background:#fafbfe}
 <header class="hero">
   <div class="hero-inner">
     <div class="eyebrow">dsh-project-sync · 项目工作台 · 需求文档</div>
-    <h1>以「固定概览文档 + 其他文档 + 任务 + 审核」为核心的项目工作台</h1>
-    <p class="lead">一个项目 = 一篇固定的概览文档（项目简介 / 整体规则 / 文档索引）+ 若干自由格式、无分类的其他文档 + 任务（含任务记录）+ 审核。大多数任务直接按内置流程执行；只有少数大任务由 agent 在会话中按需提出拆分，人工审批通过后再由父任务按依赖排队分发执行。审核必须新建独立会话，不复用任务执行会话。</p>
+    <h1>以「固定概览文档 + 其他文档 + 主任务 / 子任务 + 审核」为核心的项目工作台</h1>
+    <p class="lead">一个项目 = 一篇固定的概览文档（项目简介 / 项目规则 / 文档索引）+ 若干自由格式、无分类的其他文档 + 主任务与子任务 + 审核。任务列表统一展示普通任务与含子任务的任务，行布局和样式一致；含子任务的行只多一枚「含子任务」标识，点击标识展开进度看板与子任务列表，子任务沿用主任务同款操作；顶部类型筛选默认全部，可筛普通任务 / 存在子任务；主任务状态与平均推进由子任务实时汇总。审核必须新建独立会话，不复用任务执行会话。</p>
     <div class="meta">
-    <span>版本 v0.6 · 当前实现基线</span>
-      <span>日期 2026-12-24</span>
+      <span>版本 v0.7 · 当前实现基线</span>
+      <span>日期 2026-12-25</span>
       <span>适用：插件 dsh-project-sync</span>
-      <span>性质：最终预期基线（仅保留当前有效需求）</span>
+      <span>性质：子任务模式需求基线（仅保留当前有效需求）</span>
     </div>
   </div>
 </header>
@@ -83,19 +84,20 @@ tbody tr:hover{background:#fafbfe}
   <a href="#s7">7 数据模型</a>
   <a href="#s8">8 Agent 接口</a>
   <a href="#s9">9 文档维护约定</a>
-  <a href="#s10">10 非目标与范围</a>
+  <a href="#s10">10 非目标与迁移</a>
+  <a href="#s11">11 验收与验证</a>
 </nav>
 
 <main>
 
 <section id="s1">
 <h2><span class="num">1</span>产品定位</h2>
-<p>给 DSH 项目工作区提供一个轻量项目管理工作台，让人与 agent 围绕同一份项目数据协作：文档（规则与说明）、任务（执行与记录）、审核（对提交内容的检查与裁决）。</p>
+<p>给 DSH 项目工作区提供一个轻量项目管理工作台，让人与 agent 围绕同一份项目数据协作：文档（规则与说明）、任务与子任务（执行与记录）、审核（对提交内容的检查与裁决）。</p>
 <dl class="kv">
-  <dt>核心目标</dt><dd>项目结构清晰、轻量：概览短小、细节下沉到其他文档；任务为主流程单元；审核独立进行并留存结果；每个结果都落在自己的页面。</dd>
+  <dt>核心目标</dt><dd>项目结构清晰、轻量：概览短小、细节下沉到其他文档；任务为主流程单元，主任务与子任务分层展示但操作一致；审核独立进行并留存结果；每个结果都落在自己的页面。</dd>
   <dt>使用者</dt><dd>项目所有者（人）与在绑定工作区工作的 coding agent。</dd>
   <dt>范围</dt><dd>插件后端（数据 + RPC + Agent 工具 / 技能 / 命令）、工作台 UI、playbooks 内置流程提示词。</dd>
-  <dt>不做</dt><dd>多账号权限、MySQL 迁移、甘特图 / 看板、需求 / 模块 / 阶段 / 规范独立实体、项目级拆分方案确认门。</dd>
+  <dt>不做</dt><dd>多账号权限、MySQL 迁移、甘特图、多层任务树、需求 / 模块 / 阶段 / 规范独立实体、拆分审批流程。</dd>
 </dl>
 </section>
 
@@ -104,236 +106,212 @@ tbody tr:hover{background:#fafbfe}
 <div class="two">
   <div class="card">
     <h3>概览文档（项目固定一篇）</h3>
-    <p>每个项目固定一篇，随需求增加或修改而变动，保持简短，只包含三类内容：</p>
-    <ul>
-      <li><b>项目简介</b>：一两句话说明项目是什么、当前目标；</li>
-      <li><b>项目规则</b>：所有任务共同遵守的整体规则；</li>
-      <li><b>文档索引</b>：列出其他文档名称 + 用途 / 读者（人 / AI）；需求或功能的细节不写进概览，由索引指向对应文档。</li>
-    </ul>
-    <p class="small">概览不堆细节、固定存在不可删除；流程提示词内置在插件 playbooks 与文档体系里，不需要用户反复手输。</p>
+    <p>每个项目固定一篇，随需求增改变动，保持简短，只包含三类内容：<b>项目简介</b>（一两句话说明项目是什么、当前目标）、<b>项目规则</b>（所有任务共同遵守的整体规则）、<b>文档索引</b>（其他文档名称 + 用途 / 读者，人 / AI）。</p>
+    <p class="small">概览不堆细节、固定存在不可删除；流程提示词内置在插件 playbooks 与运行时技能里。</p>
   </div>
   <div class="card">
     <h3>其他文档</h3>
-    <p>项目的具体说明文档（含需求细节、维护 / 改数据记录等），格式与内容随项目自由决定，不强制固定章节，也没有分类；可以给人看，也可以给 AI 看。</p>
-    <p>文档页展示文档的名称、编号、状态、版本与更新时间；点击查看正文（Markdown）。</p>
-    <p>工作台不提供新建文档按钮：文档由 agent 在文档会话中通过 <code>pm_update_doc</code> 创建与维护；用户需要自定义文档时可直接放在工作区目录，不强制纳入工作台。</p>
-    <p>正文由 agent 通过文档会话沟通后总结、调用 <code>pm_update_doc</code> 写入并自动留版；用户不直接手写正文。</p>
-    <p>文档页与概览页的「和 agent 沟通修改 / 撰写」入口先打开多选弹窗（默认勾选当前文档），可勾选一篇或多篇文档再新建文档会话；提示词列出全部所选文档，agent 逐篇读取、写入并汇报版本，不遗漏也不越界。</p>
-    <p>DSH 输入框的 <code>@</code> 菜单也提供「项目文档」分组：按会话当前工作目录定位已绑定项目，列出项目文档标题 / 编号（只取元数据，可输入标题或编号过滤）；选中后成为文档引用 chip，发送时序列化为 <code>[[DOC-xxx]]</code>，agent 按提示区约定用 <code>pm_get_doc</code> 读取当前正文（不是工作区文件路径）。引用只是逻辑标识（项目代号 + 文档编号），不依赖文档存储介质：当前读本地 JSON，后续迁到数据库时只需替换存储与查询实现，显式 <code>@"..."</code> 仍只匹配工作区文件。</p>
+    <p>项目的具体说明文档（需求细节、维护记录等），格式自由、没有固定章节、没有分类；可给人看也可给 AI 看。</p>
+    <p>工作台不提供新建文档按钮与正文手写框：文档由 agent 在文档会话中经 <code>pm_update_doc</code> 创建 / 更新并自动留版；用户自定义文档可直接放在工作区目录。</p>
+    <p>DSH 输入框 <code>@</code> 菜单提供「项目文档」分组，只返回元数据；选中后成为引用 chip，发送时序列化为 <code>[[DOC-xxx]]</code>，agent 用 <code>pm_get_doc</code> 读取当前正文（逻辑引用，不是工作区路径）。</p>
   </div>
 </div>
-<div class="callout"><b>不再存在的实体</b>：需求（REQ）、拆分方案（P）、功能模块（module）、阶段（phase）、独立规范（spec）不再出现在工作台页面与 agent 工具中；项目规则由概览 / 文档承载。</div>
+<div class="callout"><b>v0.7 核心变化：任务改为「主任务 + 子任务」</b>
+  旧的拆分任务 / 拆分审批全部改为<b>子任务模式</b>：主任务列表不直接显示子任务；含子任务的行与普通任务保持同一套行布局，只多一枚行内「含子任务 N」标识，点击标识展开左侧进度看板 + 右侧子任务列表；顶部类型筛选默认全部，可筛普通任务 / 存在子任务；子任务与主任务共用同款操作；主任务状态与进度由子任务自动汇总。旧的拆分审批字段与流程移除。</div>
+<div class="callout warn"><b>不再存在的实体</b>：需求（REQ）、拆分方案（P）、待审批拆分、功能模块（module）、阶段（phase）、独立规范（spec）不再出现在工作台页面与 agent 工具中；项目规则由概览 / 文档承载。</div>
 </section>
 
 <section id="s3">
 <h2><span class="num">3</span>页面与职责</h2>
 <table>
-  <thead><tr><th>页面</th><th>职责</th><th>说明</th></tr></thead>
-  <tbody>
-    <tr><td>概览</td><td>项目概况、主流程进度、待审批拆分、顶层任务、最近动态</td><td>统计卡片可点击跳到对应页；概览文档可预览</td></tr>
-    <tr><td>文档</td><td>展示概览与全部其他文档的列表与正文</td><td>不固定文档格式、没有分类；不提供新建文档入口（文档由 agent 在文档会话中创建与维护）；支持编辑信息、历史版本与回滚、删除（概览文档固定存在，不可删除）；正文由文档会话写入；和 agent 沟通提交前可多选文档（默认勾选当前文档，可全选 / 清空）；「从工作区生成文档」入口发起专用会话（<code>playbooks/docs-init.md</code>）生成概览 + 多个子文档</td></tr>
-    <tr><td>任务</td><td>任务列表 / 任务树 / 任务记录 / 任务操作</td><td>任务创建只保留「和 agent 沟通」入口：agent 沟通后用 <code>pm_create_task</code> 落库（只写标题 + 说明，不选优先级 / 执行 / 审核 / 拆分）；执行 / 审核按需发起；大任务由 agent 在会话中按需提出拆分（工作台不提供拆分设计按钮）；未完成任务由人点「完成」确认（agent 不得自行置 done）；任务详情包含说明、结果卡 / 交接、执行会话、审核记录、子任务；最新结果卡把结论与要点作为重点，待选择渲染为选项按钮、待提供渲染为专用输入框，列表标出待你处理，agent 判定完成时置顶提示确认或继续沟通</td></tr>
-    <tr><td>审核</td><td>审核记录列表与详情</td><td>审核对象为任务的提交内容（未提交代码或指定执行会话记录）；结果留在审核页；支持验收通过、打回、忽略意见；审核会话独立新建</td></tr>
-    <tr><td>会话</td><td>项目关联的会话纪要</td><td>可新建通用会话、查看会话摘要、从本机工作区关联会话、按所选会话发起审核</td></tr>
-    <tr><td>动态</td><td>全项目变更时间线</td><td>文档、任务、拆分审批、审核、会话等操作留痕</td></tr>
-  </tbody>
+<thead><tr><th>页签</th><th>内容</th><th>要点</th></tr></thead>
+<tbody>
+<tr><td>概览</td><td>统计卡、主流程进度、概览文档预览、主任务列表、最近动态</td><td>统计主任务（含子任务数、已完成数）、可开工、未关闭审核、子任务推进等；主任务行显示子任务完成数 / 平均推进；可跳到任务页</td></tr>
+<tr><td>文档</td><td>固定概览文档 + 其他文档清单与正文</td><td>无分类、无新建文档按钮；由文档会话经 <code>pm_update_doc</code> 写入并留版；支持多选文档一次会话沟通多篇、历史版本与回滚（概览固定不可删）；输入框 <code>@</code> 引用 <code>[[DOC-xxx]]</code></td></tr>
+<tr><td>任务</td><td>子任务总览条 + 统一任务行列表（含子任务标识点击展开：进度看板 + 子任务列表）+ 详情抽屉</td><td>顶部状态 / 类型（全部 / 普通任务 / 存在子任务）/ 搜索筛选；见下方 3.1；任务创建只留「新建」入口；结果卡在详情内作答并可发送回原执行会话</td></tr>
+<tr><td>审核</td><td>审核记录列表与详情、裁决</td><td>五维 findings、按会话要求核对、验收通过 / 打回；审核页右上角「审核改动」固定审核当前工作区未提交代码（不选任务、不关联任务、不改任务状态）</td></tr>
+<tr><td>会话</td><td>项目关联会话纪要</td><td>新建通用会话、从本机工作区关联、按所选会话审核；批量删除 / 一键删除只删纪要关联，不删除 DSH 会话</td></tr>
+<tr><td>动态</td><td>全项目变更时间线</td><td>文档、任务 / 子任务、审核、会话等操作留痕</td></tr>
+</tbody>
 </table>
+
+<h3>3.1 任务页：统一任务列表、行内子任务标识与类型筛选</h3>
+<ul>
+  <li><b>列表只展示主任务，所有行同一套布局</b>：任务页只渲染 <code>!parentTaskId</code> 的主任务。子任务不再缩进为任务树，也不作为独立行出现。普通任务与含子任务的任务均为「编号 / 主任务 / 状态 / 操作」四列，同样的白底描边行样式（无高亮紫底、无专用第五列）；无子任务的普通任务保留完整行内主操作 + ⋯ 菜单。</li>
+  <li><b>顶部子任务总览</b>：存在子任务时，列表上方展示全部有效子任务的平均推进环形图、已完成数量 / 总数、状态分布条与图例（已完成 / 进行中 / 待验收 / 待开始）以及「N 个子任务，收在 M 个主任务下」。</li>
+  <li><b>行内「含子任务」标识</b>：含有效子任务的主任务行在标题 / 优先级标签后显示紧凑的 <code>含子任务 N ⌄</code> 胶囊按钮（带 layers 图标与计数，aria-expanded / aria-controls）。进入项目默认全部折叠；点击标识展开 / 收起，支持同时展开多个；键盘 Enter / Space 可操作，重绘后焦点回到原标识；标识提示中附带平均推进。含子任务的主任务行操作只保留「查看」（打开只读汇总详情）。</li>
+  <li><b>顶部类型筛选</b>：筛选栏在状态下拉后新增类型下拉，默认「全部」，选项为「普通任务」「存在子任务」；与状态、搜索组合过滤，仅重绘任务列表并保留控件焦点。分类依据为是否存在有效（未取消）子任务；切换筛选保留任务展开状态，列表栏显示可见 / 总数与普通任务 / 存在子任务计数。</li>
+  <li><b>进度看板</b>：展开面板左侧，显示「进度看板 / 主任务编号 · N 项」、平均推进环形图与大号百分比、<code>已完成 / 总数</code>、状态分布条与图例、汇总口径说明。全部完成 / 全部未开始有对应文案。</li>
+  <li><b>子任务列表</b>：展开面板右侧，筛选 tabs 为「全部 N」+ 有数据的状态（进行中 / 待验收 / 已完成 / 待开始，带计数，支持 ←/→/Home/End 键盘切换）；列表列：编号、子任务（标题、优先级 / 标签 / 阻塞提示）、状态（状态徽标 + 待你选择 / 待你提供提醒）、推进（进度条 + 百分比）、操作。当前主任务的筛选独立保存；筛选下无数据时自动回退全部。</li>
+  <li><b>子任务同样操作</b>：子任务行内主操作 + ⋯ 菜单、标题打开同款详情抽屉。动作按状态与其他维度动态决定：待开始 → 执行 / 完成；进行中 → 继续 / 标记待审核 / 完成；待验收 / 审核通过 → 审核或完成 / 继续 / 重审；已完成 → 审核 / 继续 / 重开；结果卡待答 → 处理 / 发送 / 查看；等待用户作答时主操作与菜单收敛到作答 / 发送，不显示审核 / 完成入口。</li>
+  <li><b>详情抽屉</b>：主任务抽屉显示平均推进、已完成数、下一步提示、说明与子任务列表（点击切换子任务详情），底部「关闭 / 展开子任务」展开该主任务标识并定位；子任务抽屉与普通任务一致：下一步提示条、结果卡（选项 / 输入 / 已发送 / 已完成等）、说明、前置依赖、执行会话、交接历史、审核记录与底部操作。抽屉具备 <code>role="dialog"</code> / <code>aria-modal</code>、焦点圈定、Esc 关闭、遮罩关闭与焦点归还。</li>
+  <li><b>响应式</b>：窄容器下总览改为单列、看板与列表上下堆叠（看板先横向再单列）、主任务行与子任务行改为流式卡片行、侧栏折叠为顶部条；390px 无横向溢出。</li>
+</ul>
 </section>
 
 <section id="s4">
 <h2><span class="num">4</span>工作流</h2>
 <div class="flow">
-  <div class="node act"><b>① 概览 + 文档</b><small>文档会话与 agent 沟通，写入简短概览（规则 + 文档索引）与其他文档（可由 agent 新建）</small></div>
-  <div class="node act"><b>② 任务</b><small>和 agent 沟通创建任务（标题 + 说明）；执行 / 审核按需发起，大任务由 agent 在会话中按需拆分；人点「完成」确认</small></div>
-  <div class="node act"><b>③ 审核</b><small>任务结束后点「审核」→ 落库 REV → 新建独立审核会话 → 结论写回 → 人验收</small></div>
+  <div class="node act"><b>① 概览与文档</b><small>概览一篇保持简短 + 其他文档自由格式；由文档会话写入并留版</small></div>
+  <div class="node act"><b>② 任务（主任务 / 子任务）</b><small>新建主任务；大任务由 agent 在会话中经用户确认后用 <code>pm_create_subtasks</code> 创建子任务，直接生效；任务行与普通任务一致，点击行内「含子任务」标识展开进度看板与子任务列表并推进</small></div>
+  <div class="node act"><b>③ 审核验收</b><small>任务结束后点「审核」先落库再新建独立审核会话；通过后由人点「完成」确认</small></div>
 </div>
-<h3>4.1 任务创建与按需执行</h3>
-<ol>
-  <li>任务页只保留「和 agent 沟通」入口：新建任务沟通会话（<code>playbooks/task.md</code> + pm-task 技能），agent 与用户沟通后调用 <code>pm_create_task</code> 落库（每条只写标题 + 说明，可一次多条；不选优先级 / 执行 / 审核 / 拆分）。</li>
-  <li>简单任务（如改问题）改完即可：不需要执行会话或审核，完成后由用户在工作台点「完成」确认。</li>
-  <li>需要 agent 执行时点「执行」：在绑定工作区新建执行会话，内置提示词（<code>playbooks/execute.md</code>）让 agent 读取任务说明、交接与概览 / 其他相关文档，认领并实现，写交接，设置为「待审核」后停止。</li>
-  <li>执行会话内不写审核报告，不替用户把任务置为 done；agent 不得自行置 done（<code>pm_update_task</code> 传入 done 会被拒绝），完成由用户点「完成」确认。</li>
-  <li>执行结果写简短「结果卡」：<code>状态</code>（完成 / 待处理 / 阻塞）、<code>结论</code>（一句话）、<code>要点</code>（≤5 条）；需要人工时加 <code>待选择</code>（<code>- 问题？选项：A. xx | B. xx</code>）或 <code>待提供</code>（<code>- 缺少的数据与用途 / 格式</code>，如 SQL 结果、日志）。工作台解析为置顶提示 + 结果卡；选项直接点选、补充数据在专用输入框提交并写入 <code>task.responses</code>。提交后点「继续沟通」走现有会话续作流程，由 agent 经 <code>pm_get_context.responses</code> 读取回答。旧纯文本交接折叠兼容展示。</li>
-</ol>
-<h3>4.2 大任务拆分（会话内按需发起，少数）</h3>
-<ol>
-  <li>工作台不提供独立的「拆分设计」按钮，也没有专门的拆分设计会话：任务沟通、执行或通用会话中需要拆分时，由 agent 在当前会话里向用户说明拆分建议（可先创建父任务），用户确认后按 <code>pm-split</code> 技能处理。</li>
-  <li>agent 读取任务与文档，在当前会话里说明拆分子任务（标题、说明、依赖顺序、风险 / 冲突调整），用户确认后调用 <code>pm_break_down_tasks</code> 落库。</li>
-  <li>拆分结果进入「待审批」：子任务在审批通过前不可认领 / 不可执行，父任务作为总任务等待审批。</li>
-  <li>人工在任务页批准或打回：<br>
-    - 批准：子任务解禁，按依赖顺序排队逐个执行；父任务作为总任务自动汇总进度与状态；<br>
-    - 打回：必须填写意见；意见写入任务 <code>splitRejectNote</code>，在会话中由 agent 按意见修订后重新落库（覆盖上一版待审批子任务）。</li>
-  <li>子任务数量较多时由父任务统一排队分发：依赖未完成的子任务显示为被阻塞，完成前置任务后自动可开工；顺序 / 冲突通过任务依赖调整。</li>
-</ol>
-<h3>4.3 审核</h3>
-<ol>
-  <li>任务结束（待审核 / 已完成 / 执行中且有交接记录）后，在任务行或任务详情点唯一的「审核（新会话）」按钮；任务详情不再单列「按执行记录审核」按钮。</li>
-  <li>后端先落库审核记录 <code>REV</code>（任务行 / 任务详情默认是未提交代码快照：HEAD、文件、+/-、diff 哈希；按指定执行会话记录审核从审核页 / 会话页发起）。</li>
-  <li>**审核会话必须新建**：在工作区新建一个独立审核会话（<code>playbooks/review.md</code> / <code>review-sessions.md</code>），绝不复用或续用任务执行会话。</li>
-  <li>agent 读取任务说明、交接、概览规则、其他相关文档与改动 / 执行会话记录，按五维清单（范围 / 符合度 / 规则 / 质量 / 文档）分析并调用 <code>pm_review_report</code> 提交结论。</li>
-  <li>审核通过 → 任务进入 / 保持待验收，由人在审核页或任务页确认完成；审核不通过 → 任务自动回到进行中（按项目策略）。审核结果保留在审核页。</li>
-</ol>
-<h3>4.4 从工作区生成项目文档（docs-init）</h3>
-<ol>
-  <li>文档页页头与概览页「概览文档」卡提供「从工作区生成文档」入口：新建文档生成会话，内置提示词（<code>playbooks/docs-init.md</code>）。</li>
-  <li>agent 先盘点工作区：根目录 README / 索引文件、<code>docs/</code> 等已有文档、顶层目录与各服务 README；对关键结论（服务名、入口类 / URI、调用关系、部署方式）到源码核对，核对不了的标「待确认」。</li>
-  <li>agent 提议文档清单（概览 1 篇 + 按主题拆分的子文档若干，每篇写明标题、用途、读者、依据），用户确认或调整后再写入。</li>
-  <li>概览按三节写（项目简介 / 项目规则 / 文档索引），保持简短；子文档经 <code>pm_update_doc(code: "new")</code> 新建或整篇更新，格式自由、无分类。</li>
-  <li>内容以项目实际内容为准，旧文档只作参考；用户的描述只作为意图与补充；不编造；凭据 / 密钥不抄进文档。</li>
-</ol>
+
+<h3>4.1 文档</h3>
+<ul>
+  <li>工作台不提供手动新建 / 编辑正文；文档页与概览页的「撰写 / 修改」支持多选文档（默认当前文档，至少 1 篇，最多 50 篇），一次会话逐篇读取、逐篇写入并汇报版本。</li>
+  <li>文档生成入口（<code>docs-init.md</code>）：盘点工作区资料并核对源码，先提议文档清单经用户确认，写三节概览 + 多个按主题组织的子文档。</li>
+  <li>所有正文写入走 <code>pm_update_doc</code>，自动留版（最多 50 版，可回滚）；概览固定存在，删除被拒绝。</li>
+</ul>
+
+<h3>4.2 主任务、子任务与依赖</h3>
+<ul>
+  <li><b>新建主任务</b>：任务页「新建」发任务沟通会话（<code>playbooks/task.md</code> + <code>pm-task</code>），agent 与用户沟通后用 <code>pm_create_task</code> 落库（标题 + 说明，可多条，默认 todo / P2）。</li>
+  <li><b>创建子任务</b>：任务沟通 / 执行 / 通用会话中发现大任务应拆成子任务时，agent 先向用户说明子任务清单（标题、说明、依赖顺序、冲突点），用户确认后按 <code>pm-subtask</code> 调用 <code>pm_create_subtasks(parentCode, items, note?)</code> 一次落库。子任务<b>直接生效</b>，无需审批。只支持主任务 → 子任务两级；同一主任务已有有效子任务时拒绝重复创建；子任务下不能再创建子任务。</li>
+  <li><b>依赖与排队</b>：item 内 <code>dependsOn</code> 按子任务标题 / 编号解析；任务依赖保存做环检测；未完成依赖的阻塞任务不进入可开工列表；前置完成后自动解锁。</li>
+  <li><b>汇总</b>：子任务进度与状态变化实时重算主任务平均推进与状态；主任务本身不能认领、手改进度或手改状态；重开子任务会降低汇总并使主任务回退（见第 6 节）。</li>
+  <li><b>执行</b>：点「执行」新建执行会话（<code>playbooks/execute.md</code> + <code>pm-execute</code>）：读上下文 → 认领 → 实现（<code>pm_update_task(progress)</code>）→ 写结果卡 / 交接 → 置 <code>review</code> 并停止，不自行审核 / 置 done。主任务无子任务时与子任务使用同一套操作。</li>
+</ul>
+
+<h3>4.3 结果卡、任务内作答与发送续作</h3>
+<ul>
+  <li><b>结果卡格式</b>：<code>状态</code>（完成 / 待处理 / 阻塞）、<code>结论</code>（一句话）、<code>要点</code>（≤5 条）；需要人工时追加 <code>待选择</code>（<code>- 问题？选项：A. xx | B. xx</code>，默认单选；<code>待选择（可多选）</code> 或问题内标记可多选）或 <code>待提供</code>（缺少的数据、用途 / 格式，如 SQL 结果、日志）。无内容段省略；兼容 Markdown 粗体 / 标题 / 中英文别名；旧纯文本 <code>formatted=false</code> 折叠兼容。</li>
+  <li><b>任务内作答</b>：详情按最新 handoff 解析结果卡（<code>formatted / state / summary / points / choices / requests</code>）；单选直接点选，多选勾选后提交，补充数据用专用输入框；草稿按任务 + handoff.at + 问题键暂存。提交 <code>task.respond</code> 由 Host 重新解析校验问题存在、类型一致、选项合法、长度 ≤12000；同一问题再次提交覆盖旧回答并清除 <code>sentAt</code>；过期 handoff 返回 409。</li>
+  <li><b>发送</b>：全部答完才出现「发送」；点击打开原执行会话，由 Host 以 <code>project-task-answer</code> 插件任务通知（<code>form: notice</code>）写回原会话并唤醒 agent（不伪造用户消息气泡，不覆盖草稿）；无执行会话时才新建。宿主旧版本不支持通知时回退 <code>conversation.send</code> 或打开原会话预填说明。发送成功后回答标记 <code>sentAt</code>，界面显示「已发送 / 查看」；改答后自动重新可发送。agent 续作用 <code>pm_get_context(taskCode)</code> 读取完整 <code>responses</code>；全局上下文只返回最近 20 条、每条 600 字预览。</li>
+  <li><b>等待用户处理</b>：结果卡仍在等用户选择 / 提供 / 已答未发 / 已发待回复时，任务行与详情不提供「审核」「标记待审核」「完成」与新建执行会话入口，避免误点完成；仅保留作答 / 发送 / 查看 / 处理。</li>
+</ul>
+
+<h3>4.4 审核</h3>
+<ul>
+  <li>任务 / 子任务详情或行内在可审核状态点「审核」：先 <code>review.start</code> 落库 REV，再新建独立审核会话（<code>playbooks/review.md</code>），不复用任务执行会话。已有审核会话时显示「打开」，不重复新建。</li>
+  <li>审核进行中（requested / running 且 ≤30 分钟）任务派生显示「审核中」，主操作与详情按钮改为「查看审核」，不再提供审核入口；审核通过后待验收任务下一步为「完成」，「重审」收进 ⋯ 菜单；不通过按策略可自动回到进行中；超过 30 分钟落库为过期 <code>stale</code>，允许重新发起。</li>
+  <li>审核页右上角「审核改动」固定入口：不选任务、不关联任务；点击先确认，确认后直接落库并新建独立审核会话（<code>playbooks/review-workspace.md</code>，固定检查未提交代码是否引入额外问题及整体流程是否正常）；不改任务状态；同一项目同一时间只保留一条进行中的无任务审核；此类审核只可忽略意见、关闭或重新审核，不得验收 / 打回任务。</li>
+  <li>审核支持未提交代码快照 <code>working-tree</code>（Host 只读 git）与按指定会话记录 <code>sessions</code>；审核报告五维：范围 / 符合度 / 项目规则 / 质量 / 文档；按会话审核另含逐条要求核对与证据。</li>
+</ul>
 </section>
 
 <section id="s5">
 <h2><span class="num">5</span>功能需求</h2>
 <table>
-  <thead><tr><th>编号</th><th>需求</th><th>优先级</th><th>验收标准</th></tr></thead>
-  <tbody>
-    <tr><td>FR-DOC-1</td><td>概览文档固定存在且保持简短：项目简介 / 项目规则 / 文档索引</td><td><span class="badge p0">P0</span></td><td>新建项目自动生成唯一概览文档；模板含这三节；索引列出其他文档名称与用途；概览文档不可删除，不参与分类</td></tr>
-    <tr><td>FR-DOC-2</td><td>其他文档格式自由、无分类，文档页展示名称与相关信息</td><td><span class="badge p0">P0</span></td><td>文档没有分类字段；不提供新建文档按钮，文档由 agent 经 <code>pm_update_doc(code: "new")</code> 创建；文档页可查看 / 改信息 / 历史回滚 / 删除；不强制固定章节；正文由 agent 经 <code>pm_update_doc</code> 写入并留版；用户自定义文档可直接放在工作区目录</td></tr>
-    <tr><td>FR-DOC-3</td><td>文档会话只写文档</td><td><span class="badge p0">P0</span></td><td><code>playbooks/doc.md</code> 与 pm-doc 明确禁止在文档会话中生成拆分方案 / 任务；只要求写概览时写完即停</td></tr>
-    <tr><td>FR-DOC-4</td><td>从工作区生成整套项目文档</td><td><span class="badge p0">P0</span></td><td>文档页与概览页提供「从工作区生成文档」入口并新建专用会话（<code>playbooks/docs-init.md</code>）；agent 盘点工作区资料并核对源码、先提议文档清单经用户确认；产出三节概览 + 多个按主题拆分的子文档（<code>pm_update_doc(code: "new")</code>）；内容以项目实际为准，不沿用旧文档未核实的说法，不抄录凭据</td></tr>
-    <tr><td>FR-DOC-5</td><td>和 agent 沟通时可多选文档</td><td><span class="badge p0">P0</span></td><td>文档页与概览页的沟通入口先弹出文档多选清单，默认勾选当前文档，支持全选 / 清空与实时已选计数，至少选一篇才能发起；<code>session.start</code> 接收 <code>docCodes</code>（兼容单 <code>docCode</code>），去重后按所选顺序在会话标题与提示词中列出全部目标文档；<code>playbooks/doc.md</code> 与 pm-doc 要求逐篇读取、逐篇写入留版并逐篇汇报，不改范围之外的文档；缺失或超出上限（50 篇）的请求被拒绝</td></tr>
-    <tr><td>FR-DOC-6</td><td>DSH 输入框可通过 @ 引用项目文档（逻辑引用，兼容数据库存储）</td><td><span class="badge p0">P0</span></td><td>客户端向 <code>ctx.inputTriggers</code> 注册额外的 <code>@</code> 源（排在文件 / 会话引用之前，分组「项目文档」），通过 <code>doc.referenceList</code> 按会话工作目录定位当前项目并返回文档元数据（不返回正文）；支持按标题 / 编号 / overview 过滤、最多 30 条；选中后插入引用 chip，<code>ReferenceCodec.serialize</code> 输出 <code>[[DOC-xxx]]</code>；系统提示区说明 <code>[[DOC-xxx]]</code> 是项目文档引用、用 <code>pm_get_doc</code> 按需读取当前正文；已发送消息中 <code>[[DOC-xxx]]</code> 渲染为文档 chip；未绑定工作区或无目录时不显示文档分组，不影响原有文件 / 会话引用；文档迁到数据库时只需替换 <code>docReferenceList / pm_get_doc / pm_update_doc</code> 的存储实现，标识与前端协议不变</td></tr>
-    <tr><td>FR-TASK-1</td><td>任务创建与任务记录</td><td><span class="badge p0">P0</span></td><td>任务创建只保留「和 agent 沟通」入口：agent 经 <code>pm_create_task</code> 落库（只写标题 + 说明，可多条；默认 todo、P2；不选优先级 / 执行 / 审核 / 拆分）；任务页支持按需发起执行会话、审核、完成、重开；大任务由 agent 在会话中按需提出拆分；任务详情含说明、交接、执行会话、审核记录、子任务</td></tr>
-    <tr><td>FR-TASK-2</td><td>任务按需执行与人工完成</td><td><span class="badge p0">P0</span></td><td>需要 agent 执行时点「执行」新建执行会话并预填 <code>execute.md</code> 简短提示词（含任务号与项目号）；agent 按 pm-execute 流程执行并置 review；简单任务可直接完成，不强制执行 / 审核；完成（done）由用户在工作台点「完成」确认，agent 不得自行置 done（<code>pm_update_task</code> 拒绝 done）；待审核 / 已完成且有执行会话的任务提供「继续」按钮，打开任务最近一次执行会话继续（保留执行上下文，没有执行会话则新建执行会话）</td></tr>
-    <tr><td>FR-TASK-3</td><td>大任务会话内拆分 + 人工审批</td><td><span class="badge p0">P0</span></td><td>拆分由 agent 在任务沟通 / 执行 / 通用会话中按需提出，用户确认后调用 <code>pm_break_down_tasks</code> 落库；落库后父任务 splitStatus=pending，子任务 splitPending=true 且不可认领；人工可批准 / 打回（必填意见）；打回后 agent 在会话中修订覆盖旧待审批子任务；批准后子任务按依赖排队可执行；父任务自动汇总进度与状态</td></tr>
-    <tr><td>FR-TASK-4</td><td>拆分技能内置，无独立拆分入口</td><td><span class="badge p1">P1</span></td><td>工作台不提供「拆分设计」按钮、不新建拆分设计会话；<code>pm-split</code> 运行时技能在会话内按需加载，指导 agent 先提拆分建议、确认后落库；不再使用 <code>breakdown.md</code></td></tr>
-    <tr><td>FR-TASK-5</td><td>任务依赖与环检测</td><td><span class="badge p1">P1</span></td><td>任务可声明 dependsOn；被未完成依赖阻塞时不可认领；环形依赖拒绝保存；可开工 / 被阻塞自动推导</td></tr>
-    <tr><td>FR-TASK-6</td><td>结果卡：简短格式提示、重点展示、任务内作答并以插件通知发回原会话</td><td><span class="badge p0">P0</span></td><td><code>pm-execute</code> 与 <code>playbooks/execute.md</code> 只约定轻量标签（状态 / 结论 / 要点 / 待选择 / 待选择（可多选） / 待提供，无内容段省略），不要求 JSON、不增加常规提示区；Host 解析最新 handoff 为 <code>task.result</code>，旧纯文本按原文回退；任务详情置顶一条下一步提示（需你处理 / 回答已记录待发送 / 已发送给 Agent / 阻塞 / Agent 认为已完成待确认 / 任务已完成），最新结果卡突出结论，要点为次级正文，「待选择」渲染为单选选项按钮、「待选择（可多选）」渲染为可勾选多项的复选项加提交按钮、「待提供」渲染为专用多行输入框，任务列表与概览显示待你选择 / 待你提供提醒；<code>task.respond</code> 绑定最新 handoff 与问题键校验后保存（单选 / 多选数组校验、改答覆盖、过期或非法选项拒绝并清空该项 <code>sentAt</code>），提交一项刷新时保留其它未提交文本草稿与多选勾选、滚动位置与焦点；<code>pm_get_context(taskCode)</code> 只返回该任务最新结果卡的完整原问题与回答，不带 <code>taskCode</code> 时仅返回最近 20 条、每条最多 600 字预览并标注截断；只有全部回答完成才显示「发送给 Agent」（未答完时主按钮为「去处理」且无发送入口），点击后打开原执行会话，由 Host 的 <code>task.answer.dispatch</code> 以来源 <code>project-task-answer</code> 的插件通知（<code>agent.followup</code> / 冷会话 <code>sessionController.commands.prompt</code>）自动把续作说明注入原会话并唤醒 agent，不伪造 <code>source.kind=user</code> 输入；聊天流中仅显示可折叠的「上下文注入 / 已提交任务结果卡回答」过程行，不显示为蓝色用户消息气泡，不需要切回会话手动按发送，也不覆盖已有草稿；无执行会话时才新建；投递成功原子标记回答 <code>sentAt</code>（并有幂等 <code>task.answer.sent</code> 兜底），显示「已发送给 Agent / 查看原会话」；请求失败才回退为打开并预填说明提示手动发送；只要结果卡等待用户输入（<code>state=needs_input</code> 且任务未完成 / 取消），任务行与详情隐藏「审核」「标记待审核」「完成」及新建执行会话入口，避免误点直接完成；agent 写状态完成或任务待审核时给出「完成」「继续沟通」，已完成 / 已取消任务只回看结果不提示旧待答项；任务完成仍由用户点「完成」确认</td></tr>
-    <tr><td>FR-REVIEW-1</td><td>任务结束后的审核按钮</td><td><span class="badge p0">P0</span></td><td>任务状态为待审核 / 已完成（或进行中且有交接）时，任务行与任务详情只提供一个「审核（新会话）」按钮；任务详情不再单列「按执行记录审核」按钮</td></tr>
-    <tr><td>FR-REVIEW-2</td><td>审核会话必须新建</td><td><span class="badge p0">P0</span></td><td>任务页审核按钮、审核页发起审核会话、<code>/pm review</code> 均新建独立审核会话，不向任务执行会话 followup / 复用其 sessionId</td></tr>
-    <tr><td>FR-REVIEW-3</td><td>审核对象与结果页</td><td><span class="badge p1">P1</span></td><td>支持未提交代码（git 快照）与指定会话记录两类；审核结果（变更集、五维 findings、要求核对、裁决记录）保留在审核页</td></tr>
-    <tr><td>FR-UI-1</td><td>页面收敛</td><td><span class="badge p0">P0</span></td><td>项目页签为 概览 / 文档 / 任务 / 审核 / 会话 / 动态；不显示拆分方案、需求、模块、阶段、规范页签</td></tr>
-    <tr><td>FR-UI-2</td><td>弹层关闭按钮常驻</td><td><span class="badge p0">P0</span></td><td>任务详情等弹层内容区独立滚动，右上角关闭按钮不随内容滚动消失，在任意滚动位置均可见可点</td></tr>
-    <tr><td>FR-AGENT-1</td><td>Agent 工具收敛</td><td><span class="badge p0">P0</span></td><td>工具集为 13 个：pm_list_projects / pm_get_context / pm_create_task / pm_update_task / pm_handoff / pm_link_session / pm_session_read / pm_set_dependencies / pm_break_down_tasks / pm_review_start / pm_review_report / pm_get_doc / pm_update_doc；不再注册需求 / 拆分方案 / 模块 / 阶段 / 规范工具</td></tr>
-    <tr><td>FR-AGENT-2</td><td>技能与命令</td><td><span class="badge p1">P1</span></td><td>技能：pm-task / pm-doc / pm-execute / pm-split / pm-review-diff / pm-review-sessions；<code>/pm</code> 命令：context / doc / execute / review / review-sessions / handoff；不包含 plan / confirm / reject / spec</td></tr>
-  </tbody>
+<thead><tr><th>编号</th><th>需求</th><th>优先级</th><th>验收要点</th></tr></thead>
+<tbody>
+<tr><td>FR-DOC-1</td><td>固定概览 + 无分类其他文档</td><td><span class="badge p0">P0</span></td><td>每个项目固定一篇概览（<code>isOverview</code>），保持简短三节；其他文档自由格式、无分类、可留版回滚；概览不可删除</td></tr>
+<tr><td>FR-DOC-2</td><td>文档只由文档会话写入</td><td><span class="badge p0">P0</span></td><td>工作台无新建文档按钮 / 正文手写框；文档会话经 <code>pm_update_doc</code> 创建、更新、留版并汇报；支持多选目标文档；文档会话不创建任务 / 子任务</td></tr>
+<tr><td>FR-DOC-3</td><td>输入框 @ 引用项目文档</td><td><span class="badge p1">P1</span></td><td><code>@</code> 菜单含「项目文档」分组；只查元数据、可过滤；插入 chip 并以 <code>[[DOC-xxx]]</code> 序列化；<code>@"..."</code> 仍只查文件</td></tr>
+<tr><td>FR-DOC-4</td><td>从工作区生成文档</td><td><span class="badge p2">P2</span></td><td><code>docs-init.md</code>：盘点并核对源码 → 提议清单经确认 → 写概览 + 多个子文档</td></tr>
+<tr><td>FR-TASK-1</td><td>主任务创建与按需执行</td><td><span class="badge p0">P0</span></td><td>只保留「新建」入口；<code>pm_create_task</code> 只写标题 + 说明；执行 / 审核 / 完成 / 重开按需；无子任务的主任务保留完整行内操作</td></tr>
+<tr><td>FR-TASK-2</td><td>统一任务行 + 行内「含子任务」标识点击展开</td><td><span class="badge p0">P0</span></td><td>任务列表只显示主任务，普通任务与含子任务的任务共用四列同款行布局；含子任务的行在标题后带紧凑「含子任务 N」标识，点击标识展开 / 收起（默认全部折叠），展开面板左侧进度看板 + 右侧子任务列表；支持同时展开多个、筛选状态保留；含子任务的任务行操作「查看」</td></tr>
+<tr><td>FR-TASK-2A</td><td>顶部任务类型筛选</td><td><span class="badge p0">P0</span></td><td>筛选栏增加类型选项：默认「全部」，另含「普通任务」「存在子任务」；与状态 / 搜索组合过滤，只筛主任务行，总览统计不随筛选变化；列表栏显示可见 / 总数及两类计数</td></tr>
+<tr><td>FR-TASK-3</td><td>进度看板</td><td><span class="badge p0">P0</span></td><td>看板显示平均推进环形图与百分比、已完成 / 总数、状态分布条与图例；顶部总览汇总全部子任务；全部完成 / 全部待开始 / 进行中等状态实时更新</td></tr>
+<tr><td>FR-TASK-4</td><td>子任务与主任务同样操作方式</td><td><span class="badge p0">P0</span></td><td>子任务行内主操作 + ⋯ 菜单按状态 / 结果卡动态给出（执行 / 继续 / 审核 / 处理 / 发送、标记待审核 / 完成 / 重开 / 查看）；标题打开同款详情抽屉；待答期间不提供审核 / 完成；无子任务的主任务亦用同一套动作</td></tr>
+<tr><td>FR-TASK-5</td><td>子任务创建直接生效，仅两级</td><td><span class="badge p0">P0</span></td><td><code>pm_create_subtasks</code> 只挂主任务、一次一批；重复创建拒绝；子任务下不能建子任务；无需审批 / 无待审批状态；items 内按标题解析依赖并做环检测；依赖未完成时子任务被阻塞</td></tr>
+<tr><td>FR-TASK-6</td><td>主任务汇总与保护</td><td><span class="badge p0">P0</span></td><td>平均推进 = 子任务进度简单平均（done=100）；状态规则见第 6 节；重开子任务回退主任务并清 doneAt；主任务拒绝直接认领、改 progress / status；主任务不可手改但可改标题 / 说明 / 优先级等；删除主任务级联删除子任务；删除子任务重算主任务</td></tr>
+<tr><td>FR-TASK-7</td><td>子任务 / 主任务详情抽屉</td><td><span class="badge p0">P0</span></td><td>主任务抽屉汇总 + 子任务列表 + 展开子任务；子任务抽屉显示所属主任务、下一步、结果卡、说明、依赖、执行会话、交接、审核记录与操作；Esc / 遮罩 / × 关闭并归还焦点</td></tr>
+<tr><td>FR-TASK-8</td><td>结果卡与作答 / 发送续作</td><td><span class="badge p0">P0</span></td><td>解析结果卡为结论 + 要点 + 待选择 / 待提供；作答校验、改答覆盖、草稿保留、滚动焦点恢复；全部答完才可发送；发送走插件通知写回原执行会话并标 sentAt；等待输入隐藏审核 / 完成</td></tr>
+<tr><td>FR-REVIEW-1</td><td>审核独立新建会话</td><td><span class="badge p0">P0</span></td><td>行内 / 详情审核先落库再新建独立审核会话；已有会话只打开；审核中主操作查看审核；通过后完成 / 重审；过期可重发</td></tr>
+<tr><td>FR-REVIEW-2</td><td>审核改动固定入口</td><td><span class="badge p0">P0</span></td><td>审核页右上角固定入口，不选任务、不关联任务、不改任务状态；先确认再落库并新建独立审核会话；同项目并行唯一；结论只留档不可验收任务</td></tr>
+<tr><td>FR-REVIEW-3</td><td>审核记录与裁决</td><td><span class="badge p0">P0</span></td><td>五维 findings、按会话要求逐条核对、变更集快照、裁决历史；窄容器列表收起为下拉；验收通过 / 打回由人决定</td></tr>
+<tr><td>FR-UI-1</td><td>页面收敛与响应式</td><td><span class="badge p1">P1</span></td><td>页签为概览 / 文档 / 任务 / 审核 / 会话 / 动态，无需求 / 模块 / 阶段 / 规范 / 拆分方案页；窄容器自动适配（390px 无横向溢出）；抽屉焦点管理、aria 语义、reduced-motion 支持</td></tr>
+<tr><td>FR-UI-2</td><td>会话管理</td><td><span class="badge p1">P1</span></td><td>会话纪要列表、勾选批量删除 / 一键删除（按项目隔离、幂等、只删纪要关联、写动态）；新建通用会话；从本机工作区关联</td></tr>
+<tr><td>FR-AGENT-1</td><td>Agent 工具 / 技能 / 命令</td><td><span class="badge p0">P0</span></td><td>13 个 <code>pm_*</code> 工具；6 个运行时技能（含 <code>pm-subtask</code>，无 <code>pm-split</code>）；<code>/pm</code> 命令；playbooks 提示词内置；输入框 <code>@</code> 文档引用与提示区约定</td></tr>
+<tr><td>FR-MIG-1</td><td>数据迁移兼容</td><td><span class="badge p1">P1</span></td><td><code>schemaVersion: 7</code>；v6 → v7 清理拆分审批与 autoProgress 字段，历史待审批子任务转普通子任务，历史多层任务压平为主任务 → 直接子任务，按子任务重算主任务；v4 旧实体保留但不暴露；文档去分类兼容</td></tr>
+</tbody>
 </table>
 </section>
 
 <section id="s6">
 <h2><span class="num">6</span>状态与规则</h2>
 <table>
-  <thead><tr><th>对象</th><th>状态 / 字段</th><th>规则</th></tr></thead>
-  <tbody>
-    <tr><td>任务状态</td><td><code>todo / doing / review / done / cancelled</code></td><td>认领：todo/cancelled → doing；被依赖阻塞或拆分未审批时拒绝；agent 完工后置 review，不得自行置 done；done 由用户在工作台任务页 / 审核页点「完成」确认（可从未完成状态直接完成）；父任务由子任务自动汇总（全部完成 → review）</td></tr>
-    <tr><td>拆分状态</td><td><code>splitStatus: none / pending / approved / rejected</code></td><td>pm_break_down_tasks → pending；人工批准 → approved 并解除子任务 splitPending；人工打回 → rejected + splitRejectNote；再次提交覆盖上一版待审批子任务</td></tr>
-    <tr><td>审核状态</td><td><code>requested / running / passed / failed / closed / stale</code></td><td>同任务同类型进行中审核幂等；超过 30 分钟推导为 stale；通过 → 任务进入待验收；不通过 → 按策略自动回到 doing；验收 / 打回 / 忽略意见由人裁决</td></tr>
-    <tr><td>会话</td><td>执行 / 审核 / 文档 / 任务沟通 / 通用</td><td>每次一键发起都新建独立会话并登记项目会话纪要；拆分不单独发起会话（在当前任务沟通 / 执行 / 通用会话中进行）；审核会话不复用任务执行会话；执行会话记入任务 sessionIds 供按记录审核</td></tr>
-  </tbody>
+<thead><tr><th>对象</th><th>状态 / 值</th><th>规则</th></tr></thead>
+<tbody>
+<tr><td>任务状态</td><td><code>todo / doing / review / done / cancelled</code></td><td>认领：todo / cancelled → doing；被依赖阻塞时拒绝；含有效子任务的主任务拒绝直接认领；agent 完工置 review，不得自行置 done；done 由用户在工作台任务页 / 审核页点「完成」确认（可从未完成状态直接完成）；已完成 / 待验收任务重开时可重置进度为 0；取消状态不在普通列表展示但数据保留</td></tr>
+<tr><td>主任务汇总</td><td>平均推进 + 派生状态</td><td>有效子任务 = 未取消的直接子任务；<code>progress = round(Σ(done?100:progress) / 数量)</code>（简单平均，不按 estHours 加权）；全部 done → done 且写 doneAt；全部 todo → todo；全部 review → review；其余 → doing；已 done 的主任务在子任务重开 / 取消时回退；全部取消时主任务不再由已取消子任务汇总</td></tr>
+<tr><td>子任务</td><td><code>parentTaskId = 主任务 id, level = 2</code></td><td>由 <code>pm_create_subtasks</code> 一次一批创建；直接 todo / P2（可传优先级 / estHours）；创建后直接可认领（依赖满足时进入 readyTasks）；完成后由人点「完成」确认；可重开、更新、写结果卡、审核、删除；不单独出现在任务列表</td></tr>
+<tr><td>结果卡</td><td><code>formatted / state / summary / points / choices / requests</code></td><td>state 可为 done / needs_input / blocked / null；待选择与人工作答键 c1… / r1… 稳定；有待答项即 needs_input；改答清除 sentAt；发送后记录 sentAt；旧纯文本 formatted=false 折叠保留</td></tr>
+<tr><td>审核状态</td><td><code>requested / running / passed / failed / changes_requested / closed / stale</code></td><td>发起落 requested，新建会话后 running，报告落 passed / failed，超时 stale；关联任务的审核通过 / 不通过联动任务状态；无任务审核只留档；人工裁决 accept / reject / ignore / close</td></tr>
+<tr><td>会话</td><td>执行 / 审核 / 文档 / 任务沟通 / 通用</td><td>一键发起都新建独立会话并登记纪要；审核不复用任务执行会话；子任务不单独新建「拆分会话」（仅在当前会话提出并落库）；执行会话 sessionIds 记入任务供按记录审核与续作</td></tr>
+</tbody>
 </table>
 </section>
 
 <section id="s7">
 <h2><span class="num">7</span>数据模型</h2>
-<p>当前为本地 JSON 存储，<code>schemaVersion: 6</code>。活跃实体：<code>projects</code>、<code>docs</code>、<code>docRevisions</code>、<code>tasks</code>、<code>reviews</code>、<code>projectSessions</code>、<code>activity</code>、<code>bindings</code>、<code>workspaces</code>、<code>users</code>。文档与文档版本后续迁到数据库属于<strong>改造待办</strong>，见第 11 节；当前 <code>@</code> 文档引用已按数据库存储目标设计为逻辑引用（项目代号 + 文档编号），不依赖存储介质。</p>
+<p>当前为本地 JSON 存储，<code>schemaVersion: 7</code>。活跃实体：<code>projects</code>、<code>docs</code>、<code>docRevisions</code>、<code>tasks</code>、<code>reviews</code>、<code>projectSessions</code>、<code>activity</code>、<code>bindings</code>、<code>workspaces</code>、<code>users</code>。</p>
 <table>
-  <thead><tr><th>实体</th><th>主要字段</th></tr></thead>
-  <tbody>
-    <tr><td>doc</td><td><code>code</code>（DOC-xxx）、<code>title</code>、<code>isOverview</code>（项目固定概览文档为 true，其余 false）、<code>content</code>、<code>status</code>（draft/published）、<code>version</code>；没有分类字段；每次保存写 docRevisions（上限 50）</td></tr>
-    <tr><td>task</td><td><code>code</code>、<code>title</code>、<code>detail</code>、<code>kind</code>、<code>priority</code>、<code>status</code>、<code>progress</code>、<code>parentTaskId</code>、<code>level</code>（最多 3 级）、<code>dependsOn</code>、<code>splitStatus</code>、<code>splitNote</code>、<code>splitRejectNote</code>、<code>splitPending</code>、<code>handoffs[]</code>、<code>responses[]</code>（绑定 handoff 的选择 / 补充回答；多选另含 <code>answers[]</code>；直接发回会话后含 <code>sentAt</code>，改答清空）、<code>sessionIds[]</code>、<code>reviewBlocks[]</code></td></tr>
-    <tr><td>review</td><td><code>code</code>（REV-xxx）、<code>type</code>（working-tree / sessions / commit-range 预留）、<code>taskId</code>、<code>status</code>、<code>verdict</code>、<code>conformance</code>、<code>sessionIds</code>、<code>changeSet</code>、<code>findings[]</code>、<code>expectations[]</code>、<code>summary</code>、<code>decisions[]</code></td></tr>
-    <tr><td>兼容数据</td><td>旧 v4 的 <code>requirements / modules / phases / specs / proposals</code> 保留在 JSON 文件中但不再读写，也不暴露给 UI / agent</td></tr>
-  </tbody>
+<thead><tr><th>实体</th><th>关键字段</th></tr></thead>
+<tbody>
+<tr><td>project</td><td>code、name、description、status（creating / maintaining / archived）、reviewPolicy（onSubmit: suggest / require / off、autoReopen）</td></tr>
+<tr><td>doc / docRevisions</td><td>code（DOC-xxx）、title、isOverview、content、status（draft / published）、version、revisions、updatedAt；无 category</td></tr>
+<tr><td>task</td><td>id、projectId、code（TASK-xxx）、title、detail、kind、priority、status、progress、<code>parentTaskId</code>（null 为主任务；子任务指向主任务 id）、<code>level</code>（1 / 2）、dependsOn[]、assigneeUserId、estHours、handoffs[]、responses[]、sessionIds[]、reviewBlocks[]、lastReviewId、createdAt、updatedAt、version；v7 不再写 <code>splitStatus / splitNote / splitRejectNote / splitPending / splitUpdatedAt / splitReason / autoProgress</code></td></tr>
+<tr><td>review</td><td>code（REV-xxx）、type、taskId（可为 null）、status、verdict、conformance、sessionIds[]、changeSet、findings[]、expectations[]、summary、decisions[]</td></tr>
+<tr><td>projectSession</td><td>sessionId、title、summary、decisions、outputs、refs[]、mode、expectations[]、reviewRefs[]</td></tr>
+<tr><td>activity</td><td>at、projectId、entity、entityId、action、summary</td></tr>
+</tbody>
 </table>
+<p class="small">旧 v4 遗留集合 requirements / modules / phases / specs / proposals 保留原始 JSON 但不再读写、不暴露。v6 → v7 迁移清理拆分审批字段、待审批子任务直接转为普通子任务、历史多层任务压平为两级并按子任务重算主任务状态 / 进度 / doneAt。</p>
 </section>
 
 <section id="s8">
 <h2><span class="num">8</span>Agent 接口</h2>
 <h3>8.1 工具（13 个）</h3>
 <table>
-  <thead><tr><th>工具</th><th>说明</th></tr></thead>
-  <tbody>
-    <tr><td><code>pm_list_projects</code></td><td>列出本设备绑定项目，标出当前工作区对应项目</td></tr>
-    <tr><td><code>pm_get_context</code></td><td>概览与其他文档清单、任务（可开工 / 被阻塞 / 待审批拆分）、我的任务、交接、未关闭审核、最近动态；可选 <code>taskCode</code> 读取该任务最新结果卡的完整人工回答 <code>responses</code>（含原问题），不传时只返回最近 20 条 / 每条 600 字预览</td></tr>
-    <tr><td><code>pm_create_task</code></td><td>创建任务（标题 + 说明，可一次多条）：默认 todo、P2；不选执行 / 审核 / 拆分流程；与用户沟通后落库</td></tr>
-    <tr><td><code>pm_update_task</code></td><td>认领 / 改状态 / 进度 / 说明 / 优先级 / 依赖，可带结果卡 / 交接；完工置 review（传入 done 会被拒绝，完成由用户点「完成」）</td></tr>
-    <tr><td><code>pm_handoff</code></td><td>写任务结果卡 / 交接记录（状态 / 结论 / 要点，可选待选择 / 待提供；旧纯文本兼容）</td></tr>
-    <tr><td><code>pm_break_down_tasks</code></td><td>会话内大任务拆分落库：子任务待人工审批，note 写顺序 / 冲突说明</td></tr>
-    <tr><td><code>pm_set_dependencies</code></td><td>设置任务依赖（环检测），调整执行顺序 / 冲突</td></tr>
-    <tr><td><code>pm_review_start</code></td><td>发起审核并落库（working-tree 快照 / sessions 指定会话），幂等</td></tr>
-    <tr><td><code>pm_review_report</code></td><td>提交审核结论（verdict / conformance / findings / expectations / summary），联动任务状态</td></tr>
-    <tr><td><code>pm_get_doc</code> / <code>pm_update_doc</code></td><td>读文档清单 / 正文；整篇写入或追加（自动留版）；<code>code: "new"</code> 新建文档（无分类）</td></tr>
-    <tr><td><code>pm_link_session</code> / <code>pm_session_read</code></td><td>关联会话纪要 / 有界读取会话内容</td></tr>
-  </tbody>
+<thead><tr><th>工具</th><th>职责</th></tr></thead>
+<tbody>
+<tr><td><code>pm_list_projects</code></td><td>列出本设备绑定项目，标出当前工作区对应项目</td></tr>
+<tr><td><code>pm_get_context</code></td><td>概览文档与文档清单、主任务 / 子任务（含 <code>subtaskSummary</code>、可开工 / 被阻塞）、我的任务、交接、未关闭审核、最近动态；可选 <code>taskCode</code> 读取完整 <code>responses</code>（含原问题）；不传仅最近 20 条 / 每条 600 字预览；可选 <code>reviewCode</code> 读取完整审核记录</td></tr>
+<tr><td><code>pm_create_task</code></td><td>创建主任务（标题 + 说明，可多条）：默认 todo、P2；不选执行 / 审核 / 子任务流程</td></tr>
+<tr><td><code>pm_create_subtasks</code></td><td>为主任务创建子任务并直接生效：<code>parentCode</code> + items（每行「标题 | 说明 | 依赖子任务标题」或对象数组 title / detail / dependsOn / priority / estHours）+ 可选 note；按标题解析子任务依赖并环检测；已有子任务拒绝重复创建；返回 parent（状态 / 进度 / 汇总）与 created</td></tr>
+<tr><td><code>pm_update_task</code></td><td>认领、改状态 / 进度 / 说明 / 优先级 / 依赖；可写交接；含子任务的主任务拒绝 claim / progress / status；agent 传 done 被拒绝；支持结果卡 <code>responses</code> 续作</td></tr>
+<tr><td><code>pm_handoff</code></td><td>写结果卡 / 交接记录（状态 / 结论 / 要点 / 可选待选择 / 待提供）</td></tr>
+<tr><td><code>pm_set_dependencies</code></td><td>设置任务依赖（环检测），调整子任务顺序 / 冲突</td></tr>
+<tr><td><code>pm_review_start</code></td><td>发起审核并落库（幂等）；working-tree 可省略 taskCode 审核当前工作区未提交代码（不关联任务）</td></tr>
+<tr><td><code>pm_review_report</code></td><td>提交审核结论（verdict / conformance / findings / expectations / summary）；关联任务时联动状态，未关联任务只留档</td></tr>
+<tr><td><code>pm_get_doc</code> / <code>pm_update_doc</code></td><td>读文档清单 / 正文；整篇替换或追加自动留版；<code>code: "new"</code> 新建文档；拒绝删除概览</td></tr>
+<tr><td><code>pm_link_session</code> / <code>pm_session_read</code></td><td>关联会话纪要 / 有界读取会话内容</td></tr>
+</tbody>
 </table>
-<h3>8.2 运行时技能与 Playbooks</h3>
+<h3>8.2 运行时技能（6 个）与 playbooks</h3>
 <table>
-  <thead><tr><th>技能</th><th>Playbook</th><th>场景</th></tr></thead>
-  <tbody>
-    <tr><td><code>pm-task</code></td><td><code>playbooks/task.md</code></td><td>和 agent 沟通创建任务：整理成标题 + 说明并用 pm_create_task 落库，不执行；明显的大任务可在同一会话里先提拆分建议，确认后按 pm-split 落库待审批</td></tr>
-    <tr><td><code>pm-doc</code></td><td><code>playbooks/doc.md</code></td><td>写 / 改概览与文档（含新建）；只更新目标文档，不生成方案或任务</td></tr>
-    <tr><td><code>pm-doc</code></td><td><code>playbooks/docs-init.md</code></td><td>从工作区生成整套项目文档：盘点资料并核对源码 → 提议清单 → 概览 + 多个子文档</td></tr>
-    <tr><td><code>pm-execute</code></td><td><code>playbooks/execute.md</code></td><td>直接执行普通任务，写交接并置 review，不自行审核</td></tr>
-    <tr><td><code>pm-split</code></td><td><code>—（运行时技能，会话内按需加载）</code></td><td>在任务沟通 / 执行会话中按需拆分大任务：先给建议并经用户确认，落库待人工审批，不执行子任务</td></tr>
-    <tr><td><code>pm-review-diff</code></td><td><code>playbooks/review.md</code></td><td>独立审核会话：未提交代码审核</td></tr>
-    <tr><td><code>pm-review-sessions</code></td><td><code>playbooks/review-sessions.md</code></td><td>独立审核会话：按执行会话记录审核</td></tr>
-    <tr><td>（通用）</td><td><code>playbooks/custom.md</code></td><td>通用会话入口</td></tr>
-  </tbody>
+<thead><tr><th>技能</th><th>Playbook</th><th>职责</th></tr></thead>
+<tbody>
+<tr><td><code>pm-task</code></td><td><code>playbooks/task.md</code></td><td>沟通创建任务；大任务可在同一会话经用户确认后按 pm-subtask 创建子任务</td></tr>
+<tr><td><code>pm-subtask</code></td><td>—（运行时技能）</td><td>会话内按需创建子任务：判断范围 → 提子任务清单 / 依赖 → 用户确认 → <code>pm_create_subtasks</code> 直接落库；不另起会话、不重复创建</td></tr>
+<tr><td><code>pm-doc</code></td><td><code>playbooks/doc.md</code> / <code>docs-init.md</code></td><td>撰写 / 更新概览与其他文档，自动留版；不创建任务 / 子任务</td></tr>
+<tr><td><code>pm-execute</code></td><td><code>playbooks/execute.md</code></td><td>认领 → 实现 → 写结果卡 → 置 review；执行中发现大任务按 pm-subtask 提案</td></tr>
+<tr><td><code>pm-review-diff</code></td><td><code>playbooks/review.md</code> / <code>review-workspace.md</code></td><td>独立审核会话：额外问题 + 整体流程；关联任务时核对任务说明 / 交接；任务页 / 审核页固定入口</td></tr>
+<tr><td><code>pm-review-sessions</code></td><td><code>playbooks/review-sessions.md</code></td><td>按执行会话记录审核并逐条核对要求</td></tr>
+<tr><td>—</td><td><code>playbooks/custom.md</code></td><td>通用会话入口与技能路由</td></tr>
+</tbody>
 </table>
-<h3>8.3 斜杠命令</h3>
-<p><code>/pm context</code> · <code>/pm doc [DOC]</code> · <code>/pm execute [TASK]</code> · <code>/pm review [TASK|REV]</code>（落库并**新建**独立审核会话，不向当前会话 followup）· <code>/pm review-sessions &lt;会话id…&gt;</code>（同样新建独立审核会话）· <code>/pm handoff &lt;TASK&gt; &lt;文本&gt;</code>。</p>
-<h3>8.4 系统提示区</h3>
-<p>简述项目工作台地址与流程入口：无需求 / 模块 / 阶段；固定一篇简短的概览文档 + 其他文档自由格式、无分类；任务创建与 agent 沟通完成（pm_create_task），执行 / 审核按需发起，大任务由 agent 在会话中按需提出拆分并用 pm_break_down_tasks 落库（人工审批），完成由用户点「完成」确认；审核会话必须新建、任务详情只保留一个审核入口；agent 不自行置 done。</p>
+<p>斜杠命令：<code>/pm context</code>、<code>/pm doc [DOC]</code>、<code>/pm execute [TASK]</code>、<code>/pm review [TASK|REV]</code>、<code>/pm review-sessions &lt;id…&gt;</code>、<code>/pm handoff &lt;TASK&gt; &lt;文本&gt;</code>。</p>
+<p>提示区约定：每个项目固定短概览 + 自由格式无分类文档；无需求 / 模块 / 阶段；任务由沟通创建；大任务由 agent 在当前会话确认后经 <code>pm_create_subtasks</code> 创建子任务（直接生效；任务列表与其他任务同款行布局，含子任务的行内「含子任务」标识点击展开进度看板 + 子任务列表，操作同主任务；顶部类型筛选默认全部，可筛普通任务 / 存在子任务）；完成由用户点「完成」确认；审核会话必须新建、先落库再分析；<code>[[DOC-xxx]]</code> 用 <code>pm_get_doc</code> 读正文。</p>
 </section>
 
 <section id="s9">
 <h2><span class="num">9</span>文档维护约定</h2>
 <ul>
-  <li>不生成 <code>plan.md</code>；流程提示词只放在插件内置 playbooks / 技能中，不新增项目级 plan 文件。</li>
-  <li>每次用户提出的需求点、当前存在的问题或偏离方向记录到本文档；每次改动或讨论有结果后更新本文档。</li>
-  <li>文档只体现项目的最终预期：不记录中间修改过程；已处理完成的问题直接删除。</li>
-  <li>工作台不提供新建文档入口：文档由 agent 沟通创建与维护；用户自定义文档可直接放入工作区目录，不强制纳入工作台。</li>
+  <li>实现说明见 <code>docs/DETAIL.md</code>；本文件是当前需求基线；可交互原型与模拟数据分别见 <code>docs/subtasks-prototype.html</code>、<code>docs/subtasks-mock.json</code>。</li>
+  <li>每轮功能变化同步更新 README、DETAIL、locale 描述、相关 playbooks / 技能文案、冒烟脚本与本文件；版本号同步 <code>package.json</code>。</li>
+  <li>文档中的 <code>schemaVersion</code>、工具数（13）、技能数（6）与接口名必须与代码实际注册保持一致。</li>
 </ul>
 </section>
 
 <section id="s10">
-<h2><span class="num">10</span>非目标与范围</h2>
+<h2><span class="num">10</span>非目标与迁移</h2>
 <ul>
-  <li>单用户、无登录与权限体系。</li>
-  <li>提交范围审核（commit-range）仅预留；不做看板 / 甘特图、整卷导出。</li>
-  <li>当前版本不实施文档数据库迁移；该项已登记为待办改造，见第 11 节，不在本次 @ 文档引用功能范围内。</li>
-  <li>旧 v4 数据（需求 / 模块 / 阶段 / 规范 / 拆分方案）不迁移到新模型，仅保留原始 JSON 数据不暴露。</li>
+  <li>不做多账号 / 权限体系、远端数据库迁移、甘特图、泳道看板、跨项目任务移动。</li>
+  <li>不做三级及以上任务嵌套；历史多层数据在 v7 迁移时压平为主任务 → 直接子任务。</li>
+  <li>旧的拆分审批流程（splitStatus / splitPending / 批准 / 打回 / 修订覆盖）不再是有效需求：v6 → v7 清理字段，待审批子任务直接转为普通子任务并可直接执行；相关 RPC <code>task.split / task.split.approve / task.split.reject</code> 与工具 <code>pm_break_down_tasks</code>、技能 <code>pm-split</code> 均已移除，分别由 <code>task.subtasks.create</code> / <code>pm_create_subtasks</code> / <code>pm-subtask</code> 取代。</li>
+  <li>v4 遗留实体（需求 / 模块 / 阶段 / 规范 / 拆分方案）只保留原始 JSON 不再暴露或读写。</li>
 </ul>
 </section>
 
 <section id="s11">
-<h2><span class="num">11</span>改造待办：文档存储迁到数据库</h2>
-<div class="callout"><b>状态：待办（未开始，不阻塞当前功能）</b> 当前文档与文档版本仍保存在本地 JSON；<code>@</code> 文档引用、多篇文档会话与 <code>pm_*</code> 文档工具已经按「存储可替换」设计，数据库改造只需替换存储与查询实现，不改变前端与 agent 的引用方式。</div>
-<h3>11.1 改造目标</h3>
+<h2><span class="num">11</span>验收与验证</h2>
 <ul>
-  <li>把项目文档（<code>docs</code>）与文档版本历史（<code>docRevisions</code>）从本地 JSON 迁到数据库持久化；具体数据库类型、连接配置与建表方式待定。</li>
-  <li>对外契约为存储无关的文档仓储接口（repository / storage provider）；Host 服务、RPC、13 个 agent 工具、<code>/pm doc</code>、会话提示与前端协议保持一致。</li>
-  <li>逻辑标识保持不变：<strong>项目代号 + 文档编号（<code>DOC-xxx</code>）</strong>；数据库主键 / 自增 ID 不得泄露到引用协议或用户 / 模型可见文本中。</li>
-</ul>
-<h3>11.2 改造范围</h3>
-<ul>
-  <li><strong>文档元数据查询</strong>：<code>doc.referenceList</code> 只查元数据（编号 / 标题 / isOverview / status / version / updatedAt），不读正文；按会话工作目录定位项目后按项目查询，后续数据量大时可把标题 / 编号过滤与 <code>LIMIT 30</code> 下推到数据库。</li>
-  <li><strong>正文读写</strong>：<code>pm_get_doc</code> / 文档阅读从数据库读当前版本；<code>pm_update_doc</code>（整篇替换、追加、改标题 / 状态）与 <code>doc.update</code> 写当前文档并同一事务内写一条 <code>docRevisions</code>，保留每次自动留版、每篇最多 50 版、<code>version</code> 递增。</li>
-  <li><strong>列表与历史</strong>：项目打开、文档列表、版本历史、回滚、删除（概览文档不可删除）、文档更新后概览索引与活动时间线等读取路径改走数据库实现；回滚前自动留版、回滚后版本号与历史与现状一致。</li>
-  <li><strong>迁移 / 回填</strong>：提供从现有 JSON 幂等导入文档与版本历史的一次性迁移（保留项目、编号、标题、正文、status、version、updatedAt 与至多 50 条历史）；迁移前备份，失败可重试，不丢历史版本。</li>
-  <li><strong>约束与安全</strong>：同一项目内 <code>code</code> 唯一；项目删除时级联处理文档与版本；所有查询参数化（防注入）；数据库连接串 / 凭据只走配置或凭据服务，不写入仓库、日志、文档正文或会话；读写失败返回明确错误且不产生半条版本记录。</li>
-</ul>
-<h3>11.3 不需要改的部分</h3>
-<ul>
-  <li>DSH 输入框 <code>@</code> 菜单的「项目文档」分组、候选行展示、引用 chip、<code>[[DOC-xxx]]</code> 序列化与消息渲染不变。</li>
-  <li>agent 仍用 <code>pm_get_doc</code> 按需读正文、用 <code>pm_update_doc</code> 写入；提示区关于 <code>[[DOC-xxx]]</code> 的约定不变。</li>
-  <li>文档多选沟通弹窗、<code>session.start</code> 的 <code>docCodes</code> / <code>docCode</code> 协议、pm-doc 技能与 <code>playbooks/doc.md</code> 不变。</li>
-  <li>旧 v4 已废弃数据（requirements / modules / phases / specs / proposals）不随此次迁移进入数据库。</li>
-</ul>
-<h3>11.4 验收标准（改造完成时）</h3>
-<ol>
-  <li>迁移脚本把现有 JSON 文档与版本导入目标数据库；校验文档数量、每篇代码 / 版本 / 版本数与内容一致，重复执行结果幂等。</li>
-  <li>文档页的查看、编辑信息、历史版本、回滚、删除与多选和 agent 沟通均正常；重启进程后数据仍在数据库，不依赖本地 JSON。</li>
-  <li>在绑定项目的工作区会话输入 <code>@</code>，仍能看到「项目文档」分组、按标题 / 编号过滤并插入引用；发送 <code>[[DOC-xxx]]</code> 后 agent 用 <code>pm_get_doc</code> 读到数据库中的最新正文。</li>
-  <li>自动留版、50 版上限、回滚前留档、概览文档不可删除、同项目内编号唯一、并发更新不产生孤立版本，均有测试覆盖。</li>
-  <li>数据库不可用或写入失败时前端得到明确错误提示，文档与版本不出现部分写入；凭据不出现在仓库、日志或接口返回中。</li>
-</ol>
-<h3>11.5 待确认</h3>
-<ul>
-  <li>目标数据库类型与连接方式（如 SQLite / MySQL / PostgreSQL），连接配置放在插件 Config 还是外部凭据服务。</li>
-  <li>首期只迁文档与文档版本，还是同时迁移任务 / 审核 / 会话纪要等其他 JSON 实体。</li>
-  <li>是否需要把文档全文检索、向量检索等能力一并纳入数据库改造（当前 <code>@</code> 菜单只做标题 / 编号元数据过滤）。</li>
+  <li>服务层：<code>node scripts/smoke.mjs</code> 全部通过（含子任务创建、仅两级、依赖排队、汇总口径、重开回退、主任务保护、工具 / 技能、结果卡作答、审核与迁移）。</li>
+  <li>客户端：在无头浏览器加载真实 <code>client.js</code> 与本地 RPC，验证普通任务与含子任务任务同款四列行、默认折叠、行内「含子任务」标识点击展开 / 收起及同时展开多个、顶部类型筛选全部 / 普通任务 / 存在子任务、进度看板、状态筛选、子任务详情、完成 / 重开联动、⋯ 菜单、主任务详情抽屉与展开子任务、普通任务操作、390px 窄布局无横向溢出。</li>
+  <li>静态检查：<code>node --check index.js && node --check client.js</code>；locale JSON 可解析；<code>package.json</code> 版本 0.7.0。</li>
 </ul>
 </section>
 

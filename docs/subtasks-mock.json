@@ -1,0 +1,596 @@
+{
+  "meta": {
+    "schema": "dsh-project-sync.subtask-mock@1",
+    "title": "子任务模式 · 交互原型模拟数据",
+    "sourceSession": "session-d388ad3f-607f-4539-840c-8e5edf54788a",
+    "sourceProject": "DISTRIBUTION · 自动化测试",
+    "snapshot": "2026-12-25 14:27 +08:00",
+    "note": "依据参考会话中的进度汇报整理。主任务为波次 W0–W6，子任务为原任务 T00–T60；progress、交接时间与执行会话为原型演示用模拟值，不代表工作台真实数据。主任务的状态与进度由子任务实时汇总（JSON 中的主任务字段仅为初始快照）。"
+  },
+  "project": {
+    "code": "DISTRIBUTION",
+    "name": "自动化测试",
+    "workspace": "distribution",
+    "description": "equity 全流程自动化测试"
+  },
+  "tasks": [
+    {
+      "id": "W0",
+      "code": "W0",
+      "parentId": null,
+      "title": "盘点",
+      "status": "done",
+      "progress": 100,
+      "priority": "P2",
+      "dependsOn": [],
+      "detail": "冻结 equity 自动化测试的盘点口径与任务范围，产出 flows.csv 与唯一任务注册表 TASKS.md。",
+      "tags": []
+    },
+    {
+      "id": "T00",
+      "code": "T00",
+      "parentId": "W0",
+      "title": "流程盘点与范围冻结",
+      "status": "done",
+      "progress": 100,
+      "priority": "P2",
+      "dependsOn": [],
+      "detail": "修订 README 与 TASKS.md，盘点 server-equity 中所有 ModelService 与 handler 行，冻结 335 个 ModelService、1177 行 handler、23 个改动站点的统一口径。",
+      "tags": [],
+      "result": {
+        "state": "完成",
+        "at": "2026-12-25T10:12:00+08:00",
+        "conclusion": "盘点完成，口径已统一并写入 README 与 TASKS.md。",
+        "points": [
+          "产出 flows.csv 与 TASKS.md，本表作为唯一任务注册表。",
+          "盘点结果：335 个 ModelService、1177 行 handler（含 1167 行 handler 方法）、23 个改动站点。",
+          "handler 行数不是调用点总数；复核口径请重跑 tools/inventory.py。"
+        ]
+      },
+      "session": {
+        "id": "mock-exec-t00",
+        "title": "T00 执行 · 流程盘点与范围冻结"
+      }
+    },
+    {
+      "id": "W1",
+      "code": "W1",
+      "parentId": null,
+      "title": "底座",
+      "status": "done",
+      "progress": 100,
+      "priority": "P2",
+      "dependsOn": [
+        "W0"
+      ],
+      "detail": "先完成共享测试底座与外部替身层（T01、T02 顺序执行），为 W2 起的并行任务提供隔离库、夹具与替身能力。",
+      "tags": []
+    },
+    {
+      "id": "T01",
+      "code": "T01",
+      "parentId": "W1",
+      "title": "测试底座核心",
+      "status": "done",
+      "progress": 100,
+      "priority": "P2",
+      "dependsOn": [
+        "T00"
+      ],
+      "detail": "搭建可重复、隔离的集成测试底座：数据源校验、事务/flush 语义对齐、外部依赖替身、夹具与断言工具，并提供 HarnessSmokeTest 示例用例。",
+      "tags": [],
+      "result": {
+        "state": "完成",
+        "at": "2026-12-25T11:05:00+08:00",
+        "conclusion": "底座核心 4/4 验收项通过，事务/flush 语义已与生产对齐。",
+        "points": [
+          "空库可完成建表；数据源强制校验 equity_it_ 前缀，隔离库可用。",
+          "探针用例证明：非事务 handler 调 saveModel 时 flush 0 次，callInTransaction 内 flush 1 次。",
+          "Redis、RabbitMQ、Elasticsearch、JobRunr 后台与真实外网请求均已关闭或替身化。",
+          "提供 Fixtures / DbAssert / Cleanup 与可复制的单类运行命令。"
+        ]
+      },
+      "session": {
+        "id": "mock-exec-t01",
+        "title": "T01 执行 · 测试底座核心"
+      }
+    },
+    {
+      "id": "T02",
+      "code": "T02",
+      "parentId": "W1",
+      "title": "外部替身层与贯通冒烟",
+      "status": "done",
+      "progress": 100,
+      "priority": "P2",
+      "dependsOn": [
+        "T01"
+      ],
+      "detail": "为支付渠道、回调、Deadline 与外部 HTTP 提供可控制替身，并用 PaymentChainSmokeTest 跑通支付贯通链路。",
+      "tags": [],
+      "result": {
+        "state": "完成",
+        "at": "2026-12-25T11:42:00+08:00",
+        "conclusion": "外部替身层就绪，PaymentChainSmokeTest 贯通冒烟 5/5 通过。",
+        "points": [
+          "支付渠道替身可返回下单成功、支付成功/失败等组合，并记录替身配置方式。",
+          "回调可注入成功/失败/重复/金额不符/已退款；Deadline 可捕获并手动触发。",
+          "外部 HTTP 默认拦截并返回固定响应，测试 profile 下无真实外网请求。",
+          "贯通冒烟覆盖造数 → 创建订单 → 发起支付 → 注入支付成功回调 → 断言行与派生记录落库，重复回调不重复发券/入账。"
+        ]
+      },
+      "session": {
+        "id": "mock-exec-t02",
+        "title": "T02 执行 · 外部替身层与贯通冒烟"
+      }
+    },
+    {
+      "id": "W2",
+      "code": "W2",
+      "parentId": null,
+      "title": "L1 改动站点",
+      "status": "doing",
+      "progress": 76,
+      "priority": "P1",
+      "dependsOn": [
+        "W1"
+      ],
+      "detail": "23 处改动站点的定向回归：新版用 -Daxon.ex.version=3.2.0-SNAPSHOT 通过，并补跑旧版基线对照。当前 T10–T15 新版共 83/83 用例通过，T16 仍待实现与运行。",
+      "tags": []
+    },
+    {
+      "id": "T10",
+      "code": "T10",
+      "parentId": "W2",
+      "title": "L1 发票与结算 5 站点",
+      "status": "doing",
+      "progress": 85,
+      "priority": "P1",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖 InvoiceTaxBillService 上传/审核与 InvoiceTaxPointSettlementBillService Update/Success/Fail 共 5 个改动站点：正常更新落库、幂等、不存在分支与嵌套/重复加锁行为。",
+      "tags": [],
+      "result": {
+        "state": "待处理",
+        "at": "2026-12-25T13:42:00+08:00",
+        "conclusion": "新版 18/18 用例通过，覆盖 5 个站点，耗时 3m19s。",
+        "points": [
+          "正常更新、幂等与不存在分支均已通过独立连接查库断言。",
+          "旧版基线运行被取消，尚未形成新旧对照。",
+          "下一步：补跑旧版基线（-Daxon.ex.version=3.2.0-SNAPSHOT）并回填 T10 result。"
+        ]
+      },
+      "session": {
+        "id": "mock-exec-t10",
+        "title": "T10 执行 · 发票与结算"
+      }
+    },
+    {
+      "id": "T11",
+      "code": "T11",
+      "parentId": "W2",
+      "title": "L1 佣金/绩效/活动 3 站点",
+      "status": "doing",
+      "progress": 85,
+      "priority": "P1",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖 DistributorCommissionExtService 批量更新抽佣扩展、DistributionPerformanceFinanceService 不存在异常分支与 EquityGroupActivityService 更新/新建路径。",
+      "tags": [],
+      "result": {
+        "state": "待处理",
+        "at": "2026-12-25T13:48:00+08:00",
+        "conclusion": "新版 15/15 用例通过，覆盖 3 个站点，耗时 3m52s。",
+        "points": [
+          "更新分支、create 分支与嵌套配置计划不冲外层修改均已验证。",
+          "旧版基线待补跑，完成任务前需补齐对照并回填 result。"
+        ]
+      },
+      "session": {
+        "id": "mock-exec-t11",
+        "title": "T11 执行 · 佣金/绩效/活动"
+      }
+    },
+    {
+      "id": "T12",
+      "code": "T12",
+      "parentId": "W2",
+      "title": "L1 配置/输入 upsert 5 站点",
+      "status": "doing",
+      "progress": 85,
+      "priority": "P1",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖 H5ProviderConfigService、ProductPriceConfigService、MemberAlgoInputService、PartInputService、PartInputTargetService 的 upsert 双分支与幂等。",
+      "tags": [],
+      "result": {
+        "state": "待处理",
+        "at": "2026-12-25T13:52:00+08:00",
+        "conclusion": "新版 18/18 用例通过，覆盖 5 个站点，耗时 7m35s。",
+        "points": [
+          "记录存在时更新落库、不存在时 create 分支新建对象落库均已覆盖。",
+          "首次空库建表耗时约 436s，隔离库已成功建成。",
+          "旧版基线待补跑，之后回填 result。"
+        ]
+      },
+      "session": {
+        "id": "mock-exec-t12",
+        "title": "T12 执行 · 配置/输入 upsert"
+      }
+    },
+    {
+      "id": "T13",
+      "code": "T13",
+      "parentId": "W2",
+      "title": "L1 券/推广/签约 4 站点",
+      "status": "doing",
+      "progress": 85,
+      "priority": "P1",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖 GxqCouponService、GxqCouponRecordService、WelfarePromotionRecordService 集合变体与 AutoRenewalSignContextService 重复签约快照共 4 个站点。",
+      "tags": [],
+      "result": {
+        "state": "待处理",
+        "at": "2026-12-25T13:56:00+08:00",
+        "conclusion": "新版 16/16 用例通过，覆盖 4 个站点，耗时 3m26s。",
+        "points": [
+          "集合字段修改/成员变更落库，不被 refresh 冲掉。",
+          "重复签约快照落库与失败时整体回滚语义已验证。",
+          "旧版基线待补跑，之后回填 result。"
+        ]
+      },
+      "session": {
+        "id": "mock-exec-t13",
+        "title": "T13 执行 · 券/推广/签约"
+      }
+    },
+    {
+      "id": "T14",
+      "code": "T14",
+      "parentId": "W2",
+      "title": "L1 调度底座 2 站点",
+      "status": "doing",
+      "progress": 85,
+      "priority": "P1",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖 ScheduledTaskService 的 StartTaskCommand upsert 与 deadline() 到期回填：lastExecuteTime/lastResult/error 落库、续排/重试与 Pause/Resume 回归。",
+      "tags": [],
+      "result": {
+        "state": "待处理",
+        "at": "2026-12-25T13:59:00+08:00",
+        "conclusion": "新版 7/7 用例通过，覆盖 2 个站点，耗时 3m43s。",
+        "points": [
+          "StartTask 存在/不存在与 deadline 到期后字段落库已断言。",
+          "续排 schedule 的参数与次数断言通过；失败时 error/重试计数正确。",
+          "旧版基线待补跑，之后回填 result。"
+        ]
+      },
+      "session": {
+        "id": "mock-exec-t14",
+        "title": "T14 执行 · 调度底座"
+      }
+    },
+    {
+      "id": "T15",
+      "code": "T15",
+      "parentId": "W2",
+      "title": "L1 删除 3 站点",
+      "status": "doing",
+      "progress": 85,
+      "priority": "P1",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖 LuluyouVisitorService、WelfareCardFactoryService、WelfareVoucherFactoryService 三处删除 handler：删除命令后行不存在、不抛 persist(null)、重复删除幂等。",
+      "tags": [],
+      "result": {
+        "state": "待处理",
+        "at": "2026-12-25T14:02:00+08:00",
+        "conclusion": "新版 9/9 用例通过，覆盖 3 个站点，耗时 1m48s。",
+        "points": [
+          "三处 handler 命令后行不存在、重复删除幂等与同 scope 再锁返回 empty 均已验证。",
+          "复用已建表库并设 JPA_DDL_AUTO=none 后，三跑 9/9 通过。",
+          "旧版基线待补跑，之后回填 result。"
+        ]
+      },
+      "session": {
+        "id": "mock-exec-t15",
+        "title": "T15 执行 · 删除"
+      }
+    },
+    {
+      "id": "T16",
+      "code": "T16",
+      "parentId": "W2",
+      "title": "L1 订单超时计数 1 站点",
+      "status": "doing",
+      "progress": 20,
+      "priority": "P1",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖 OrderService.orderCompleteDeadline 的 expired() 与 HandCompleteOrderCommand 两条入口，验证失败重试计数 7–10 落库、≤6 续排、>10 分支，以及嵌套命令后的计数保留。",
+      "tags": [],
+      "result": {
+        "state": "待处理",
+        "at": "2026-12-25T14:18:00+08:00",
+        "conclusion": "源码调研与 5 条计划用例设计完成，尚未实现与运行。",
+        "points": [
+          "计划用例含正常计数落库、嵌套命令后不被 refresh 冲回，以及 1 条旧版对照。",
+          "需同时覆盖 expired() 与 HandCompleteOrderCommand 入口，以及 ≤6 / 7–10 / >10 分支。",
+          "下一步：实现 it/t16 测试包并运行新版，随后补跑旧版基线。"
+        ]
+      }
+    },
+    {
+      "id": "W3",
+      "code": "W3",
+      "parentId": null,
+      "title": "L2 问题形态",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "W1"
+      ],
+      "detail": "八类问题形态的框架契约矩阵：每条用例用真实 equity 实体构造违规与合规写法，验证失败/丢失与保留行为，并在 result 中写明所用 handler/命令。",
+      "tags": []
+    },
+    {
+      "id": "T20",
+      "code": "T20",
+      "parentId": "W3",
+      "title": "L2 锁前脏改与嵌套同实体",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "用真实 handler 构造锁前脏改、先存后锁、嵌套同实体与 merge(同实例) 对照，验证 refresh 冲回与合规写法保留。",
+      "tags": []
+    },
+    {
+      "id": "T21",
+      "code": "T21",
+      "parentId": "W3",
+      "title": "L2 集合与级联",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "从真实聚合中验证集合元素字段修改、成员增删、级联 ALL 与多对多成员变化在加锁 refresh 后的保留/丢失契约。",
+      "tags": []
+    },
+    {
+      "id": "T22",
+      "code": "T22",
+      "parentId": "W3",
+      "title": "L2 删除只读无事务",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "记录 deleteModel 后再锁/查 empty、delete 后再 saveModel 抛异常、只读事务写命令与无事务 getModelAndLock 等框架契约行为；仅记录，不要求修复。",
+      "tags": []
+    },
+    {
+      "id": "T23",
+      "code": "T23",
+      "parentId": "W3",
+      "title": "L2 并发与锁等待",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "真实 MySQL 行锁下验证多线程余额/库存/券不超扣、旧版基线复现、锁等待超时与反序死锁探测；独占库并串行跑用例，禁用 H2。",
+      "tags": [
+        "独占库",
+        "串行执行"
+      ]
+    },
+    {
+      "id": "T24",
+      "code": "T24",
+      "parentId": "W3",
+      "title": "L2 OSIV 入口层脏改",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "直调真实 query/controller 入口，验证 OSIV 预加载脏改与 PayOrderCommand 等入口最终落库行为符合规则。",
+      "tags": []
+    },
+    {
+      "id": "W4",
+      "code": "W4",
+      "parentId": null,
+      "title": "L3 主链",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "W1"
+      ],
+      "detail": "用外部替身贯通关键业务主链，并断言多张表最终状态与金额/数量/状态守恒；主链范围可按 flows.csv 的 domain 优先级裁剪。",
+      "tags": []
+    },
+    {
+      "id": "T30",
+      "code": "T30",
+      "parentId": "W4",
+      "title": "L3 下单支付完成主链",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖下单 → 支付（模拟回调）→ 完成 → 分账/佣金/权益；计划 ≥4 条：支付成功主链、重复回调幂等、支付失败、订单超时 deadline。",
+      "tags": []
+    },
+    {
+      "id": "T31",
+      "code": "T31",
+      "parentId": "W4",
+      "title": "L3 售后退款主链",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖全额退款、部分退款、退款失败重试与重复退款幂等，断言退款单、订单状态、库存与权益回收。",
+      "tags": []
+    },
+    {
+      "id": "T32",
+      "code": "T32",
+      "parentId": "W4",
+      "title": "L3 卡券预付卡主链",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖发卡/批次、券发放核销、预付卡转换，断言卡/券/账户表与流水。",
+      "tags": []
+    },
+    {
+      "id": "T33",
+      "code": "T33",
+      "parentId": "W4",
+      "title": "L3 提现分账结算主链",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "覆盖提现申请 → 微信转账替身 → 状态回写、银商分账 Success/Fail、发票/税点结算流转，并断言流水与余额守恒。",
+      "tags": []
+    },
+    {
+      "id": "T34",
+      "code": "T34",
+      "parentId": "W4",
+      "title": "L3 定时任务事件主链",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "挑选订单过期、调度任务、卡券批次、对账/结算等关键 deadline、事件与定时任务，直调或手动触发并断言行落库与幂等。",
+      "tags": []
+    },
+    {
+      "id": "T35",
+      "code": "T35",
+      "parentId": "W4",
+      "title": "L3 移动采购门店商品",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "按 flows.csv 中 mobileprocure / storeMaterial / littlewisdom 的高风险 handler 补 ≥1 条主链；时间不足可 skipped 并写明原因。",
+      "tags": [
+        "可选"
+      ]
+    },
+    {
+      "id": "W5",
+      "code": "W5",
+      "parentId": null,
+      "title": "冒烟与 CI",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "W1"
+      ],
+      "detail": "L4 入口冒烟与 CI 分片流水线，作为从定向测试走向持续回归的门禁层。",
+      "tags": []
+    },
+    {
+      "id": "T40",
+      "code": "T40",
+      "parentId": "W5",
+      "title": "L4 入口冒烟",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "选 10–20 个关键 HTTP 接口（登录/token、下单、支付发起、退款、订单查询、卡券查询），用 MockMvc 或本地随机端口 + 替身验证鉴权、参数校验与返回结构；不追求全接口覆盖。",
+      "tags": []
+    },
+    {
+      "id": "T50",
+      "code": "T50",
+      "parentId": "W5",
+      "title": "CI 流水线与分片",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "T02"
+      ],
+      "detail": "按任务/包分片并行；提交门禁跑 T01 探针 + T10–T16（或抽样），夜间全量跑 W2–W4；保留旧版对照开关并归档测试报告。",
+      "tags": []
+    },
+    {
+      "id": "W6",
+      "code": "W6",
+      "parentId": null,
+      "title": "验收汇总",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "W2",
+        "W3",
+        "W4",
+        "W5"
+      ],
+      "detail": "收口全部任务结果，核对 README 退出准则，生成验收报告与缺陷索引。",
+      "tags": []
+    },
+    {
+      "id": "T60",
+      "code": "T60",
+      "parentId": "W6",
+      "title": "验收汇总与报告",
+      "status": "todo",
+      "progress": 0,
+      "priority": "P2",
+      "dependsOn": [
+        "W2",
+        "W3",
+        "W4",
+        "W5"
+      ],
+      "detail": "汇总各 results/*.md，核对 README 退出准则，生成 autotest/REPORT.md（通过率、失败清单、未覆盖清单、发现的缺陷与证据、旧版基线对照结论），并把需修复问题登记到 findings/ 后建立索引。",
+      "tags": []
+    }
+  ]
+}

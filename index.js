@@ -1,9 +1,9 @@
 /**
- * dsh-project-sync — 项目管理工作台（v0.5，对应 docs/REQUIREMENTS.html）
+ * dsh-project-sync — 项目管理工作台（v0.7）
  *
  * - 项目 = 一篇固定的概览文档（项目简介 / 项目规则 / 文档索引）+ 自由格式的其他文档（无分类）；
- * - 任务：大部分任务直接执行；大任务由 agent 在会话中按需提出拆分，拆分结果进入「待审批」，人工批准后子任务才可执行，
- *   父任务作为总任务按依赖排队分发；任务完成后在任务页点「审核」；
+ * - 任务：主任务可包含子任务（仅两级）。子任务不单独出现在任务列表，任务列表与其他任务同款行布局，含子任务的行内带「含子任务」标识：
+ *   点击标识展开进度看板与子任务列表（顶部可按全部 / 普通任务 / 存在子任务筛选），子任务沿用主任务同款状态、结果卡与操作；主任务状态/进度由子任务实时汇总；
  * - 审核：从未提交代码或执行会话记录发起，审核会话必须新建、不能续用任务会话；
  * - 执行 / 审核结果各自留在任务页与审核页；不再保留需求、拆分方案、模块、阶段、规范实体；
  * - 触发层：pm_* 工具 + 运行时技能 + /pm 斜杠命令 + 短提示区。
@@ -11,7 +11,7 @@
  * 设计约定：
  * - 全部存储访问收敛在数据层（withStore），后续切 MySQL/HTTP API 只替换该层；
  * - 旧 v4 数据（requirements / proposals / modules / phases / specs）保留在 JSON 中不再读写；
- * - 任务支持父子多级拆分，父任务进度/状态由子任务自动汇总（autoProgress 可手动接管）。
+ * - 任务支持「主任务 → 子任务」两级：主任务状态/进度由子任务自动汇总，子任务由 agent 经 pm_create_subtasks 创建并直接生效。
  */
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -52,7 +52,6 @@ const REVIEW_STATUSES = ["requested", "running", "passed", "failed", "changes_re
 const SEVERITIES = ["blocker", "major", "minor", "info"];
 const FINDING_CATEGORIES = ["scope", "conformance", "spec-violation", "bug", "security", "performance", "style", "docs"];
 const REVIEW_TIMEOUT_MS = 30 * 60 * 1000;
-const TASK_MAX_LEVEL = 3;
 const ACTIVITY_LIMIT = 2000;
 // 会话流程说明文件（插件内，不在工作区）：输入框只预填引用该文件 + 模式 id 的短提示词
 const PLAYBOOKS_DIR = fileURLToPath(new URL("./playbooks/", import.meta.url));
@@ -258,7 +257,7 @@ function parseResultContent(content) {
 function defaultStore() {
   return {
     version: 1,
-    schemaVersion: 6,
+    schemaVersion: 7,
     seq: 1,
     users: [{ id: 1, username: "admin", displayName: "管理员", role: "admin" }],
     workspaces: [],
@@ -330,6 +329,7 @@ function makeOverviewDoc(store, project) {
  * v2 → v3：早期迁移产生的项目没有「总览」文档，回填模板（创建阶段 ① 文档先行）。
  * v3 → v4：拆分方案 / 依赖 / 审核 / 规范留版 / 模式 所需字段回填（见 migrateV4）。
  * v5 → v6：文档去掉分类，项目固定的概览文档改用 isOverview 标记。
+ * v6 → v7：拆分审批改为子任务模式：清掉拆分字段，把历史多层任务压平为「主任务 → 子任务」两级，并按子任务重算主任务汇总。
  */
 const isOverviewDoc = (d) => d.isOverview === true || d.category === "overview";
 function migrateStore(store) {
@@ -386,6 +386,10 @@ function migrateStore(store) {
     migrateV6(store);
     store.schemaVersion = 6;
   }
+  if ((store.schemaVersion || 1) < 7) {
+    migrateV7(store);
+    store.schemaVersion = 7;
+  }
   return store;
 }
 
@@ -416,6 +420,54 @@ function migrateV6(store) {
     if (!store.docs.some((d) => d.projectId === p.id && d.isOverview)) {
       store.docs.push(makeOverviewDoc(store, p));
     }
+  }
+  return store;
+}
+
+/** v6 → v7：拆分审批改为子任务模式（清掉拆分字段，历史多层任务压平为主任务 + 直接子任务，并重算主任务汇总） */
+function migrateV7(store) {
+  store.tasks = Array.isArray(store.tasks) ? store.tasks : [];
+  for (const t of store.tasks) {
+    delete t.splitStatus;
+    delete t.splitNote;
+    delete t.splitRejectNote;
+    delete t.splitUpdatedAt;
+    delete t.splitPending;
+    delete t.splitReason;
+    delete t.autoProgress;
+  }
+  const byId = new Map(store.tasks.map((t) => [t.id, t]));
+  const originalParent = new Map(store.tasks.map((t) => [t.id, t.parentTaskId]));
+  const rootIdOf = (task) => {
+    let cursor = task.id;
+    const seen = new Set([cursor]);
+    while (true) {
+      const parentId = originalParent.get(cursor);
+      if (!parentId || !byId.has(parentId)) return cursor;
+      if (seen.has(parentId)) return task.id; // 脏环数据：自己作为主任务兜底
+      seen.add(parentId);
+      cursor = parentId;
+    }
+  };
+  for (const t of store.tasks) {
+    const parentId = originalParent.get(t.id);
+    if (!parentId || !byId.has(parentId)) {
+      t.parentTaskId = null;
+      t.level = 1;
+      continue;
+    }
+    const rootId = rootIdOf(t);
+    if (rootId && rootId !== t.id) {
+      t.parentTaskId = rootId;
+      t.level = 2;
+    } else {
+      t.parentTaskId = null;
+      t.level = 1;
+    }
+  }
+  for (const root of store.tasks.filter((t) => !t.parentTaskId)) {
+    const kids = childTasks(store, root.id);
+    if (kids.length) applySubtaskRollup(store, root, kids, { silent: true, userId: 1 });
   }
   return store;
 }
@@ -530,52 +582,91 @@ function userLabel(store, userId) {
   return user ? (user.displayName || user.username) : `用户${userId}`;
 }
 
-// ---- 任务汇总（纯逻辑，父任务进度/状态由子任务 rollup） ----
+// ---- 子任务汇总（纯逻辑，主任务进度/状态由子任务实时 rollup） ----
 
 function childTasks(store, taskId) {
   return store.tasks.filter((t) => t.parentTaskId === taskId && t.status !== "cancelled");
+}
+
+/** 子任务汇总口径：平均推进 = 各子任务 progress 的简单平均（已完成按 100 计）；状态派生规则与前端一致。 */
+function summarizeSubtasks(children) {
+  const active = (children || []).filter((c) => c && c.status !== "cancelled");
+  const counts = { todo: 0, doing: 0, review: 0, done: 0, cancelled: 0 };
+  let progressSum = 0;
+  for (const c of active) {
+    if (counts[c.status] !== undefined) counts[c.status] += 1;
+    progressSum += c.status === "done" ? 100 : Math.min(100, Math.max(0, Math.round(Number(c.progress) || 0)));
+  }
+  const total = active.length;
+  const progress = total ? Math.round(progressSum / total) : 0;
+  let status = "todo";
+  if (total) {
+    if (counts.done === total) status = "done";
+    else if (counts.review === total) status = "review";
+    else if (counts.todo === total) status = "todo";
+    else status = "doing";
+  }
+  return {
+    total, progress, status, counts,
+    done: counts.done, doing: counts.doing, review: counts.review, todo: counts.todo
+  };
+}
+
+/** 把子任务汇总写回主任务；返回本次汇总结果。completed 仍由人工在子任务上确认，主任务随全部子任务完成自动完成。 */
+function applySubtaskRollup(store, parent, children, options = {}) {
+  const sum = summarizeSubtasks(children);
+  if (!sum.total) return sum;
+  const beforeStatus = parent.status;
+  const beforeProgress = parent.progress;
+  parent.progress = sum.progress;
+  const startedAt = children.map((c) => c.startedAt).filter(Boolean).sort()[0];
+  if (startedAt) parent.startedAt = startedAt;
+  if (sum.status === "done") {
+    if (parent.status !== "done" || !parent.doneAt) {
+      parent.doneAt = children.map((c) => c.doneAt).filter(Boolean).sort().pop() || nowIso();
+    }
+  } else {
+    parent.doneAt = null;
+  }
+  parent.status = sum.status;
+  const changed = beforeStatus !== parent.status || beforeProgress !== parent.progress;
+  if (changed && !options.silent) {
+    parent.updatedAt = nowIso();
+    parent.version = (parent.version || 1) + 1;
+    if (beforeStatus !== parent.status) {
+      logActivity(store, {
+        projectId: parent.projectId, userId: options.userId ?? 1,
+        entity: "task", entityId: parent.id, action: "status_change",
+        summary: `主任务 ${parent.code}「${parent.title}」随子任务汇总：状态 → ${parent.status}`
+      });
+    }
+  }
+  return sum;
+}
+
+function recomputeParent(store, parentId, userId) {
+  const parent = taskById(store, parentId);
+  if (!parent) return null;
+  const children = childTasks(store, parent.id);
+  if (!children.length) return null;
+  applySubtaskRollup(store, parent, children, { userId });
+  return {
+    id: parent.id, code: parent.code, title: parent.title,
+    status: parent.status, progress: parent.progress,
+    subtaskSummary: summarizeSubtasks(children)
+  };
 }
 
 function recomputeAncestors(store, taskId, userId) {
   const byId = new Map(store.tasks.map((t) => [t.id, t]));
   const chain = [];
   let cursor = byId.get(Number(taskId));
-  cursor = cursor && cursor.parentTaskId ? byId.get(cursor.parentTaskId) : null;
-  while (cursor) {
-    const children = childTasks(store, cursor.id);
-    if (children.length) {
-      const weights = children.map((c) => (Number(c.estHours) > 0 ? Number(c.estHours) : 1));
-      const total = weights.reduce((a, b) => a + b, 0);
-      const progress = Math.min(100, Math.max(0, Math.round(
-        children.reduce((acc, c, i) => acc + (Number(c.progress) || 0) * weights[i], 0) / total
-      )));
-      cursor.progress = progress;
-      cursor.updatedAt = nowIso();
-      if (cursor.autoProgress !== false) {
-        const startedAt = children
-          .map((c) => c.startedAt).filter(Boolean).sort()[0];
-        if (startedAt) cursor.startedAt = startedAt;
-        const allDone = children.every((c) => c.status === "done");
-        const anyActive = children.some((c) => c.status === "doing" || c.status === "review");
-        const allTodo = children.every((c) => c.status === "todo");
-        let status = cursor.status;
-        if (allDone && cursor.status !== "done") status = "review";
-        else if (anyActive && cursor.status !== "done") status = "doing";
-        else if (allTodo && (cursor.status === "doing" || cursor.status === "review")) status = "todo";
-        if (status !== cursor.status) {
-          logActivity(store, {
-            projectId: cursor.projectId, userId: userId ?? 1,
-            entity: "task", entityId: cursor.id, action: "status_change",
-            summary: `任务 ${cursor.code}「${cursor.title}」随子任务汇总：状态 → ${status}`
-          });
-          cursor.status = status;
-          if (status === "done") cursor.doneAt = nowIso();
-          if (status === "doing" && !cursor.doneAt) cursor.doneAt = null;
-        }
-      }
-      chain.push({ id: cursor.id, code: cursor.code, title: cursor.title, status: cursor.status, progress: cursor.progress });
-    }
-    cursor = cursor.parentTaskId ? byId.get(cursor.parentTaskId) : null;
+  while (cursor && cursor.parentTaskId) {
+    const parent = byId.get(cursor.parentTaskId);
+    if (!parent) break;
+    const rolled = recomputeParent(store, parent.id, userId);
+    if (rolled) chain.push(rolled);
+    cursor = parent;
   }
   return chain;
 }
@@ -709,12 +800,11 @@ function deriveStage(docs, tasks, reviews = []) {
   const activeTop = tasks.filter((t) => !t.parentTaskId && t.status !== "cancelled");
   const topDone = activeTop.filter((t) => t.status === "done").length;
   const allTopDone = activeTop.length > 0 && topDone === activeTop.length;
-  const pendingSplits = tasks.filter((t) => t.splitStatus === "pending").length;
   const openReviews = (reviews || []).filter((r) => !["closed", "stale"].includes(r.status) && !r.stale && !isReviewExpired(r)).length;
   const closedReviews = (reviews || []).filter((r) => r.status === "closed").length;
   const defs = {
     docs: { key: "docs", label: "概览文档", tab: "docs", done: overviewReady, count: docs.length, hint: "用文档会话与 agent 沟通，写入简短的概览（规则 + 文档索引）与其他文档" },
-    tasks: { key: "tasks", label: "任务执行", tab: "tasks", done: allTopDone && pendingSplits === 0, count: activeTop.length ? `${topDone}/${activeTop.length}` : 0, alert: pendingSplits > 0, hint: pendingSplits ? `有 ${pendingSplits} 个大任务的拆分等待人工审批` : "新建任务并执行；大任务由 agent 在会话中按需拆分，人工审批后再分发执行" },
+    tasks: { key: "tasks", label: "任务执行", tab: "tasks", done: allTopDone, count: activeTop.length ? `${topDone}/${activeTop.length}` : 0, hint: "新建任务并执行；大任务可由 agent 在会话中创建子任务，点击任务行内「含子任务」标识展开进度看板与子任务列表并直接推进" },
     reviews: { key: "reviews", label: "审核验收", tab: "reviews", done: openReviews === 0 && (closedReviews > 0 || allTopDone), count: openReviews || closedReviews, alert: openReviews > 0, hint: openReviews ? `有 ${openReviews} 个未关闭审核待分析或裁决` : "任务结束后在任务页点「审核」，审核会话独立新建" }
   };
   const steps = [defs.docs, defs.tasks, defs.reviews];
@@ -749,8 +839,8 @@ function suggestMode(store, project) {
   return { mode: d >= f ? "design" : "fix", signals };
 }
 
-// ---- 批量建任务（手动新建 / 会话内拆分 / agent 共用的底层写入） ----
-// parent 为空 → 顶层任务；否则为 parent 的子任务。splitPending 子任务在父任务拆分审批通过前不可领取。
+// ---- 批量建任务（主任务 / 子任务共用的底层写入；子任务直接生效，不设审批门） ----
+// parent 为空 → 主任务；否则为 parent 的子任务（仅两级：子任务下不能再建子任务）。
 function insertTasks(store, parent, items, preset, userId) {
   const created = [];
   const projectId = parent ? parent.projectId : Number(preset.projectId);
@@ -769,13 +859,11 @@ function insertTasks(store, parent, items, preset, userId) {
       kind: pickVal(item && item.kind, parent && parent.kind, preset.kind, "feature"),
       priority: pickVal(item && item.priority, preset.priority, "P2"),
       parentTaskId: parent ? parent.id : null,
-      level: parent ? parent.level + 1 : 1,
+      level: parent ? 2 : 1,
       assigneeUserId: pickVal(item && item.assigneeUserId, parent && parent.assigneeUserId, preset.assigneeUserId),
       dependsOn: Array.isArray(item && item.dependsOn) ? item.dependsOn.map(Number) : [],
-      status: "todo", progress: 0, autoProgress: Boolean(parent),
+      status: "todo", progress: 0,
       estHours: item && item.estHours ? Number(item.estHours) : null,
-      splitStatus: "none", splitNote: "", splitRejectNote: null, splitUpdatedAt: null,
-      splitPending: Boolean(preset.splitPending),
       sessionIds: [],
       startedAt: null, doneAt: null,
       handoffs: [], responses: [], reviewBlocks: [], lastReviewId: null,
@@ -786,7 +874,7 @@ function insertTasks(store, parent, items, preset, userId) {
     logActivity(store, {
       projectId: task.projectId, userId,
       entity: "task", entityId: task.id, action: "create",
-      summary: `新建任务 ${task.code}「${task.title}」${parent ? `（${parent.code} 的子任务${task.splitPending ? "，待拆分审批" : ""}）` : ""}`
+      summary: `${parent ? "新建子任务" : "新建任务"} ${task.code}「${task.title}」${parent ? `（主任务 ${parent.code}）` : ""}`
     });
   }
   return created;
@@ -1031,12 +1119,14 @@ function createService(options) {
       .map((t) => {
         const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
         const latestHandoff = handoffs.length ? handoffs[handoffs.length - 1] : null;
+        const activeKids = store.tasks.filter((c) => c.parentTaskId === t.id && c.status !== "cancelled");
         return {
           ...t,
           handoffs,
           responses: Array.isArray(t.responses) ? t.responses : [],
           blockedBy: taskBlockedBy(store, t).map((d) => d.code),
-          childCount: store.tasks.filter((c) => c.parentTaskId === t.id && c.status !== "cancelled").length,
+          childCount: activeKids.length,
+          subtaskSummary: activeKids.length ? summarizeSubtasks(activeKids) : null,
           // 审核是任务的并行状态维度：不改写 task.status（待验收 / 已完成等仍由用户验收驱动），
           // 界面与 agent 上下文以此派生「审核中」，审核出结论后自然消失。
           activeReview: activeReviewByTask.get(t.id) || null,
@@ -1046,12 +1136,10 @@ function createService(options) {
       });
     const stage = deriveStage(docs, tasks, reviews);
     const openReviews = reviews.filter((r) => !["closed", "stale"].includes(r.status) && !r.stale);
-    const pendingSplits = tasks.filter((t) => t.splitStatus === "pending").map((t) => ({ id: t.id, code: t.code, title: t.title, children: t.childCount }));
     const leafTasks = tasks.filter((t) => t.childCount === 0);
     const summary = {
-      readyTasks: leafTasks.filter((t) => t.status === "todo" && !t.blockedBy.length && !t.splitPending).map((t) => t.code),
+      readyTasks: leafTasks.filter((t) => t.status === "todo" && !t.blockedBy.length).map((t) => t.code),
       blockedTasks: tasks.filter((t) => t.blockedBy.length && t.status !== "done" && t.status !== "cancelled").map((t) => ({ code: t.code, blockedBy: t.blockedBy })),
-      pendingSplits,
       openReviews: openReviews.map((r) => ({ code: r.code, type: r.type, status: r.status, taskCode: r.taskCode })),
       pendingConfirmations: [],
       docSyncPending: []
@@ -1811,7 +1899,7 @@ function createService(options) {
       });
     },
 
-    // ---- 任务（父子拆分、依赖、大任务拆分审批） ----
+    // ---- 任务（主任务 / 子任务、依赖与汇总） ----
     async taskCreate(args) {
       const items = Array.isArray(args.items) && args.items.length
         ? args.items
@@ -1823,8 +1911,8 @@ function createService(options) {
         findOr404(store.projects, args.projectId, "项目");
         let parent = null;
         if (args.parentTaskId) {
-          parent = findOr404(store.tasks, args.parentTaskId, "父任务");
-          if (parent.level >= TASK_MAX_LEVEL) fail(`任务最多 ${TASK_MAX_LEVEL} 级，不能再往下拆`, 422);
+          parent = findOr404(store.tasks, args.parentTaskId, "主任务");
+          if (parent.parentTaskId) fail("子任务下不能再建子任务：子任务只挂在主任务下（最多两级）", 422);
         }
         const preset = {
           projectId: args.projectId, assigneeUserId: args.assigneeUserId,
@@ -1865,15 +1953,22 @@ function createService(options) {
         const project = store.projects.find((p) => p.id === task.projectId);
         const policy = (project && project.reviewPolicy) || { onSubmit: "suggest", autoReopen: true };
         const patch = { ...(args.patch || {}) };
+        const activeKids = childTasks(store, task.id);
+        if (activeKids.length) {
+          if (patch.claim) fail(`主任务 ${task.code} 包含 ${activeKids.length} 个子任务，不能直接认领；请认领并推进子任务`, 409);
+          if (patch.progress !== undefined) fail(`主任务 ${task.code} 的进度由子任务自动汇总，不能手动修改`, 409);
+          if (patch.status !== undefined && patch.status !== task.status) {
+            fail(`主任务 ${task.code} 的状态由子任务自动汇总（当前 ${task.status}），不能手动改为 ${patch.status}`, 409);
+          }
+          delete patch.claim;
+          delete patch.progress;
+          delete patch.status;
+        }
         const passedReview = () => (store.reviews || []).some((r) => r.taskId === task.id && r.verdict === "passed" && r.status !== "stale");
-        // 认领：负责人设为当前用户并进入进行中；被依赖阻塞或所在拆分未审批时拒绝
+        // 认领：负责人设为当前用户并进入进行中；被依赖阻塞时拒绝
         if (patch.claim) {
           const blocked = taskBlockedBy(store, task);
           if (blocked.length) fail(`任务 ${task.code} 被阻塞，需先完成 ${blocked.map((b) => b.code).join("、")}`, 409);
-          if (task.splitPending) {
-            const parent = task.parentTaskId ? taskById(store, task.parentTaskId) : null;
-            if (parent && parent.splitStatus !== "approved") fail(`任务 ${task.code} 所属大任务 ${parent.code} 的拆分尚未审批通过，暂不可执行`, 409);
-          }
           patch.assigneeUserId = settings.defaultUserId;
           if (["todo", "cancelled"].includes(task.status)) patch.status = "doing";
           delete patch.claim;
@@ -1914,7 +2009,6 @@ function createService(options) {
         if (patch.kind !== undefined) task.kind = pick(patch.kind, TASK_KINDS, task.kind);
         if (patch.priority !== undefined) task.priority = pick(patch.priority, PRIORITIES, task.priority);
         if (patch.dependsOn !== undefined) task.dependsOn = patch.dependsOn;
-        if (patch.autoProgress !== undefined) task.autoProgress = Boolean(patch.autoProgress);
         if (patch.progress !== undefined) task.progress = clampInt(patch.progress, task.progress, 0, 100);
         let statusHint = null;
         if (patch.status !== undefined) {
@@ -1922,12 +2016,12 @@ function createService(options) {
           if (status !== task.status) {
             if (status === "doing" && !task.startedAt) task.startedAt = nowIso();
             if (status === "done") {
-              const unfinished = childTasks(store, task.id).filter((c) => c.status !== "done");
-              if (unfinished.length) task.autoProgress = false; // 手动完成覆盖自动汇总
               task.doneAt = nowIso();
               task.progress = 100;
             } else {
               task.doneAt = null;
+              // 重开后进度归零，避免子任务看板显示「待开始 100%」
+              if (status === "todo" && patch.progress === undefined && ["done", "review"].includes(task.status)) task.progress = 0;
             }
             logActivity(store, {
               projectId: task.projectId, userId: settings.defaultUserId,
@@ -1946,95 +2040,61 @@ function createService(options) {
         return { task, parents, statusHint };
       });
     },
-    // 会话内大任务拆分落库：子任务先挂「待审批」，人工批准后才可领取；重复调用会替换上一版待审批子任务
-    async taskSplit(args) {
+    // 为主任务创建子任务：直接生效（不再有待审批门），子任务沿用主任务的状态 / 结果卡 / 审核操作。
+    // 主任务只能有一批子任务，避免 agent 重复调用造成重复条目；需要调整请直接操作已有子任务。
+    async taskCreateSubtasks(args) {
       const items = Array.isArray(args.items) ? args.items : [];
-      if (!items.length) fail("拆分内容不能为空", 422);
+      if (!items.length) fail("子任务内容不能为空", 422);
       return withStore(file, (store) => {
-        const parent = findOr404(store.tasks, args.parentTaskId, "父任务");
-        if (parent.level >= TASK_MAX_LEVEL) fail(`任务最多 ${TASK_MAX_LEVEL} 级，不能再往下拆`, 422);
-        // 修订拆分：清掉上一版尚未执行的待审批子任务
-        const previous = store.tasks.filter((t) => t.parentTaskId === parent.id && t.splitPending && t.status === "todo");
-        if (previous.length) {
-          const drop = new Set(previous.map((t) => t.id));
-          store.tasks = store.tasks.filter((t) => !drop.has(t.id));
-          store.tasks.forEach((t) => { if (Array.isArray(t.dependsOn)) t.dependsOn = t.dependsOn.filter((d) => !drop.has(d)); });
-        }
-        const preset = { priority: pick(args.priority, PRIORITIES, "P2"), splitPending: true };
+        const parent = findOr404(store.tasks, args.parentTaskId, "主任务");
+        if (parent.parentTaskId) fail(`任务 ${parent.code} 本身是子任务，不能在其下继续创建子任务`, 422);
+        const existing = childTasks(store, parent.id);
+        if (existing.length) fail(`主任务 ${parent.code} 已有 ${existing.length} 个子任务；请直接操作已有子任务`, 409);
+        const preset = { priority: pick(args.priority, PRIORITIES, "P2") };
         const created = insertTasks(store, parent, items, preset, settings.defaultUserId);
-        if (!created.length) fail("没有有效的拆分条目（每条需要标题）", 422);
-        parent.splitStatus = "pending";
-        parent.splitNote = cleanText(args.note, 1000);
-        parent.splitRejectNote = null;
-        parent.splitUpdatedAt = nowIso();
-        parent.autoProgress = true;
-        parent.updatedAt = nowIso();
-        parent.version += 1;
+        if (!created.length) fail("没有有效的子任务条目（每条需要标题）", 422);
         logActivity(store, {
           projectId: parent.projectId, userId: settings.defaultUserId,
-          entity: "task", entityId: parent.id, action: "split",
-          summary: `大任务 ${parent.code} 拆分已落库：${created.length} 个子任务待人工审批`
+          entity: "task", entityId: parent.id, action: "subtasks_create",
+          summary: `为主任务 ${parent.code} 创建 ${created.length} 个子任务`
         });
-        return { parent, children: created, pendingApproval: true };
-      });
-    },
-    async taskSplitApprove(args) {
-      return withStore(file, (store) => {
-        const parent = findOr404(store.tasks, args.id, "任务");
-        if (parent.splitStatus !== "pending") fail(`任务 ${parent.code} 当前没有待审批的拆分`, 409);
-        const children = store.tasks.filter((t) => t.parentTaskId === parent.id && t.splitPending);
-        if (!children.length) fail(`任务 ${parent.code} 没有待审批的子任务`, 409);
-        children.forEach((child) => { child.splitPending = false; child.updatedAt = nowIso(); });
-        parent.splitStatus = "approved";
-        parent.splitRejectNote = null;
-        parent.splitUpdatedAt = nowIso();
+        const startVersion = parent.version || 1;
         parent.updatedAt = nowIso();
-        parent.version += 1;
-        logActivity(store, {
-          projectId: parent.projectId, userId: settings.defaultUserId,
-          entity: "task", entityId: parent.id, action: "split_approve",
-          summary: `大任务 ${parent.code} 拆分审批通过：${children.length} 个子任务按依赖排队执行`
-        });
-        return { task: parent, children };
-      });
-    },
-    async taskSplitReject(args) {
-      const note = cleanText(args.note, 1000);
-      if (!note) fail("打回拆分必须填写意见", 422);
-      return withStore(file, (store) => {
-        const parent = findOr404(store.tasks, args.id, "任务");
-        if (parent.splitStatus !== "pending") fail(`任务 ${parent.code} 当前没有待审批的拆分`, 409);
-        parent.splitStatus = "rejected";
-        parent.splitRejectNote = note;
-        parent.splitUpdatedAt = nowIso();
-        parent.updatedAt = nowIso();
-        parent.version += 1;
-        logActivity(store, {
-          projectId: parent.projectId, userId: settings.defaultUserId,
-          entity: "task", entityId: parent.id, action: "split_reject",
-          summary: `大任务 ${parent.code} 拆分被打回：${note}`
-        });
-        return { task: parent };
+        const summary = recomputeParent(store, parent.id, settings.defaultUserId);
+        if ((parent.version || 1) === startVersion) parent.version = startVersion + 1;
+        return { parent, children: created, subtaskSummary: summary ? summary.subtaskSummary : null };
       });
     },
     async taskDelete(args) {
       return withStore(file, (store) => {
         const task = findOr404(store.tasks, args.id, "任务");
+        const parentId = task.parentTaskId || null;
         const children = store.tasks.filter((t) => t.parentTaskId === task.id);
-        children.forEach((child) => {
-          child.parentTaskId = task.parentTaskId;
-          child.level = Math.max(1, task.level);
-          child.autoProgress = Boolean(task.parentTaskId);
-        });
-        store.tasks = store.tasks.filter((t) => t.id !== task.id);
-        // 其它任务对它的依赖一并移除
-        store.tasks.forEach((t) => { t.dependsOn = (t.dependsOn || []).filter((d) => d !== task.id); });
+        const removeIds = new Set([task.id, ...children.map((c) => c.id)]);
+        store.tasks = store.tasks.filter((t) => !removeIds.has(t.id));
+        // 其它任务对被删任务 / 子任务的依赖一并移除
+        store.tasks.forEach((t) => { t.dependsOn = (t.dependsOn || []).filter((d) => !removeIds.has(d)); });
         logActivity(store, {
           projectId: task.projectId, userId: settings.defaultUserId,
           entity: "task", entityId: task.id, action: "delete",
-          summary: `删除任务 ${task.code}「${task.title}」（子任务已上提）`
+          summary: `删除${task.parentTaskId ? "子任务" : "主任务"} ${task.code}「${task.title}」${children.length ? `（连同 ${children.length} 个子任务）` : ""}`
         });
-        const parents = task.parentTaskId ? recomputeAncestors(store, children[0]?.id ?? task.id, settings.defaultUserId) : [];
+        let parents = [];
+        if (parentId) {
+          const parent = taskById(store, parentId);
+          const rest = childTasks(store, parentId);
+          if (parent && rest.length) {
+            const rolled = recomputeParent(store, parentId, settings.defaultUserId);
+            if (rolled) parents = [rolled];
+          } else if (parent) {
+            parent.status = "todo";
+            parent.progress = 0;
+            parent.doneAt = null;
+            parent.updatedAt = nowIso();
+            parent.version = (parent.version || 1) + 1;
+            parents = [{ id: parent.id, code: parent.code, title: parent.title, status: parent.status, progress: parent.progress }];
+          }
+        }
         return { removed: task.id, parents };
       });
     },
@@ -2363,23 +2423,24 @@ function createService(options) {
       else if (kind === "docs-init") title = `文档生成会话 · ${project.code}`;
       else if (kind === "task") title = `任务沟通会话 · ${project.code}`;
       else title = `新会话 · ${project.code}`;
-      // 详细流程在插件 playbooks/<kind>.md 中；输入框只预填「文件引用 chip + 项目/任务/审核号」
+      // 详细流程在插件 playbooks/<kind>.md 中；输入框只预填「文件引用 +（流程 id · 项目代号 · 裸编号）：」
+      // 编号自带前缀（TASK- / REV- / DOC- / session-），不再写「按…的流程执行」与「项目 / 任务 / 审核 / 文档 / 会话」等说明性标签
       // 不关联任务的审核（审核页「审核未提交代码」固定入口）：使用固定的当前工作区审核提示词，不选择任务
       const playbookName = kind === "review" && !taskCode ? "review-workspace" : kind;
       const playbookFile = path.join(PLAYBOOKS_DIR, `${playbookName}.md`);
-      const parts = [kind, `项目 ${project.code}`];
-      if (taskCode) parts.push(`任务 ${taskCode}`);
-      if (reviewCode) parts.push(`审核 ${reviewCode}`);
+      const parts = [kind, project.code];
+      if (taskCode) parts.push(taskCode);
+      if (reviewCode) parts.push(reviewCode);
       if (kind === "doc" && docTargets.length) {
-        parts.push(`文档 ${docTargets.map((d) => `${d.code}「${d.title}」`).join("、")}`);
+        parts.push(docTargets.map((d) => `${d.code}「${d.title}」`).join("、"));
       }
-      if (kind === "review-sessions" && sessionIds.length) parts.push(`会话 ${sessionIds.join("、")}`);
+      if (kind === "review-sessions" && sessionIds.length) parts.push(sessionIds.join("、"));
       const playbookRelRaw = path.relative(cwd, playbookFile);
       const playbookInWorkspace = Boolean(playbookRelRaw) && !playbookRelRaw.startsWith("..") && !path.isAbsolute(playbookRelRaw);
       const mention = playbookInWorkspace ? `@${playbookRelRaw.replace(/\\/g, "/")}` : null;
       const refText = mention || playbookFile;
-      const before = "按 ";
-      const after = ` 的流程执行（${parts.join(" · ")}）` + (extra ? `\n补充：${extra}` : "");
+      const before = "";
+      const after = ` （${parts.join(" · ")}）：` + (extra ? `\n${extra}` : "");
       const promptText = before + refText + after;
       const composer = {
         before, after,
@@ -2555,10 +2616,45 @@ function createService(options) {
     async sessionUnlink(args) {
       return withStore(file, (store) => {
         const id = Number(args.id);
-        const before = (store.projectSessions || []).length;
+        const target = (store.projectSessions || []).find((s) => s.id === id);
         store.projectSessions = (store.projectSessions || []).filter((s) => s.id !== id);
-        if (store.projectSessions.length === before) fail("未找到该会话记录", 404);
+        if (!target) fail("未找到该会话记录", 404);
+        logActivity(store, {
+          projectId: target.projectId, userId: settings.defaultUserId,
+          entity: "session", entityId: target.id, action: "unlink",
+          summary: `移除会话关联「${target.title}」（不删除 DSH 会话）`
+        });
         return { removed: id };
+      });
+    },
+    // 批量移除会话纪要关联：ids = 勾选的会话记录 id；all = true = 一键清除当前项目的全部关联。
+    // 只删除项目工作台的会话纪要记录，不删除 DSH 会话，不改任务 / 审核中的引用。
+    async sessionUnlinkMany(args = {}) {
+      const projectId = Number(args.projectId);
+      if (!projectId) fail("缺少项目", 422);
+      const all = args.all === true;
+      const ids = Array.isArray(args.ids)
+        ? [...new Set(args.ids.map((x) => Number(x)).filter((x) => Number.isInteger(x) && x > 0))]
+        : [];
+      if (!all && !ids.length) fail("缺少要移除关联的会话记录", 422);
+      return withStore(file, (store) => {
+        findOr404(store.projects, projectId, "项目");
+        if (!Array.isArray(store.projectSessions)) store.projectSessions = [];
+        const targets = store.projectSessions.filter((s) => s.projectId === projectId && (all || ids.includes(s.id)));
+        if (targets.length) {
+          const removing = new Set(targets.map((s) => s.id));
+          store.projectSessions = store.projectSessions.filter((s) => !removing.has(s.id));
+          logActivity(store, {
+            projectId, userId: settings.defaultUserId,
+            entity: "session", entityId: targets[0].id, action: "unlink",
+            summary: `${all ? "清除全部" : "批量移除"}会话关联：${targets.length} 条（不删除 DSH 会话）`
+          });
+        }
+        return {
+          removed: targets.length,
+          remaining: store.projectSessions.filter((s) => s.projectId === projectId).length,
+          all
+        };
       });
     },
     // 有界读取会话消息（审核"按会话记录"的描述来源）：用户消息 = 要求，助手消息 = 承诺 / 决策，工具调用只返回名称
@@ -2962,9 +3058,7 @@ function createRpc(service) {
       case "doc.referenceList": return service.docReferenceList(args);
       case "task.create": return service.taskCreate(args);
       case "task.update": return service.taskUpdate(args);
-      case "task.split": return service.taskSplit(args);
-      case "task.split.approve": return service.taskSplitApprove(args);
-      case "task.split.reject": return service.taskSplitReject(args);
+      case "task.subtasks.create": return service.taskCreateSubtasks(args);
       case "task.delete": return service.taskDelete(args);
       case "task.handoff": return service.taskHandoff(args);
       case "task.respond": return service.taskRespond(args);
@@ -2976,6 +3070,7 @@ function createRpc(service) {
       case "workspace.sessions": return service.workspaceSessions(args);
       case "session.link": return service.sessionLink(args);
       case "session.unlink": return service.sessionUnlink(args);
+      case "session.unlinkMany": return service.sessionUnlinkMany(args);
       case "session.mode": return service.sessionMode(args);
       case "session.start": return service.sessionStart(args);
       case "session.read": return service.sessionRead(args);
@@ -2991,60 +3086,60 @@ function createRpc(service) {
 
 // ---- Agent 技能（由插件注册为运行时技能；模型按 description / whenToUse 自动加载，无需每次指定） ----
 const PROMPT_SECTION_TEXT = [
-  "项目工作台（dsh-project-sync）：当前工作区若已绑定项目，开始工作前先调用 pm_get_context（含文档清单、可开工 / 被阻塞任务、待审批拆分、未关闭审核）。",
-  "可用技能（按需自动加载）：pm-task（和 agent 沟通创建任务）· pm-doc（文档撰写）· pm-execute（执行任务）· pm-split（会话中按需拆分大任务）· pm-review-diff（审核未提交代码）· pm-review-sessions（按会话记录审核）。",
-  "规则：每个项目固定有一篇概览文档（保持简短：简介 / 规则 / 文档索引），其他文档没有分类、格式自由；没有需求 / 模块 / 阶段；任务创建以沟通为主，由 agent 经 pm_create_task 落库（只写标题 + 说明，不选流程），执行 / 审核按需发起；大任务由 agent 在任务沟通或执行会话中按需提出拆分并用 pm_break_down_tasks 落库（仍需人工审批），不另起拆分会话；任务完成须由用户在工作台点「完成」确认（agent 不得置 done）；文档正文由 agent 沟通后总结并通过 pm_update_doc 写入（新文档也由 agent 经 pm_update_doc 新建）；审核会话必须新建、不得续用任务会话；审核先 pm_review_start 落库再分析；用户消息里的 [[DOC-xxx]] 是项目工作台文档引用（不是工作区文件路径），用 pm_get_doc(code) 按需读取当前正文。"
+  "项目工作台（dsh-project-sync）：当前工作区若已绑定项目，开始工作前先调用 pm_get_context（含文档清单、主任务 / 子任务与进度汇总、可开工 / 被阻塞任务、未关闭审核）。",
+  "可用技能（按需自动加载）：pm-task（创建任务）· pm-subtask（按需创建子任务）· pm-doc（文档撰写）· pm-execute（执行任务）· pm-review-diff（审核未提交代码）· pm-review-sessions（按会话记录审核）。",
+  "规则：每个项目固定有一篇概览文档（保持简短：简介 / 规则 / 文档索引），其他文档没有分类、格式自由；没有需求 / 模块 / 阶段；任务创建以沟通为主，由 agent 经 pm_create_task 落库（只写标题 + 说明，不选流程），执行 / 审核按需发起；大任务由 agent 在任务沟通或执行会话中按需提出子任务拆分并用 pm_create_subtasks 落库，子任务直接生效并可执行（不单独显示在任务列表；列表与其他任务同款行布局，含子任务的行内带「含子任务」标识，点击展开进度看板与子任务列表，主任务状态与平均推进由子任务汇总；顶部可按全部 / 普通任务 / 存在子任务筛选）；任务完成须由用户在工作台点「完成」确认（agent 不得置 done）；文档正文由 agent 沟通后总结并通过 pm_update_doc 写入（新文档也由 agent 经 pm_update_doc 新建）；审核会话必须新建、不得续用任务会话；审核先 pm_review_start 落库再分析；用户消息里的 [[DOC-xxx]] 是项目工作台文档引用（不是工作区文件路径），用 pm_get_doc(code) 按需读取当前正文。"
 ].join("\n");
 
 const SKILLS = [
   {
     name: "pm-task",
-    description: "项目工作台·任务创建：与用户沟通把要做的事整理成任务（只写标题 + 说明），用 pm_create_task 落库；不选优先级 / 执行 / 审核 / 拆分，完成由用户在工作台点「完成」确认。",
-    whenToUse: "用户想新建 / 记录任务（如「建个任务」「记一下要做的」「整理成任务」），或从任务页点「和 agent 沟通」发起任务沟通会话。",
+    description: "项目工作台·任务创建：与用户沟通把要做的事整理成任务（只写标题 + 说明），用 pm_create_task 落库；不选优先级 / 执行 / 审核 / 子任务流程，完成由用户在工作台点「完成」确认。",
+    whenToUse: "用户想新建 / 记录任务（如「建个任务」「记一下要做的」「整理成任务」），或从任务页点「新建」发起任务沟通会话。",
     source: "runtime",
     content: [
       "# pm-task · 任务创建（和 agent 沟通）",
       "",
-      "目标：把用户要做的事聊清楚，总结成任务并落库；创建任务不在本会话里开始执行。若要做的事明显是大任务，可在同一会话里先提出拆分建议，用户确认后按 pm-split 落库待人工审批。",
+      "目标：把用户要做的事聊清楚，总结成任务并落库；创建任务不在本会话里开始执行。若要做的事明显是大任务，可在同一会话里先提出子任务拆分建议，用户确认后按 pm-subtask 创建子任务（直接生效）。",
       "",
       "## 步骤",
       "1. `pm_get_context`：读项目现有任务与文档清单，避免重复建任务。",
       "2. 和用户沟通：目标、范围、验收要点 / 完成标准（一次 2–4 个关键点）；材料不足先问，不要编造。",
       "3. 整理任务清单：每条只有标题 + 说明（目标、范围、验收要点与续作需要的上下文）；有明确先后依赖时才写 dependsOn（填已有任务编号，如 TASK-003）。",
       "4. 向用户确认清单后调用 `pm_create_task` 落库（可一次多条）；汇报任务编号。",
-      "5. 如需要拆分（大任务）：在当前会话里向用户说明拆分子任务、依赖顺序与冲突点，用户确认后按 pm-split 调用 `pm_break_down_tasks(parentCode, items, note)` 落库；子任务进入「待人工审批」，等待用户在任务页批准。不要另起拆分会话，也不要开始执行子任务。",
+      "5. 如任务需要拆成子任务：在当前会话里向用户说明子任务、依赖顺序与冲突点，用户确认后按 pm-subtask 调用 `pm_create_subtasks(parentCode, items, note?)` 落库；子任务直接生效、可按依赖执行，不单独显示在任务列表，收在主任务行内「含子任务」标识的展开面板（进度看板 + 子任务列表）。不要另起会话，也不要重复创建同一主任务的子任务。",
       "6. 不在这个会话里开始执行任务；需要执行时由用户在任务页点「执行」新建执行会话。",
       "7. 收尾：`pm_link_session(mode: design, summary, decisions, outputs)`。",
       "",
       "## 规则",
-      "- 创建任务只填标题与说明：不问优先级、负责人、工时，也不在创建时选执行 / 审核 / 拆分方式。",
-      "- 拆分必须由 agent 调用 `pm_break_down_tasks` 落库并等人工审批，不能只写在聊天里；小任务不要拆。",
+      "- 创建任务只填标题与说明：不问优先级、负责人、工时，也不在创建时选执行 / 审核 / 子任务流程。",
+      "- 子任务必须由 agent 在用户确认后调用 `pm_create_subtasks` 创建，不能只写在聊天里；小任务不要拆；子任务直接生效，主任务进度/状态由子任务自动汇总。",
       "- 不得替用户把任务置为已完成（done）：简单任务改完即可，也由用户在工作台点「完成」确认。"
     ].join("\n")
   },
   {
-    name: "pm-split",
-    description: "项目工作台·会话内按需拆分大任务：在任务沟通 / 执行会话中发现需要拆分时，先在会话里提出拆分建议并经用户确认，再用 pm_break_down_tasks 落库，等人工在工作台审批通过后才分发执行；被驳回时按意见修订。",
-    whenToUse: "用户在会话中要求拆分某个大任务（拆分设计 / 拆分任务 / 拆子任务），或 agent 在任务沟通 / 执行过程中发现任务范围过大、应拆成多个可独立验证的子任务。",
+    name: "pm-subtask",
+    description: "项目工作台·子任务创建：在任务沟通 / 执行会话中发现大任务需要拆分时，先提出子任务清单、说明与依赖顺序并经用户确认，再用 pm_create_subtasks 落库；子任务直接生效并按依赖排队执行，不单独显示在任务列表，收在主任务行「含子任务」标识点击展开的面板（进度看板 + 子任务列表），操作与主任务一致。",
+    whenToUse: "用户在会话中要求把某个主任务拆成子任务 / 拆分任务 / 拆子任务，或 agent 在任务沟通 / 执行过程中发现任务范围过大、应拆成多个可独立验证的子任务。",
     source: "runtime",
     content: [
-      "# pm-split · 会话内按需拆分大任务",
+      "# pm-subtask · 会话内按需创建子任务",
       "",
-      "目标：只对少数大任务做拆分；工作台没有单独的「拆分设计」按钮或拆分会话，直接在**当前会话**里与用户确认并落库。拆分结果先进入「待审批」，人工批准前不会执行。小任务不要拆。",
+      "目标：只对少数大任务拆分子任务；工作台没有单独的「拆分设计」按钮或拆分会话，直接在**当前会话**里与用户确认并落库。子任务创建后直接生效、可按依赖领取执行，不单独显示在任务列表；任务列表与其他任务同款行布局，含子任务的行内带「含子任务」标识，点击展开进度看板 + 子任务列表（操作方式与主任务一致）。小任务不要拆。",
       "",
       "## 步骤",
       "1. `pm_get_context` 与 `pm_get_doc`：读目标任务的说明、交接记录、概览文档规则与其他文档，理解任务范围。",
-      "2. 判断是否需要拆分：普通小任务直接执行，不需要拆；只有范围大、可拆成多个可独立验证步骤的任务才拆（一般 2–8 个子任务）。",
-      "3. 在当前会话里向用户说明拆分建议：按可独立交付验证的步骤拆成子任务，逐个写清标题、说明（范围与验证要点）、依赖顺序；任务较多时由父任务作为总任务排队分发，并写清并发 / 顺序 / 冲突调整。得到用户确认后再落库。",
-      "4. 调用 `pm_break_down_tasks(parentCode, items, note)` 一次落库：子任务进入「待人工审批」，父任务作为总任务等待审批；items 每行「标题 | 说明 | 依赖子任务标题」或对象数组 {title, detail, dependsOn, priority, estHours}。",
-      "5. 如父任务拆分被打回（splitStatus=rejected，splitRejectNote 有意见）：按意见修改后再次调用 `pm_break_down_tasks(parentCode, ...)` 覆盖上一版待审批子任务。",
-      "6. 汇报拆分结果与顺序 / 冲突说明；不要开始执行子任务，等人工在工作台任务页审批通过。",
+      "2. 判断是否需要拆：普通小任务直接执行，不需要拆；只有范围大、可拆成多个可独立验证步骤的主任务才拆（一般 2–8 个子任务）。子任务只挂在主任务下（最多两级）。",
+      "3. 在当前会话里向用户说明子任务拆分建议：按可独立交付验证的步骤拆成子任务，逐个写清标题、说明（范围与验证要点）、依赖顺序；写清并发 / 顺序 / 冲突调整。得到用户确认后再落库。",
+      "4. 调用 `pm_create_subtasks(parentCode, items, note?)` 一次落库：items 每行「标题 | 说明 | 依赖子任务标题」或对象数组 {title, detail, dependsOn, priority, estHours}。子任务直接生效、可按依赖领取；同一主任务只保留一批子任务，成功创建后不要重复调用。",
+      "5. 汇报创建的子任务编号与依赖顺序；不替用户把子任务置 done（完成由用户在子任务行点「完成」确认）。需要执行某个可开工子任务时，由用户点「执行」或另起执行会话。",
+      "6. 如主任务已有子任务，需要调整时直接操作现有子任务（认领 / 更新 / 删除），不要重复创建整批。",
       "7. 收尾：`pm_link_session(mode: design, summary, decisions, outputs)`。",
       "",
       "## 规则",
-      "- 拆分在当前会话中提出并落库，不新建专门的拆分会话；结果必须经人工在工作台审批，审批前子任务不可领取。",
+      "- 子任务在当前会话中提出并落库，不新建专门会话；子任务创建后直接生效，主任务的状态 / 进度（平均推进）由子任务实时汇总。",
       "- 不按前端 / 后端机械拆层；按可交付、可验证的步骤拆。",
-      "- 大部分普通任务不拆分，直接走 pm-execute 执行流程。"
+      "- 大部分普通任务不拆子任务，直接走 pm-execute 执行流程。"
     ].join("\n")
   },
   {
@@ -3060,7 +3155,7 @@ const SKILLS = [
       "",
       "## 步骤",
       "1. `pm_get_context` 与 `pm_get_doc(code)`：读文档清单；对提示词列出的每篇目标文档逐篇读取当前正文（含版本），确认目标文档编号（概览文档可用 `overview`）。",
-      "2. 明确范围：只更新提示词列出的目标文档（一篇或多篇），**不要**额外生成拆分方案、任务或模块，也不要擅自改动未列出的文档；多篇之间需要联动时先向用户确认。",
+      "2. 明确范围：只更新提示词列出的目标文档（一篇或多篇），**不要**额外创建任务、子任务或模块，也不要擅自改动未列出的文档；多篇之间需要联动时先向用户确认。",
       "3. 概览文档（`overview`，项目固定一篇）保持简短：项目简介、项目整体规则、文档索引（其他文档名称 + 用途 / 读者）；具体流程、规则、细节放进对应文档，不要堆进概览。",
       "4. 其他文档格式随项目自由决定，没有固定章节，也没有分类；可以给人看也可以给 AI 看。需要新文档时用 `pm_update_doc(code: \"new\", title, content)` 新建（工作台不提供新建文档按钮）。",
       "5. 写入：对每篇需要修改的目标文档逐一调用 `pm_update_doc(code, content)` 整篇替换（或 `append` 追加），自动留版；可同时更新 `title / status`。某篇确认无需改动时明确说明，不要为凑数而重写。",
@@ -3072,7 +3167,7 @@ const SKILLS = [
       "- 不编造事实；信息不足先提问，写入前可先给提纲让用户确认。",
       "- 正文写入必须走 `pm_update_doc`（留版），不要只把正文贴在聊天里。",
       "- 用户要从工作区生成整套项目文档（概览 + 多个子文档）时，按 `playbooks/docs-init.md` 的流程执行。",
-      "- 不要在文档会话里调用拆分 / 建任务工具。"
+      "- 不要在文档会话里调用创建任务 / 子任务工具。"
     ].join("\n")
   },
   {
@@ -3084,10 +3179,10 @@ const SKILLS = [
       "# pm-execute · 执行任务流程",
       "",
       "## 步骤",
-      "1. `pm_get_context`（续作指定任务时传 `taskCode`，读取该任务完整 `responses`）：看 readyTasks（依赖已满足、拆分已审批）、blockedTasks 与用户已提交的选择 / 补充数据；确定要做的任务（用户指定优先）。",
+      "1. `pm_get_context`（续作指定任务时传 `taskCode`，读取该任务完整 `responses`）：看 readyTasks（依赖已满足、可开工的主任务或子任务）、blockedTasks 与用户已提交的选择 / 补充数据；确定要做的任务（用户指定优先）。",
       "2. 读上下文：任务说明、最近结果（handoff）与 `responses`、概览规则（`pm_get_doc(code: \"overview\")`）及其他相关文档（按需读取）。",
-      "3. `pm_update_task(code, claim: true)` 认领；被阻塞或所属大任务拆分未审批时工具会拒绝——不要强行领取。",
-      "4. 按任务要求实现；进度用 `pm_update_task(progress)` 更新。如发现任务其实很大需要拆分：停下当前执行，在会话里说明原因并给出拆分建议（子任务 / 依赖顺序 / 冲突）；用户确认后按 pm-split 调用 `pm_break_down_tasks` 落库，等待人工在任务页审批。不要继续按原任务执行，也不要自行开始子任务。",
+      "3. `pm_update_task(code, claim: true)` 认领；被依赖阻塞的主任务/子任务、或包含子任务的主任务会被工具拒绝——不要强行领取，改为认领可开工的子任务。",
+      "4. 按任务要求实现；进度用 `pm_update_task(progress)` 更新。如发现任务其实很大需要拆成子任务：停下当前执行，在会话里说明原因并给出子任务拆分建议（子任务 / 依赖顺序 / 冲突）；用户确认后按 pm-subtask 调用 `pm_create_subtasks` 落库。子任务直接生效、可按依赖执行，不单独显示在任务列表（收在主任务行「含子任务」标识的展开面板）；不要继续按原任务执行，也不要自行开始子任务。",
       "5. 写结果：`pm_handoff` 或 `pm_update_task(handoff)`，用简短的「结果卡」——无内容的段省略，结论一句话，要点 ≤5 条（不贴大段日志）：",
       "   ```",
       "   状态：完成 | 待处理 | 阻塞",
@@ -3108,20 +3203,20 @@ const SKILLS = [
       "## 规则",
       "- 不得自行把任务置 done（done 由用户在审核 / 验收确认）。",
       "- 执行会话不写审核报告；审核必须由新的审核会话完成。",
-      "- 拆分只在当前会话中提出并经人工审批，不另起拆分会话；审批前不要执行子任务。",
+      "- 子任务只在当前会话中提出、经用户确认后通过 `pm_create_subtasks` 创建并直接生效；不另起会话，同一主任务不要重复创建子任务。主任务状态与进度由子任务自动汇总，不能直接认领或手改。",
       "- 其他文档按需读取，不要一次性通读全部文档。"
     ].join("\n")
   },
   {
     name: "pm-review-diff",
     description: "项目工作台·审核未提交代码：在独立新建的审核会话中，先确认审核记录与变更集快照，再读取 git 改动与项目规则，重点检查当前改动是否引入额外问题、整体流程是否正常，按五维清单输出 findings 与结论；关联任务时同时核对任务说明与交接。",
-    whenToUse: "用户从审核页点「审核未提交代码」、从任务页点「审核」新建了审核会话，或要「审核当前改动 / 审查未提交代码 / 看看这次改动有没有问题」。",
+    whenToUse: "用户从审核页点「审核改动」、从任务页点「审核」新建了审核会话，或要「审核当前改动 / 审查未提交代码 / 看看这次改动有没有问题」。",
     source: "runtime",
     content: [
       "# pm-review-diff · 未提交代码审核",
       "",
       "## 审核对象",
-      "- 审核记录未关联任务（审核页「审核未提交代码」固定入口）：审核对象固定为当前工作区未提交的代码改动（已暂存 / 未暂存 / 未跟踪），不做任务验收、不改任务状态。核心只回答两件事：① 这些改动是否引入了额外的问题；② 改动后的整体流程是否正常。",
+      "- 审核记录未关联任务（审核页「审核改动」固定入口）：审核对象固定为当前工作区未提交的代码改动（已暂存 / 未暂存 / 未跟踪），不做任务验收、不改任务状态。核心只回答两件事：① 这些改动是否引入了额外的问题；② 改动后的整体流程是否正常。",
       "- 审核记录关联任务（任务页「审核」）：审核该任务的提交内容，重点仍是额外问题与整体流程，另外逐点核对任务说明与交接。",
       "",
       "## 步骤",
@@ -3161,7 +3256,7 @@ const SKILLS = [
 
 // ---- /pm 斜杠命令：先做确定性落库，再把启动提示交给 agent（followup 或新建独立会话） ----
 const PM_HELP = [
-  "/pm context — 项目上下文摘要（文档、可开工 / 被阻塞任务、待审批拆分、未关闭审核）",
+  "/pm context — 项目上下文摘要（文档、主任务 / 子任务、可开工 / 被阻塞任务、未关闭审核）",
   "/pm doc [DOC] — 与 agent 沟通并由 agent 总结写入文档正文（默认概览文档）",
   "/pm execute [TASK] — 领取并执行任务（agent）",
   "/pm review [TASK|REV] — 发起审核并新建独立审核会话（不复用当前任务会话）",
@@ -3195,9 +3290,9 @@ async function runPmCommand(invocation, service, agents) {
       const lines = [
         `项目 ${project.code}「${project.name}」`,
         `文档：${b.docs.map((d) => `${d.code} ${d.title}`).join("、") || "无"}`,
+        `主任务：${b.tasks.filter((t) => !t.parentTaskId && t.status !== "cancelled").length} 个 · 子任务：${b.tasks.filter((t) => t.parentTaskId && t.status !== "cancelled").length} 个（状态与进度由子任务自动汇总）`,
         `可开工任务：${b.summary.readyTasks.join(", ") || "无"}`,
         `被阻塞：${b.summary.blockedTasks.map((x) => `${x.code}←${x.blockedBy.join("/")}`).join(", ") || "无"}`,
-        `待审批拆分：${b.summary.pendingSplits.map((x) => `${x.code}(${x.children}个子任务)`).join(", ") || "无"}`,
         `未关闭审核：${b.summary.openReviews.map((x) => `${x.code}:${x.status}`).join(", ") || "无"}`
       ];
       return ok(lines.join("\n"));
@@ -3209,7 +3304,7 @@ async function runPmCommand(invocation, service, agents) {
         ? bundle.docs.find((d) => d.isOverview)
         : bundle.docs.find((d) => d.code === wanted.toUpperCase());
       if (!doc) return err(`未找到文档 ${wanted}（用法：/pm doc DOC-001，默认概览文档）`);
-      const started = follow(`请按 pm-doc 技能撰写文档 ${doc.code}「${doc.title}」：先 pm_get_doc(code: "${doc.code}") 读当前正文，围绕要写的内容向我提问确认，再总结成 Markdown 用 pm_update_doc(code: "${doc.code}", content) 整篇写入并汇报版本。只更新文档，不要生成拆分方案或任务。`);
+      const started = follow(`请按 pm-doc 技能撰写文档 ${doc.code}「${doc.title}」：先 pm_get_doc(code: "${doc.code}") 读当前正文，围绕要写的内容向我提问确认，再总结成 Markdown 用 pm_update_doc(code: "${doc.code}", content) 整篇写入并汇报版本。只更新文档，不要创建任务或子任务。`);
       return ok(started ? `已交给 agent 处理文档 ${doc.code}：沟通后由 agent 总结写入正文（自动留版）。` : "agent 不可用。");
     }
     case "execute": {
@@ -3372,7 +3467,7 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_get_context",
-    description: "拉取项目当前工作上下文（开始工作或换设备续作的入口）：概览与其他文档清单、任务（可开工 / 被阻塞 / 待审批拆分）、我的任务、最近交接与人工回答（responses，可传 taskCode 只取一个任务并读取完整回答）、未关闭审核与最近动态；可传 reviewCode 读取某条审核的完整记录（含变更集快照、findings、裁决）。",
+    description: "拉取项目当前工作上下文（开始工作或换设备续作的入口）：概览与其他文档清单、主任务与子任务（含进度汇总、可开工 / 被阻塞）、我的任务、最近交接与人工回答（responses，可传 taskCode 只取一个任务并读取完整回答）、未关闭审核与最近动态；可传 reviewCode 读取某条审核的完整记录（含变更集快照、findings、裁决）。",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -3427,16 +3522,16 @@ function registerTools(ctx, service) {
         tasks: bundle.tasks.map((t) => ({
           code: t.code, title: t.title, status: t.status, progress: t.progress, priority: t.priority, kind: t.kind,
           parent: t.parentTaskId ? (bundle.tasks.find((x) => x.id === t.parentTaskId) || {}).code || null : null,
-          level: t.level, blockedBy: t.blockedBy, splitStatus: t.splitStatus, splitPending: t.splitPending, childCount: t.childCount,
+          level: t.level, blockedBy: t.blockedBy, childCount: t.childCount,
+          subtaskSummary: t.subtaskSummary || null,
           reviewing: Boolean(t.activeReview), activeReview: t.activeReview || null
         })),
-        pendingSplits: bundle.summary.pendingSplits,
         myTasks: bundle.tasks
           .filter((t) => t.assigneeUserId === me && openStatuses.includes(t.status))
           .map((t) => ({
             code: t.code, title: t.title, status: t.status, progress: t.progress, priority: t.priority, kind: t.kind,
             parent: t.parentTaskId ? (bundle.tasks.find((x) => x.id === t.parentTaskId) || {}).code || null : null,
-            level: t.level, blockedBy: t.blockedBy, splitPending: t.splitPending,
+            level: t.level, blockedBy: t.blockedBy,
             estHours: t.estHours,
             lastReview: t.lastReviewId ? (bundle.reviews.find((rv) => rv.id === t.lastReviewId) || {}).status || null : null,
             reviewing: Boolean(t.activeReview), activeReview: t.activeReview || null
@@ -3457,7 +3552,7 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_create_task",
-    description: "创建项目任务（与用户沟通后落库）：每条任务只写标题 + 说明；一次可建多条。默认状态 todo、优先级 P2；创建时不指定执行 / 审核 / 拆分流程（这些在任务页按需发起）；任务完成由用户在工作台点「完成」确认。",
+    description: "创建项目主任务（与用户沟通后落库）：每条任务只写标题 + 说明；一次可建多条。默认状态 todo、优先级 P2；创建时不指定执行 / 审核 / 子任务流程（这些在任务页按需发起）；任务完成由用户在工作台点「完成」确认。大任务的子任务用 pm_create_subtasks 创建。",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -3503,14 +3598,14 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_update_task",
-    description: "推进任务：认领（claim：被依赖阻塞或大任务拆分未审批时拒绝）、改状态/进度/说明/依赖（dependsOn 任务编号数组）、写结果卡/交接（handoff）。agent 完工后置 review 并停止；不得自行置 done（任务完成由用户在工作台点「完成」确认）。",
+    description: "推进任务（主任务与子任务共用）：认领（claim：被依赖阻塞、或任务本身是含子任务的主任务时拒绝）、改状态/进度/说明/依赖（dependsOn 任务编号数组）、写结果卡/交接（handoff）。主任务的状态/进度由子任务自动汇总，不能直接认领或手改；子任务可像普通任务一样认领、更新、审核、交接。agent 完工后置 review 并停止；不得自行置 done（任务完成由用户在工作台点「完成」确认）。",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
         code: { type: "string", description: "任务编号（如 TASK-004）" },
         projectCode: codeParam,
-        claim: { type: "boolean", description: "true = 认领：负责人设为当前用户，待办/已取消的任务进入进行中（被阻塞或拆分未审批时拒绝）" },
+        claim: { type: "boolean", description: "true = 认领：负责人设为当前用户，待办/已取消的任务进入进行中（被依赖阻塞或含子任务的主任务会被拒绝）" },
         status: { type: "string", description: "目标状态：todo/doing/review/cancelled；完工请置 review 并停止（done 由用户在工作台点「完成」确认，传入会被拒绝）", enum: TASK_STATUSES },
         progress: { type: "number", description: "进度 0-100（叶子任务）" },
         detail: { type: "string", description: "补充任务说明/完成说明" },
@@ -3650,7 +3745,7 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_set_dependencies",
-    description: "设置任务依赖（必须先完成的任务），保存时检测环形依赖；用于大任务拆分后的执行顺序调整与冲突消解。",
+    description: "设置任务依赖（必须先完成的任务），保存时检测环形依赖；用于子任务之间的执行顺序调整与冲突消解。",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -3683,15 +3778,15 @@ function registerTools(ctx, service) {
   });
 
   define({
-    name: "pm_break_down_tasks",
-    description: "会话内按需拆分大任务：在任务沟通 / 执行 / 通用会话中发现任务过大时，先向用户说明拆分建议，确认后为 parentCode 输出拆分结果（子任务列表 + 依赖顺序 + 说明）并落库；落库后子任务处于「待人工审批」，父任务作为总任务在审批通过后按依赖排队分发执行；人工批准前子任务不可领取。不另起拆分会话。items 每行「标题 | 说明 | 依赖（子任务标题，逗号分隔）」，或对象数组 {title, detail, dependsOn, priority, estHours}。",
+    name: "pm_create_subtasks",
+    description: "为大任务创建子任务：在任务沟通 / 执行 / 通用会话中发现任务过大时，先向用户说明子任务拆分建议与依赖顺序，用户确认后为 parentCode（主任务）一次创建子任务并落库；子任务直接生效、按依赖排队可领取，不单独显示在任务列表，而是收在主任务行「含子任务」标识点击展开的面板（进度看板 + 子任务列表；操作方式与主任务一致）；任务列表顶部可按全部 / 普通任务 / 存在子任务筛选。不另起会话，同一主任务只保留一批子任务，已有子任务时会拒绝重复创建。items 每行「标题 | 说明 | 依赖（子任务标题，逗号分隔）」，或对象数组 {title, detail, dependsOn, priority, estHours}。",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
         projectCode: codeParam,
-        parentCode: { type: "string", description: "要拆分的大任务编号（如 TASK-004）" },
-        note: { type: "string", description: "拆分说明：顺序 / 冲突调整 / 风险点，供人工审批参考" },
+        parentCode: { type: "string", description: "要创建子任务的主任务编号（如 TASK-004）" },
+        note: { type: "string", description: "子任务拆分说明：顺序 / 冲突调整 / 风险点（可选）" },
         items: multiLine("每行「标题 | 说明 | 依赖子任务标题」")
       },
       required: ["parentCode", "items"]
@@ -3702,7 +3797,7 @@ function registerTools(ctx, service) {
       if (r.error) return { error: r.error, projects: codeList(r.located) };
       const bundle = await service.projectOpen({ id: r.project.id });
       const parent = taskByCode(bundle, args.parentCode);
-      if (!parent) return { error: `未找到大任务 ${String(args.parentCode || "").toUpperCase()}` };
+      if (!parent) return { error: `未找到主任务 ${String(args.parentCode || "").toUpperCase()}` };
       const rawItems = toItems(args.items)
         .map((raw) => row(raw, ["title", "detail", "dependsOn", "priority", "estHours"]))
         .map((it) => ({
@@ -3714,7 +3809,7 @@ function registerTools(ctx, service) {
         }))
         .filter((it) => it.title);
       if (!rawItems.length) return { error: "items 不能为空（每行至少需要标题）" };
-      const result = await service.taskSplit({ parentTaskId: parent.id, items: rawItems, note: args.note });
+      const result = await service.taskCreateSubtasks({ parentTaskId: parent.id, items: rawItems, note: args.note });
       // 子任务间的依赖按标题解析后写入（支持后续冲突 / 顺序调整）
       const byTitle = new Map(result.children.map((c) => [normItemText(c.title), c]));
       const depUpdates = [];
@@ -3730,14 +3825,25 @@ function registerTools(ctx, service) {
       }
       await Promise.all(depUpdates);
       const fresh = await service.projectOpen({ id: r.project.id });
+      const createdIds = new Set(result.children.map((c) => c.id));
+      const created = fresh.tasks
+        .filter((t) => createdIds.has(t.id))
+        .map((t) => ({
+          code: t.code, title: t.title, status: t.status, priority: t.priority,
+          dependsOn: t.dependsOn.map((id) => (fresh.tasks.find((x) => x.id === id) || {}).code).filter(Boolean)
+        }));
+      const parentNow = fresh.tasks.find((t) => t.id === parent.id);
       return {
-        parent: { code: parent.code, title: parent.title },
-        pendingApproval: true,
-        created: fresh.tasks
-          .filter((t) => t.parentTaskId === parent.id && rawItems.some((it) => it.title === t.title))
-          .map((t) => ({ code: t.code, title: t.title, priority: t.priority, dependsOn: t.dependsOn.map((id) => (fresh.tasks.find((x) => x.id === id) || {}).code).filter(Boolean), splitPending: t.splitPending })),
-        note: result.parent.splitNote,
-        hint: "拆分结果已落库，等待用户在任务页审批通过后才可执行；如被打回（splitRejectNote），按意见修改后再次调用 pm_break_down_tasks 覆盖待审批子任务。"
+        parent: {
+          code: parentNow ? parentNow.code : parent.code,
+          title: parentNow ? parentNow.title : parent.title,
+          status: parentNow ? parentNow.status : parent.status,
+          progress: parentNow ? parentNow.progress : parent.progress,
+          subtaskSummary: parentNow ? parentNow.subtaskSummary : result.subtaskSummary
+        },
+        created,
+        note: cleanText(args.note, 1000),
+        hint: `已为主任务创建 ${created.length} 个子任务并直接生效（不单独显示在任务列表；任务列表中 ${parent.code} 行带「含子任务」标识，点击标识可展开进度看板与子任务列表）。无依赖的子任务已可开工，后续按依赖排队；主任务状态与进度由子任务自动汇总，同一主任务已有子任务时不会重复创建。`
       };
     }
   });
