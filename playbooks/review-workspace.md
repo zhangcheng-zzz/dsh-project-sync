@@ -14,7 +14,7 @@
 5. `pm_review_report(code: "REV-xxx", verdict: pass|fail, findings, summary)`：
    - `findings` 每条写 `severity`（blocker | major | minor | info）、`category`（scope | conformance | spec-violation | bug | security | performance | style | docs）、`file` / `line`、`title`、`detail`、`suggestion`；没有发现问题也要给出明确结论。
    - `summary` 简短分点写清：① 额外问题（有 / 无，列关键项与证据）② 整体流程（正常 / 异常及证据）③ 建议。
-6. 向用户汇报结论与关键发现；收尾 `pm_link_session(mode: fix, summary, decisions, outputs)` 记录本次审核会话纪要。
+6. 向用户汇报结论与关键发现；收尾 `pm_link_session(summary, decisions, outputs)` 记录本次审核会话纪要。
 
 ## 规则
 - 审核会话独立新建，不复用任务执行会话；不得先分析后落库，不得臆造文件、行号或测试结果。

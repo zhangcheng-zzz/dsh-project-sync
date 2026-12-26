@@ -7,4 +7,4 @@
 3. 用 `pm_session_read` 有界读取每个会话，抽取「要求清单」并标注来源（会话 id / 角色 / 序号）。
 4. 对照改动逐条判定 `met / partial / unmet / n/a` 并附证据；同时按五维清单检查范围、符合度、项目规则、质量、文档。
 5. 调用 `pm_review_report` 提交结论；结论会自动写回会话纪要与任务状态。
-6. 收尾：调用 `pm_link_session(mode: fix, summary, decisions, outputs)` 记录本次审核会话纪要。
+6. 收尾：调用 `pm_link_session(summary, decisions, outputs)` 记录本次审核会话纪要。

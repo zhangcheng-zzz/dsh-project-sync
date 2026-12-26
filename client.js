@@ -107,7 +107,6 @@ window.__ModuleLoader__.load({
       ".dps-badge.p0{color:var(--dps-danger);background:var(--dps-danger-weak)}.dps-badge.p1{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.p2{color:var(--dps-info);background:var(--dps-info-weak)}",
       ".dps-badge.creating{color:var(--dps-brand);background:var(--dps-brand-weak)}.dps-badge.maintaining{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.archived{color:var(--dps-muted)}",
       ".dps-badge.draft{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.published{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.confirmed{color:var(--dps-info);background:var(--dps-info-weak)}.dps-badge.rejected,.dps-badge.dropped{color:var(--dps-danger);background:var(--dps-danger-weak)}.dps-badge.blocked{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.ready{color:var(--dps-ok);background:var(--dps-ok-weak)}.dps-badge.planned{color:var(--dps-muted)}.dps-badge.in_progress{color:var(--dps-info);background:var(--dps-info-weak)}",
-      ".dps-badge.mode-design{color:var(--dps-brand);background:var(--dps-brand-weak)}.dps-badge.mode-fix{color:var(--dps-warn);background:var(--dps-warn-weak)}",
       ".dps-badge.sev-blocker,.dps-badge.sev-major{color:var(--dps-danger);background:var(--dps-danger-weak)}.dps-badge.sev-minor{color:var(--dps-warn);background:var(--dps-warn-weak)}.dps-badge.sev-info{color:var(--dps-info);background:var(--dps-info-weak)}",
       ".dps-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--dps-muted)}",
       ".dps-tag{display:inline-block;padding:0 7px;border-radius:5px;font-size:11.5px;background:var(--dps-tag);color:var(--dps-muted);margin:1px 2px;white-space:nowrap}",
@@ -230,8 +229,19 @@ window.__ModuleLoader__.load({
       ".dps-act time{color:var(--dps-muted);font-size:11.5px;flex:none;min-width:96px;font-variant-numeric:tabular-nums}",
       // 文档：左树 + 右阅读器
       ".dps-cols-docs{display:grid;grid-template-columns:232px minmax(0,1fr);gap:12px;align-items:start}",
+      ".dps-doc-modebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}",
+      ".dps-doc-tabs{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:2px;overflow:auto;border:1px solid var(--dps-line);border-radius:8px;background:var(--dps-panel);scrollbar-width:none}",
+      ".dps-doc-tab{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:3px 10px;border:0;border-radius:6px;background:transparent;color:var(--dps-muted);cursor:pointer;font:inherit;font-size:12px;line-height:1.45;white-space:nowrap}",
+      ".dps-doc-tab:hover{background:var(--dps-hover);color:var(--dps-text)}",
+      ".dps-doc-tab.active{background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:650}",
+      ".dps-doc-tab .dps-i{width:14px;height:14px}",
+      ".dps-doc-tab-count{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:8px;background:var(--dps-tag);color:var(--dps-muted);font-size:10px;font-weight:650;line-height:17px}",
+      ".dps-doc-tab.active .dps-doc-tab-count{background:color-mix(in srgb,var(--dps-brand) 14%,var(--dps-panel));color:var(--dps-brand)}",
       ".dps-tree-box{display:flex;flex-direction:column;gap:1px;padding:8px;border:1px solid var(--dps-line);border-radius:10px;background:var(--dps-panel);max-height:560px;overflow:auto;scrollbar-width:thin}",
       ".dps-tree-head{padding:4px 8px 6px;color:var(--dps-muted);font-size:11.5px;font-weight:600}",
+      ".dps-doc-search{width:100%;min-height:30px;margin:0 0 7px;padding:4px 9px;font-size:12.5px}",
+      ".dps-tree-items{display:flex;flex-direction:column;gap:1px}",
+      ".dps-tree-empty{padding:8px;font-size:12px;line-height:1.5}",
       ".dps-tree-item{display:flex;align-items:center;gap:7px;width:100%;min-height:32px;padding:4px 8px;border:0;border-radius:7px;background:transparent;color:var(--dps-text);cursor:pointer;font:inherit;font-size:12.5px;text-align:left}",
       ".dps-tree-item:hover{background:var(--dps-hover)}",
       ".dps-tree-item.active{background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:600}",
@@ -274,6 +284,14 @@ window.__ModuleLoader__.load({
       ".dps-doc-view a{color:var(--dps-brand)}",
       ".dps-doc-paper{padding:14px 18px 18px;max-width:820px}.dps-doc-paper h1{margin-top:.2em}.dps-doc-paper h2{scroll-margin:12px}.dps-doc-paper h2.flash{animation:dps-flash 1.5s ease-out}.dps-doc-paper .dps-doc-hint{color:var(--dps-faint);font-style:italic}",
       ".dps-doc-preview{max-height:320px;overflow:auto;scrollbar-width:thin}",
+      ".dps-doc-parts{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap;margin:0 0 2px;padding:3px;border:1px solid var(--dps-line);border-radius:9px;background:var(--dps-panel2);width:fit-content}",
+      ".dps-doc-part{border:0;border-radius:6px;padding:5px 10px;background:transparent;color:var(--dps-muted);cursor:pointer;font:inherit;font-size:12px;line-height:1.4;white-space:nowrap}",
+      ".dps-doc-part:hover{color:var(--dps-text)}",
+      ".dps-doc-part.active{background:var(--dps-panel);color:var(--dps-brand);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.12)}",
+      ".dps-doc-part:focus-visible{outline:2px solid var(--dps-brand);outline-offset:1px}",
+      ".dps-doc-impl-note{margin:6px 0 0;color:var(--dps-muted);font-size:12px}",
+      ".dps-doc-trash-banner{margin:10px 14px 0;padding:7px 10px;border-radius:7px;background:var(--dps-warn-weak);color:var(--dps-warn);font-size:12px;line-height:1.5}",
+      ".dps-doc-trash-at{color:var(--dps-warn);font-weight:600}",
       ".dps-doc-pad{padding:16px 18px}",
       ".dps-doc-ai-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--dps-brand-weak);color:var(--dps-brand);font-size:12px;margin-bottom:8px}",
       ".dps-doc-ro{max-height:360px;overflow:auto;padding:6px 14px 12px;border:1px solid var(--dps-line);border-radius:8px;background:var(--dps-panel2);scrollbar-width:thin}",
@@ -709,7 +727,6 @@ window.__ModuleLoader__.load({
       review: { requested: "已发起", running: "审核中", passed: "通过", failed: "不通过", changes_requested: "已打回", closed: "已关闭", stale: "已过期" },
       reviewType: { "working-tree": "未提交代码", sessions: "按会话记录", "commit-range": "提交范围" },
       conformance: { yes: "符合", partial: "部分符合", no: "不符合" },
-      mode: { design: "设计", fix: "修复" },
       kind: { feature: "功能", fix: "修复", chore: "杂项" },
       layer: { fullstack: "前后端", frontend: "前端", backend: "后端", infra: "基础设施", docs: "文档" },
       sev: { blocker: "阻塞", major: "主要", minor: "次要", info: "提示" },
@@ -837,6 +854,10 @@ window.__ModuleLoader__.load({
         taskFilterQ: "",
         docSelectedId: null,
         docMode: "read",
+        docPart: "business",    // 双文本文档当前查看的正文：business 业务正文 / impl 实现链路附卷
+        docSearchQ: "",         // 文档树按标题模糊搜索（输入时只重绘文档树列表，保留搜索框焦点）
+        docView: "docs",        // 文档页视图：docs 文档列表 / trash 垃圾箱
+        trashSelectedId: null,  // 垃圾箱当前预览的文档 id
         selectedReviewId: null,
         selectedSessions: [],
         breakdownOff: new Set()   // 自动拆分卡里被取消勾选的需求 id（默认全选）
@@ -1137,9 +1158,13 @@ window.__ModuleLoader__.load({
           if (!state.subtaskFilters) state.subtaskFilters = {};
           state.docSelectedId = bundle.docs.length ? (bundle.docs.find((d) => d.isOverview) || bundle.docs[0]).id : null;
           state.docMode = "read";
+          state.docPart = "business";
           state.taskFilterStatus = "";
           state.taskFilterType = "";
           state.taskFilterQ = "";
+          state.docSearchQ = "";
+          state.docView = "docs";
+          state.trashSelectedId = null;
           state.breakdownOff = new Set();
           state.selectedSessions = [];
           lsSet(LS_TAB, state.tab);
@@ -1157,8 +1182,12 @@ window.__ModuleLoader__.load({
         if (!state.bundle) return Promise.resolve();
         return rpc("project.open", { id: state.bundle.project.id }).then((bundle) => {
           state.bundle = applyLocalSent(bundle);
-          if (state.docSelectedId && !bundle.docs.some((d) => d.id === state.docSelectedId)) {
+          if (!state.docSelectedId || !bundle.docs.some((d) => d.id === state.docSelectedId)) {
             state.docSelectedId = bundle.docs.length ? (bundle.docs.find((d) => d.isOverview) || bundle.docs[0]).id : null;
+            state.docPart = "business";
+          }
+          if (state.trashSelectedId && !(bundle.trashDocs || []).some((d) => d.id === state.trashSelectedId)) {
+            state.trashSelectedId = null;
           }
         });
       }
@@ -1785,8 +1814,7 @@ window.__ModuleLoader__.load({
           docCode: o.docCode || "",
           docCodes: o.docCodes || [],
           sessionIds: o.sessionIds || [],
-          prompt: o.prompt || "",
-          mode: o.mode || ""
+          prompt: o.prompt || ""
         }).then((res) => {
           const promptText = res.prompt || "";
           if (!res.available) { sessionManualModal(res.hint || "", binding.dshWorkspaceName, promptText); return; }
@@ -3114,17 +3142,6 @@ window.__ModuleLoader__.load({
         statusLine.append(el("span", "", "当前里程碑："),
           cur ? badge(cur.name, cur.status === "in_progress" ? "in_progress" : "planned") : el("span", "dps-muted", "无进行中的里程碑"));
         statCard.append(statusLine);
-        // 模式建议（design / fix）：信号可解释；默认模式 / 审核策略沿用项目既有配置
-        const ms = B().modeSuggestion;
-        if (ms) {
-          const modeLine = el("div", "dps-meta-line");
-          modeLine.style.marginBottom = "0";
-          modeLine.append(el("span", "", "模式建议："), badge(L.mode[ms.mode], "mode-" + ms.mode), el("span", "dps-muted", "（" + ms.signals.join("；") + "）"));
-          modeLine.append(el("span", "", "· 审核策略："), el("span", "dps-muted", L.policy[p.reviewPolicy ? p.reviewPolicy.onSubmit : "suggest"] + (p.reviewPolicy && p.reviewPolicy.autoReopen ? " · 不通过自动回进行中" : " · 不通过仅提示")));
-          modeLine.append(el("span", "dps-spacer"));
-          modeLine.append(btn("项目设置", "dps-btn-sm", () => projectForm(p), "edit"));
-          statCard.append(modeLine);
-        }
         container.append(statCard);
 
         const phaseCard = el("div", "dps-card");
@@ -3176,26 +3193,99 @@ window.__ModuleLoader__.load({
 
       // ---- Tab：文档（固定概览文档 + 自由格式、无分类的其他文档） ----
       function renderDocs(container, headSlot) {
-        headSlot.append(pageHead("文档", "固定一篇概览文档 + 自由格式、无分类的其他文档；正文由 agent 在文档会话中沟通后写入并留版", [
+        headSlot.append(pageHead("文档", "固定一篇概览文档 + 自由格式、无分类的其他文档；规则型主题可用「业务规则 + 实现链路」双文本；正文由 agent 在文档会话中沟通后写入并留版", [
           btn("生成", "ai", startDocsInitSession, "sparkles")
         ]));
-        const cols = el("div", "dps-cols-docs");
-        const tree = el("aside", "dps-tree-box");
-        tree.append(el("div", "dps-tree-head", `文档（${B().docs.length}）`));
-        const items = docTree();
-        if (!items.length) tree.append(el("div", "dps-muted", "暂无文档：和 agent 沟通，由它创建并维护文档"));
-        items.forEach(({ d, depth }) => {
-          const item = el("button", "dps-tree-item" + (d.id === state.docSelectedId ? " active" : ""));
-          item.type = "button";
-          item.style.paddingLeft = 8 + depth * 14 + "px";
-          if (depth) item.append(el("span", "dps-tree-caret", "└"));
-          item.append(icon(d.isOverview ? "overview" : "file"));
-          item.append(el("span", "dps-tree-name", d.title));
-          if (d.isOverview) item.append(badge("固定", "creating"));
-          else item.append(el("span", "dps-tree-code", d.code));
-          item.addEventListener("click", () => { state.docSelectedId = d.id; state.docMode = "read"; renderAll(); });
-          tree.append(item);
+        const docs = B().docs || [];
+        const trashDocs = B().trashDocs || [];
+        if (state.docView !== "trash") state.docView = "docs";
+        const modeBar = el("div", "dps-doc-modebar");
+        const tabs = el("div", "dps-doc-tabs");
+        tabs.setAttribute("role", "tablist");
+        tabs.setAttribute("aria-label", "文档视图");
+        [
+          { key: "docs", label: "文档", icon: "file", count: docs.length, title: "文档列表" },
+          { key: "trash", label: "垃圾箱", icon: "trash", count: trashDocs.length, title: "已删除的文档：可恢复或彻底删除" }
+        ].forEach((m) => {
+          const active = state.docView === m.key;
+          const tab = el("button", "dps-doc-tab" + (active ? " active" : ""));
+          tab.type = "button";
+          tab.id = "dps-doc-tab-" + m.key;
+          tab.title = m.title;
+          tab.setAttribute("role", "tab");
+          tab.setAttribute("aria-selected", active ? "true" : "false");
+          tab.setAttribute("aria-controls", "dps-doc-view-pane");
+          tab.append(icon(m.icon), el("span", "", m.label), el("span", "dps-doc-tab-count", String(m.count)));
+          tab.addEventListener("click", () => {
+            if (state.docView === m.key) return;
+            state.docView = m.key;
+            state.docMode = "read";
+            state.docPart = "business";
+            closePopMenu();
+            renderAll();
+          });
+          tabs.append(tab);
         });
+        modeBar.append(tabs);
+        container.append(modeBar);
+        if (state.docView === "trash") {
+          renderDocsTrash(container);
+          return;
+        }
+        const cols = el("div", "dps-cols-docs");
+        cols.id = "dps-doc-view-pane";
+        cols.setAttribute("role", "tabpanel");
+        cols.setAttribute("aria-labelledby", "dps-doc-tab-docs");
+        const tree = el("aside", "dps-tree-box");
+        const treeHead = el("div", "dps-tree-head", `文档（${B().docs.length}）`);
+        tree.append(treeHead);
+        const items = docTree();
+        if (!items.length) {
+          tree.append(el("div", "dps-muted", "暂无文档：和 agent 沟通，由它创建并维护文档"));
+        } else {
+          const search = inputEl("search", "搜索文档标题", state.docSearchQ);
+          search.classList.add("dps-doc-search");
+          search.setAttribute("aria-label", "搜索文档标题");
+          search.autocomplete = "off";
+          search.spellcheck = false;
+          const itemSlot = el("div", "dps-tree-items");
+          // 标题模糊搜索：忽略大小写与首尾空白，标题包含关键字即匹配；只重绘列表，搜索框焦点不丢
+          const drawTree = () => {
+            const q = String(state.docSearchQ || "").trim().toLowerCase();
+            const visible = q ? items.filter(({ d }) => String(d.title || "").toLowerCase().includes(q)) : items;
+            treeHead.textContent = q ? `文档（${B().docs.length}）· 匹配 ${visible.length}` : `文档（${B().docs.length}）`;
+            itemSlot.textContent = "";
+            if (!visible.length) {
+              itemSlot.append(el("div", "dps-muted dps-tree-empty", "没有匹配的文档"));
+              return;
+            }
+            visible.forEach(({ d, depth }) => {
+              const item = el("button", "dps-tree-item" + (d.id === state.docSelectedId ? " active" : ""));
+              item.type = "button";
+              item.style.paddingLeft = 8 + depth * 14 + "px";
+              if (depth) item.append(el("span", "dps-tree-caret", "└"));
+              item.append(icon(d.isOverview ? "overview" : "file"));
+              item.append(el("span", "dps-tree-name", d.title));
+              if (d.implContent) item.title = "双文本：业务规则 + 实现链路";
+              if (d.isOverview) item.append(badge("固定", "creating"));
+              else item.append(el("span", "dps-tree-code", d.code));
+              item.addEventListener("click", () => { state.docSelectedId = d.id; state.docMode = "read"; state.docPart = "business"; renderAll(); });
+              itemSlot.append(item);
+            });
+          };
+          search.addEventListener("input", () => { state.docSearchQ = search.value; drawTree(); });
+          search.addEventListener("search", () => { state.docSearchQ = search.value; drawTree(); });
+          search.addEventListener("keydown", (e) => {
+            if (e.key !== "Escape" || !search.value) return;
+            e.preventDefault();
+            e.stopPropagation();
+            search.value = "";
+            state.docSearchQ = "";
+            drawTree();
+          });
+          tree.append(search, itemSlot);
+          drawTree();
+        }
         cols.append(tree);
 
         const right = el("div", "dps-card dps-doc-card");
@@ -3207,6 +3297,131 @@ window.__ModuleLoader__.load({
         cols.append(right);
         container.append(cols);
         bindXref(container);
+      }
+      // 垃圾箱视图：只读查看已删除文档；可恢复回文档列表，或彻底删除（正文与历史版本一并清除）
+      function renderDocsTrash(container) {
+        const trashDocs = B().trashDocs || [];
+        const cols = el("div", "dps-cols-docs");
+        cols.id = "dps-doc-view-pane";
+        cols.setAttribute("role", "tabpanel");
+        cols.setAttribute("aria-labelledby", "dps-doc-tab-trash");
+        const tree = el("aside", "dps-tree-box");
+        tree.append(el("div", "dps-tree-head", `垃圾箱（${trashDocs.length}）`));
+        cols.append(tree);
+        const right = el("div", "dps-card dps-doc-card");
+        if (!trashDocs.length) {
+          tree.append(el("div", "dps-muted dps-tree-empty", "垃圾箱是空的"));
+          right.append(emptyState("垃圾箱是空的", "在文档列表删除的文档会先移到垃圾箱，可在这里恢复；只有彻底删除后才会永久移除正文与历史版本。"));
+        } else {
+          const doc = trashDocs.find((d) => d.id === state.trashSelectedId) || trashDocs[0];
+          state.trashSelectedId = doc.id;
+          const list = el("div", "dps-tree-items");
+          trashDocs.forEach((d) => {
+            const item = el("button", "dps-tree-item" + (d.id === doc.id ? " active" : ""));
+            item.type = "button";
+            item.title = `删除于 ${fmtTime(d.deletedAt)}`;
+            item.append(icon("trash"), el("span", "dps-tree-name", d.title), el("span", "dps-tree-code", d.code));
+            item.addEventListener("click", () => {
+              if (state.trashSelectedId === d.id) return;
+              state.trashSelectedId = d.id;
+              renderAll();
+            });
+            list.append(item);
+          });
+          tree.append(list);
+          renderDocTrash(right, doc);
+        }
+        cols.append(right);
+        container.append(cols);
+        bindXref(container);
+      }
+      function trashPickerButton(current) {
+        const trashDocs = B().trashDocs || [];
+        const picker = btn("", "dps-btn dps-btn-sm dps-doc-switch", null, "trash");
+        picker.append(el("span", "", "垃圾箱"), el("span", "dps-doc-count", String(trashDocs.length)), icon("chevron", "dps-doc-chev"));
+        picker.title = "切换垃圾箱文档";
+        picker.setAttribute("aria-haspopup", "menu");
+        picker.setAttribute("aria-expanded", "false");
+        picker.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const items = [{ heading: `垃圾箱 · ${trashDocs.length} 篇` }];
+          trashDocs.forEach((d) => {
+            items.push({
+              doc: { code: d.code, title: d.title, isOverview: false, active: d.id === current.id, icon: "trash" },
+              onClick: () => {
+                if (d.id === current.id) return;
+                state.trashSelectedId = d.id;
+                state.docView = "trash";
+                state.docMode = "read";
+                renderAll();
+              }
+            });
+          });
+          openPopMenu(picker, items);
+        });
+        return picker;
+      }
+      function renderDocTrash(right, doc) {
+        const head = el("div", "dps-doc-head");
+        const copy = el("div", "dps-doc-copy");
+        const eyebrow = el("div", "dps-doc-eyebrow");
+        eyebrow.append(
+          el("span", "dps-code-chip", doc.code),
+          badge(L.doc[doc.status] || doc.status, doc.status),
+          el("span", "dps-doc-trash-at", `已删除 · ${fmtTime(doc.deletedAt)}`),
+          el("span", "", `更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`)
+        );
+        copy.append(el("h2", "dps-doc-title", doc.title), eyebrow);
+        const acts = el("div", "dps-actions-cell dps-doc-acts");
+        acts.append(trashPickerButton(doc));
+        const restore = btn("恢复", "dps-btn-sm", () => restoreTrashDoc(doc), "back");
+        restore.title = "恢复文档到文档列表";
+        const purge = btn("彻底删除", "dps-btn-sm danger", () => confirmPurgeTrashDoc(doc), "trash");
+        purge.title = "彻底删除文档及其历史版本（不可恢复）";
+        acts.append(restore, purge);
+        head.append(copy, acts);
+        right.append(head, el("div", "dps-doc-trash-banner", "此文档在垃圾箱中，仅可查看：恢复后回到文档列表；彻底删除后正文与历史版本都无法恢复。"));
+        const appendBody = (text, label) => {
+          const view = el("div", "dps-doc-view dps-doc-paper");
+          view.innerHTML = text ? mdToHtml(text, { hints: true }) : "";
+          const firstH1 = view.firstElementChild;
+          if (firstH1 && firstH1.tagName === "H1" && firstH1.textContent.trim() === String(doc.title).trim()) firstH1.remove();
+          if (label) view.prepend(el("div", "dps-doc-impl-note", label));
+          if (!text) view.append(el("div", "dps-muted dps-doc-ro-empty", "（无正文）"));
+          right.append(view);
+        };
+        appendBody(doc.content);
+        if (doc.implContent) appendBody(doc.implContent, "实现链路附卷 · 供 AI / 开发 / 排查按需读取");
+      }
+      function restoreTrashDoc(doc) {
+        rpc("doc.restore", { id: doc.id }).then(() => {
+          state.trashSelectedId = null;
+          state.docView = "docs";
+          state.docSelectedId = doc.id;
+          state.docMode = "read";
+          state.docPart = "business";
+          return reloadBundle().then(() => {
+            if (!B().docs.some((d) => d.id === doc.id)) {
+              state.docSelectedId = B().docs.length ? (B().docs.find((d) => d.isOverview) || B().docs[0]).id : null;
+            }
+            renderAll();
+            toast("文档已恢复");
+          });
+        }).catch((e) => toast(e instanceof Error ? e.message : String(e), true));
+      }
+      function confirmPurgeTrashDoc(doc) {
+        confirmModal("彻底删除文档", `确认彻底删除文档 ${doc.code}「${doc.title}」？彻底删除后正文与历史版本都无法恢复。`, () => {
+          return rpc("doc.purge", { id: doc.id }).then(() => {
+            if (state.trashSelectedId === doc.id) state.trashSelectedId = null;
+            return reloadBundle().then(() => {
+              const rest = B().trashDocs || [];
+              if (!rest.some((d) => d.id === state.trashSelectedId)) state.trashSelectedId = rest.length ? rest[0].id : null;
+              closeDrawer();
+              renderAll();
+              toast("文档已彻底删除");
+            });
+          });
+        }, true, "彻底删除");
       }
       // 目录项点击：滚到章节并高亮一下（系统开启「减弱动态效果」时直接跳转）
       function jumpToSection(h2) {
@@ -3233,6 +3448,7 @@ window.__ModuleLoader__.load({
                 if (d.id === current.id) return;
                 state.docSelectedId = d.id;
                 state.docMode = "read";
+                state.docPart = "business";
                 renderAll();
               }
             });
@@ -3260,9 +3476,37 @@ window.__ModuleLoader__.load({
         });
         return toc;
       }
+      // 双文本文档正文切换：业务规则（默认）↔ 实现链路附卷。没有 implContent 的文档不显示切换。
+      function docPartTabs(doc) {
+        const tabs = el("div", "dps-doc-parts");
+        tabs.setAttribute("role", "tablist");
+        tabs.setAttribute("aria-label", "文档正文切换");
+        [
+          { key: "business", label: "业务规则", title: "业务正文：给产品 / 运营 / 测试 / 业务开发的规则、计算、边界与待确认" },
+          { key: "impl", label: "实现链路", title: "实现链路附卷：给 AI / 开发 / 排查的入口、调用链、表与源码索引" }
+        ].forEach((p) => {
+          const active = state.docPart === p.key;
+          const tab = el("button", "dps-doc-part" + (active ? " active" : ""), p.label);
+          tab.type = "button";
+          tab.title = p.title;
+          tab.setAttribute("role", "tab");
+          tab.setAttribute("aria-selected", active ? "true" : "false");
+          tab.addEventListener("click", () => {
+            if (state.docPart === p.key) return;
+            state.docPart = p.key;
+            renderAll();
+          });
+          tabs.append(tab);
+        });
+        return tabs;
+      }
       function renderDocRead(right, doc) {
+        const hasImpl = Boolean(doc.implContent);
+        if (!hasImpl) state.docPart = "business";
+        const showingImpl = hasImpl && state.docPart === "impl";
+        const bodyText = showingImpl ? doc.implContent : doc.content;
         const view = el("div", "dps-doc-view dps-doc-paper");
-        view.innerHTML = doc.content ? mdToHtml(doc.content, { hints: true }) : "";
+        view.innerHTML = bodyText ? mdToHtml(bodyText, { hints: true }) : "";
         // 正文首个一级标题与文档标题相同 → 不重复显示（标题已在头部）
         const firstH1 = view.firstElementChild;
         if (firstH1 && firstH1.tagName === "H1" && firstH1.textContent.trim() === String(doc.title).trim()) firstH1.remove();
@@ -3273,10 +3517,11 @@ window.__ModuleLoader__.load({
         const eyebrow = el("div", "dps-doc-eyebrow");
         eyebrow.append(el("span", "dps-code-chip", doc.code), badge(L.doc[doc.status], doc.status), el("span", "", `更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`));
         copy.append(el("h2", "dps-doc-title", doc.title), eyebrow);
+        if (hasImpl) copy.append(docPartTabs(doc));
         const acts = el("div", "dps-actions-cell dps-doc-acts");
         if (B().docs.length) acts.append(docPickerButton(doc));
         if (heads.length) acts.append(docTocButton(heads));
-        const aiBtn = btn(doc.content ? "修改" : "撰写", "ai dps-btn-sm", () => pickDocsForSession(doc), "sparkles");
+        const aiBtn = btn(doc.content || doc.implContent ? "修改" : "撰写", "ai dps-btn-sm", () => pickDocsForSession(doc), "sparkles");
         aiBtn.title = `选择一篇或多篇文档，在绑定工作区新建文档会话：和 agent 沟通后由它总结写入所选文档正文（自动留版）`;
         acts.append(aiBtn);
         const menu = [
@@ -3286,19 +3531,30 @@ window.__ModuleLoader__.load({
         if (!doc.isOverview) {
           menu.push({ sep: true }, {
             label: "删除", icon: "trash", danger: true, onClick: () => {
-              confirmModal("删除文档", `确认删除文档 ${doc.code}「${doc.title}」？`, () => {
-                rpc("doc.delete", { id: doc.id }).then(() => { state.docSelectedId = null; closeDrawer(); reloadBundle().then(renderAll); toast("文档已删除"); });
-              }, true, "删除");
+              confirmModal("删除文档", `确认将文档 ${doc.code}「${doc.title}」移入垃圾箱？可在垃圾箱中恢复或彻底删除。`, () => {
+                return rpc("doc.delete", { id: doc.id }).then(() => {
+                  state.docSelectedId = null;
+                  closeDrawer();
+                  return reloadBundle().then(() => {
+                    renderAll();
+                    toast("文档已移入垃圾箱");
+                  });
+                });
+              }, true, "移入垃圾箱");
             }
           });
         }
         acts.append(rowMenuBtn(menu, "更多操作"));
         head.append(copy, acts);
-        right.append(head, view);
-        if (!doc.content) {
+        right.append(head);
+        if (showingImpl) right.append(el("div", "dps-doc-impl-note", "实现链路附卷 · 供 AI / 开发 / 排查按需读取；业务规则看「业务规则」页"));
+        right.append(view);
+        if (!doc.content && !doc.implContent) {
           view.append(emptyState("还是一篇空文档", "正文由 agent 在沟通后总结写入：和 agent 聊聊文档内容，由它起草并保存。", [
             btn("撰写", "ai", () => pickDocsForSession(doc), "sparkles")
           ]));
+        } else if (!bodyText) {
+          view.append(el("div", "dps-muted dps-doc-ro-empty", showingImpl ? "这篇文档还没有实现链路附卷。" : "这篇文档还没有业务正文。"));
         }
       }
       // 编辑态只改文档基本信息；正文由 agent 在会话中总结写入（不提供手写 textarea）
@@ -3315,7 +3571,7 @@ window.__ModuleLoader__.load({
         form.append(row);
         // 正文：只读预览 + 文档会话入口（与 agent 沟通后由它总结并 pm_update_doc 写入）
         const bodyField = el("div", "dps-field");
-        bodyField.append(el("label", "", "正文（Markdown · 由 agent 总结写入）"));
+        bodyField.append(el("label", "", "业务正文 content（Markdown · 由 agent 总结写入）"));
         const note = el("div", "dps-doc-ai-note");
         note.append(icon("sparkles"), el("span", "", "正文不支持直接手写：和 agent 沟通后由它总结写入并自动留版"));
         note.append(el("span", "dps-spacer"));
@@ -3330,6 +3586,16 @@ window.__ModuleLoader__.load({
         }
         bodyField.append(note, preview);
         form.append(bodyField);
+        if (doc.implContent) {
+          const implField = el("div", "dps-field");
+          implField.append(el("label", "", "实现链路附卷 implContent（Markdown · 由 agent 总结写入，AI / 开发按需读取）"));
+          const implPreview = el("div", "dps-doc-view dps-doc-paper dps-doc-ro");
+          implPreview.innerHTML = mdToHtml(doc.implContent, { hints: true });
+          const implFirstH1 = implPreview.firstElementChild;
+          if (implFirstH1 && implFirstH1.tagName === "H1" && implFirstH1.textContent.trim() === String(doc.title).trim()) implFirstH1.remove();
+          implField.append(implPreview);
+          form.append(implField);
+        }
         box.append(form);
         const actions = el("div", "dps-dialog-actions");
         actions.append(
@@ -3358,14 +3624,22 @@ window.__ModuleLoader__.load({
             head.append(el("b", "", "r" + rev.revision), el("span", "", rev.title), el("span", "", fmtTime(rev.at)));
             row.append(head);
             const preview = el("div", "dps-handoff-body");
-            preview.textContent = rev.content.slice(0, 120) + (rev.content.length > 120 ? "…" : "");
+            const revContent = rev.content || "";
+            preview.textContent = revContent.slice(0, 120) + (revContent.length > 120 ? "…" : "");
+            if (rev.implContent) preview.textContent += `\n＋ 实现链路附卷（${rev.implContent.length} 字）`;
             row.append(preview);
             const foot = el("div", "dps-dialog-actions");
             foot.append(
               btn("查看", "dps-btn-sm", () => {
                 const view = el("div", "dps-doc-view");
-                view.innerHTML = mdToHtml(rev.content);
+                view.innerHTML = mdToHtml(rev.content || "");
                 row.append(view);
+                if (rev.implContent) {
+                  row.append(el("div", "dps-doc-impl-note", "以下为实现链路附卷"));
+                  const implView = el("div", "dps-doc-view");
+                  implView.innerHTML = mdToHtml(rev.implContent);
+                  row.append(implView);
+                }
               }),
               btn("回滚", "dps-btn-sm", () => {
                 confirmModal("回滚", `确认把文档回滚到 r${rev.revision}？当前内容会先自动留档。`, () => {
@@ -3396,7 +3670,7 @@ window.__ModuleLoader__.load({
             }
             if (code.startsWith("DOC-")) {
               const doc = B().docs.find((x) => x.code === code);
-              if (doc) { state.tab = "docs"; state.docSelectedId = doc.id; state.docMode = "read"; renderAll(); return; }
+              if (doc) { state.tab = "docs"; state.docView = "docs"; state.docSelectedId = doc.id; state.docMode = "read"; state.docPart = "business"; renderAll(); return; }
             }
             toast(`未找到 ${code}`);
           });
@@ -3420,6 +3694,7 @@ window.__ModuleLoader__.load({
                 closeDrawer();
                 state.docSelectedId = data.doc.id;
                 state.docMode = "read";
+                state.docPart = "business";
                 goTab("docs");
                 startDocSession(data.doc);
               }, "sparkles"));
@@ -3727,7 +4002,7 @@ window.__ModuleLoader__.load({
           linkedDocs.forEach((d) => {
             const chip = el("span", "dps-badge dps-chip", d.code);
             chip.title = d.title + "（点击打开）";
-            chip.addEventListener("click", () => { state.docSelectedId = d.id; state.docMode = "read"; goTab("docs"); });
+            chip.addEventListener("click", () => { state.docSelectedId = d.id; state.docMode = "read"; state.docPart = "business"; goTab("docs"); });
             chips.append(chip);
           });
           if (!linkedDocs.length) chips.append(el("span", "dps-muted", "-"));
@@ -4830,16 +5105,16 @@ window.__ModuleLoader__.load({
       function pickSessionsForReview(task) {
         if (!task) return;
         const sessions = B().sessions || [];
-        if (!sessions.length) { toast("还没有关联会话：先在「会话」页关联", true); return; }
+        if (!sessions.length) { toast("还没有会话记录：先从文档 / 任务 / 审核页发起会话", true); return; }
         openDrawer((d) => {
           d.classList.add("wide");
           d.append(el("h3", "", `按会话审核：选择会话 → ${task.code}`));
-          d.append(el("div", "dps-muted", "agent 会读取所选会话内容，抽取「要求清单」逐条核对改动是否符合；未关联的会话可在「会话」页先关联。"));
+          d.append(el("div", "dps-muted", "agent 会读取所选会话内容，抽取「要求清单」逐条核对改动是否符合；这里只列出从工作台发起的会话记录。"));
           const boxes = [];
           sessions.forEach((s) => {
             const row = el("label", "dps-check dps-check-row");
             const cb = el("input"); cb.type = "checkbox"; cb.checked = state.selectedSessions.includes(s.sessionId);
-            row.append(cb, badge(L.mode[s.mode] || "未记录", s.mode ? "mode-" + s.mode : ""), el("span", "dps-check-text", s.title), el("span", "dps-muted", `${(s.expectations || []).length} 条要求`));
+            row.append(cb, el("span", "dps-check-text", s.title), el("span", "dps-muted", `${(s.expectations || []).length} 条要求`));
             boxes.push({ cb, s });
             d.append(row);
           });
@@ -4876,13 +5151,13 @@ window.__ModuleLoader__.load({
         clearAllBtn.title = sessions.length
           ? `删除本项目全部 ${sessions.length} 条会话纪要关联（不删除 DSH 会话）`
           : "当前项目没有会话关联";
-        headSlot.append(pageHead("会话", "项目关联的会话纪要；勾选后可批量删除或审核", [
+        headSlot.append(pageHead("会话", "工作台发起的会话纪要；直接在 agent 中发起的会话不关联；勾选后可批量删除或审核", [
           clearAllBtn,
           btn("新建", "ai", () => startSession({ kind: "custom", toast: "正在新建会话…" }), "sparkles")
         ]));
 
         if (!sessions.length) {
-          container.append(emptyState("还没有关联会话", "可在文档 / 任务 / 审核页一键发起会话，或在对话中由 agent 自动登记，也可从下方本机工作区最近会话中关联。", [
+          container.append(emptyState("还没有会话记录", "可从文档 / 任务 / 审核页发起会话，或在会话页新建；只有从工作台发起的会话会登记，直接在 agent 中发起的会话不关联。", [
             btn("新建", "ai", () => startSession({ kind: "custom", toast: "正在新建会话…" }), "sparkles")
           ]));
         }
@@ -4937,7 +5212,7 @@ window.__ModuleLoader__.load({
         sessions.forEach((s) => {
           const card = el("div", "dps-card dps-sess");
           const headRow = el("div", "dps-sess-head");
-          // 多选（按会话审核 / 批量移除关联）+ 模式徽标（点击切换）
+          // 多选（按会话审核 / 批量移除关联）
           const sel = el("input");
           sel.type = "checkbox";
           sel.checked = state.selectedSessions.includes(s.sessionId);
@@ -4950,11 +5225,7 @@ window.__ModuleLoader__.load({
             syncSelection();
           });
           headRow.append(sel, el("b", "", s.title));
-          const modeBadge = badge(L.mode[s.mode] || "模式未记录", s.mode ? "mode-" + s.mode : "");
-          modeBadge.title = "点击切换设计 / 修复模式";
-          modeBadge.style.cursor = "pointer";
-          modeBadge.addEventListener("click", () => rpc("session.mode", { sessionId: s.sessionId, projectId: B().project.id, mode: s.mode === "design" ? "fix" : "design", title: s.title }).then((d) => { toast(`会话「${s.title}」模式 → ${L.mode[d.session.mode]}`); reloadBundle().then(renderAll); }).catch((e) => toast(e.message, true)));
-          headRow.append(modeBadge, el("span", "dps-muted", fmtTime(s.linkedAt)));
+          headRow.append(el("span", "dps-muted", fmtTime(s.linkedAt)));
           if (s.deviceName) headRow.append(el("span", "dps-muted", "设备 " + s.deviceName));
           const sid = el("span", "dps-code", String(s.sessionId).slice(0, 18) + (String(s.sessionId).length > 18 ? "…" : ""));
           sid.title = s.sessionId + "（点击复制完整 id）";
@@ -5031,56 +5302,7 @@ window.__ModuleLoader__.load({
         });
         if (sessions.length) syncSelection();
 
-        // 本机工作区最近会话（未关联的弱关联列表，异步填充）
-        const binding = state.bindings.find((b) => b.projectId === B().project.id && b.deviceName === state.deviceName);
-        const wsCard = cardEl("本机工作区最近会话", "未关联的会话点「关联」登记为项目的会话记录");
-        wsCard.style.marginTop = "12px";
-        const wsBody = el("div");
-        wsBody.textContent = "加载中…";
-        wsCard.append(wsBody);
-        container.append(wsCard);
-        if (!binding) {
-          wsBody.textContent = "该项目尚未绑定本机工作区（⋯ 菜单可绑定），无法列出工作区会话。";
-          return;
-        }
-        rpc("workspace.sessions", { dshWorkspaceName: binding.dshWorkspaceName }).then((data) => {
-          wsBody.textContent = "";
-          if (!data.available) { wsBody.append(el("div", "dps-muted", data.hint || "会话查询服务不可用")); return; }
-          if (!data.sessions.length) { wsBody.append(el("div", "dps-muted", "该工作区下暂无最近会话")); return; }
-          const linked = new Set(sessions.map((s) => s.sessionId));
-          data.sessions.forEach((ws) => {
-            const row = el("div", "dps-box");
-            const headRow = el("div", "dps-handoff-head");
-            headRow.append(el("b", "", ws.title), el("span", "", fmtTime(ws.createdAt)), el("span", "dps-spacer"));
-            if (linked.has(ws.id)) headRow.append(badge("已关联", "st-done"));
-            else headRow.append(btn("关联", "dps-btn-sm", () => linkOneSession(ws)));
-            row.append(headRow);
-            wsBody.append(row);
-          });
-        }).catch((e) => { wsBody.textContent = ""; wsBody.append(el("div", "dps-muted", e.message)); });
         bindXref(container);
-      }
-
-      function linkOneSession(ws) {
-        formModal({
-          title: `关联会话「${ws.title.slice(0, 30)}」`,
-          submitLabel: "保存",
-          fields: [
-            { key: "title", label: "纪要标题", type: "text", value: ws.title.slice(0, 60) },
-            { key: "mode", label: "会话模式（设计 / 规划 = design；修复 / 迭代 = fix）", type: "select", options: [{ value: "", label: "（未记录）" }, { value: "design", label: "设计 design" }, { value: "fix", label: "修复 fix" }], value: "" },
-            { key: "summary", label: "会话纪要（讨论了什么/结论；支持 [[REQ-001]] 引用）", type: "textarea" },
-            { key: "decisions", label: "关键决策（可选）", type: "textarea" },
-            { key: "outputs", label: "产出 / 下一步（可选）", type: "textarea" },
-            { key: "expectations", label: "要求清单（每行一条；按会话审核时作为核对依据）", type: "textarea", placeholder: "列表默认 20 条/页\n取消订单需填写原因" }
-          ],
-          onSubmit: (v) => rpc("session.link", {
-            projectId: B().project.id, sessionId: ws.id, deviceName: state.deviceName,
-            title: v.title, summary: v.summary, decisions: v.decisions, outputs: v.outputs,
-            mode: v.mode || undefined,
-            expectations: String(v.expectations || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
-          })
-            .then(() => { toast("会话已关联"); reloadBundle().then(renderAll); })
-        });
       }
 
       // ---- Tab：规范 ----

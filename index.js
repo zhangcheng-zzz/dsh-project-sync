@@ -1,7 +1,9 @@
 /**
- * dsh-project-sync — 项目管理工作台（v0.7）
+ * dsh-project-sync — 项目管理工作台（v0.8）
  *
  * - 项目 = 一篇固定的概览文档（项目简介 / 项目规则 / 文档索引）+ 自由格式的其他文档（无分类）；
+ * - 文档双文本：content 是业务正文（默认阅读），可选的 implContent 是实现链路附卷（AI / 开发按需读取）；
+ *   没有附卷即单文本；双文本由有没有附卷自然推导，不加分类字段；
  * - 任务：主任务可包含子任务（仅两级）。子任务不单独出现在任务列表，任务列表与其他任务同款行布局，含子任务的行内带「含子任务」标识：
  *   点击标识展开进度看板与子任务列表（顶部可按全部 / 普通任务 / 存在子任务筛选），子任务沿用主任务同款状态、结果卡与操作；主任务状态/进度由子任务实时汇总；
  * - 审核：从未提交代码或执行会话记录发起，审核会话必须新建、不能续用任务会话；
@@ -257,7 +259,7 @@ function parseResultContent(content) {
 function defaultStore() {
   return {
     version: 1,
-    schemaVersion: 7,
+    schemaVersion: 8,
     seq: 1,
     users: [{ id: 1, username: "admin", displayName: "管理员", role: "admin" }],
     workspaces: [],
@@ -307,7 +309,7 @@ function overviewTemplate(project) {
     "- （所有任务共同遵守的规则；细节写进对应文档）",
     "",
     "## 文档索引",
-    "- （文档名称 + 用途 / 读者（人 / AI）；具体内容看各自文档，本总览保持简短）"
+    "- （文档名称 + 用途 / 读者（人 / AI）+ 形态（双文本：业务正文 + 实现链路 / 单文本）；具体内容看各自文档，本总览保持简短）"
   ].join("\n");
 }
 function makeOverviewDoc(store, project) {
@@ -315,8 +317,9 @@ function makeOverviewDoc(store, project) {
     id: nextId(store), projectId: project.id, parentId: null,
     code: nextCode(store, project.id, "DOC"),
     title: "项目总览", isOverview: true,
-    content: overviewTemplate(project),
+    content: overviewTemplate(project), implContent: "",
     relatedModuleId: null, relatedRequirementId: null,
+    deletedAt: null,
     status: "draft", sort: 0,
     createdAt: nowIso(), updatedAt: nowIso(), version: 1
   };
@@ -330,8 +333,10 @@ function makeOverviewDoc(store, project) {
  * v3 → v4：拆分方案 / 依赖 / 审核 / 规范留版 / 模式 所需字段回填（见 migrateV4）。
  * v5 → v6：文档去掉分类，项目固定的概览文档改用 isOverview 标记。
  * v6 → v7：拆分审批改为子任务模式：清掉拆分字段，把历史多层任务压平为「主任务 → 子任务」两级，并按子任务重算主任务汇总。
+ * v7 → v8：文档支持双文本：主正文 content（业务正文）+ 可选附卷 implContent（实现链路）；缺省为空串即单文本。
  */
 const isOverviewDoc = (d) => d.isOverview === true || d.category === "overview";
+const isDeletedDoc = (d) => Boolean(d && d.deletedAt);
 function migrateStore(store) {
   const legacyWorkspaces = Array.isArray(store.workspaces) && store.workspaces.length > 0;
   const legacyBindings = (store.bindings || []).some((b) =>
@@ -389,6 +394,23 @@ function migrateStore(store) {
   if ((store.schemaVersion || 1) < 7) {
     migrateV7(store);
     store.schemaVersion = 7;
+  }
+  if ((store.schemaVersion || 1) < 8) {
+    migrateV8(store);
+    store.schemaVersion = 8;
+  }
+  return store;
+}
+
+/** v7 → v8：文档与历史版本补齐 implContent（实现链路附卷）字段；旧文档保持单文本（空串） */
+function migrateV8(store) {
+  store.docs = Array.isArray(store.docs) ? store.docs : [];
+  store.docRevisions = Array.isArray(store.docRevisions) ? store.docRevisions : [];
+  for (const d of store.docs) {
+    if (typeof d.implContent !== "string") d.implContent = "";
+  }
+  for (const r of store.docRevisions) {
+    if (typeof r.implContent !== "string") r.implContent = "";
   }
   return store;
 }
@@ -511,7 +533,6 @@ function migrateV4(store) {
     }
   }
   for (const s of store.projectSessions || []) {
-    if (s.mode === undefined) s.mode = null;
     if (!Array.isArray(s.expectations)) s.expectations = [];
     if (!Array.isArray(s.reviewRefs)) s.reviewRefs = [];
   }
@@ -545,7 +566,7 @@ function pushDocRevision(store, doc) {
   const revision = docRevs.reduce((max, r) => Math.max(max, r.revision), 0) + 1;
   store.docRevisions.push({
     id: nextId(store), docId: doc.id, revision,
-    title: doc.title, content: doc.content, at: nowIso()
+    title: doc.title, content: doc.content, implContent: doc.implContent ?? "", at: nowIso()
   });
   const kept = docRevs.map((r) => r.id);
   while (kept.length > 50) {
@@ -575,6 +596,26 @@ function findOr404(list, id, label) {
   const item = list.find((row) => row.id === Number(id));
   if (!item) fail(`未找到${label}：${id}`, 404);
   return item;
+}
+function findActiveDoc(store, id) {
+  const doc = findOr404(store.docs, id, "文档");
+  if (isDeletedDoc(doc)) fail(`文档 ${doc.code}「${doc.title}」在垃圾箱中，请先恢复`, 409);
+  return doc;
+}
+/** 收集文档及其全部后代 id（含已移入垃圾箱的后代；带环保护） */
+function collectDocIds(store, rootId) {
+  const ids = [];
+  const seen = new Set();
+  const walk = (id) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    ids.push(id);
+    for (const child of store.docs) {
+      if (child.parentId === id) walk(child.id);
+    }
+  };
+  walk(Number(rootId));
+  return ids;
 }
 
 function userLabel(store, userId) {
@@ -722,10 +763,10 @@ function appendDocChange(store, doc, note, reqCode) {
 /** 把需求的某条变更记录同步到其关联文档（无关联则写总览） */
 function syncRequirementToDocs(store, req, entry) {
   const docs = (req.docRefs || [])
-    .map((code) => store.docs.find((d) => d.projectId === req.projectId && d.code === code))
+    .map((code) => store.docs.find((d) => d.projectId === req.projectId && d.code === code && !isDeletedDoc(d)))
     .filter(Boolean);
   if (!docs.length) {
-    const overview = store.docs.find((d) => d.projectId === req.projectId && d.isOverview);
+    const overview = store.docs.find((d) => d.projectId === req.projectId && d.isOverview && !isDeletedDoc(d));
     if (overview) docs.push(overview);
   }
   docs.forEach((d) => appendDocChange(store, d, entry.note, req.code));
@@ -761,7 +802,7 @@ function normItemText(s) {
 }
 /** 把新建需求的 [[REQ-xxx]] 回写到总览「功能清单」对应条目（文本匹配且尚无引用的行） */
 function writeBackChecklistRefs(store, projectId, created) {
-  const overview = store.docs.find((d) => d.projectId === projectId && d.isOverview);
+  const overview = store.docs.find((d) => d.projectId === projectId && d.isOverview && !isDeletedDoc(d));
   if (!overview) return false;
   const byKey = new Map(created.map((r) => [normItemText(r.title), r]));
   let inList = false;
@@ -819,24 +860,6 @@ function deriveStage(docs, tasks, reviews = []) {
     overviewReady,
     smallDocs
   };
-}
-
-// ---- 模式建议（design / fix）：按进行中任务、待确认需求、最近会话模式、项目默认模式打分 ----
-function suggestMode(store, project) {
-  const signals = [];
-  let d = 0;
-  let f = 0;
-  const pid = project.id;
-  const active = store.tasks.filter((t) => t.projectId === pid && ["doing", "review"].includes(t.status));
-  if (active.length) { f++; signals.push(`${active.length} 个任务进行中`); }
-  const drafts = store.requirements.filter((r) => r.projectId === pid && ["draft", "rejected"].includes(r.status));
-  if (drafts.length) { d++; signals.push(`${drafts.length} 条需求待确认`); }
-  const last = (store.projectSessions || [])
-    .filter((s) => s.projectId === pid && s.mode)
-    .sort((a, b) => (b.linkedAt || "").localeCompare(a.linkedAt || ""))[0];
-  if (last) { (last.mode === "design" ? d++ : f++); signals.push(`最近会话「${last.title}」为${last.mode === "design" ? "设计" : "修复"}模式`); }
-  if (project.defaultMode) { (project.defaultMode === "design" ? d++ : f++); signals.push(`项目默认模式 ${project.defaultMode}`); }
-  return { mode: d >= f ? "design" : "fix", signals };
 }
 
 // ---- 批量建任务（主任务 / 子任务共用的底层写入；子任务直接生效，不设审批门） ----
@@ -1098,7 +1121,11 @@ function createService(options) {
   const projectBundle = (store, projectId) => {
     const pid = Number(projectId);
     const project = store.projects.find((p) => p.id === pid) || null;
-    const docs = store.docs.filter((d) => d.projectId === pid);
+    const projectDocs = store.docs.filter((d) => d.projectId === pid);
+    const docs = projectDocs.filter((d) => !isDeletedDoc(d));
+    const trashDocs = projectDocs
+      .filter((d) => isDeletedDoc(d))
+      .sort((a, b) => String(b.deletedAt || "").localeCompare(String(a.deletedAt || "")) || b.id - a.id);
     const now = Date.now();
     const reviews = (store.reviews || [])
       .filter((r) => r.projectId === pid)
@@ -1145,10 +1172,12 @@ function createService(options) {
       docSyncPending: []
     };
     return {
-      project, users: store.users, docs, tasks, reviews,
+      project, users: store.users, docs, trashDocs, tasks, reviews,
       requirements: [], modules: [], phases: [], specs: [], proposals: [],
       sessions: (store.projectSessions || [])
         .filter((s) => s.projectId === pid)
+        // 旧数据可能还带会话模式字段；返回前去掉，不再暴露 design / fix 标记
+        .map((s) => { const clean = { ...s }; delete clean.mode; return clean; })
         .sort((a, b) => (b.linkedAt || "").localeCompare(a.linkedAt || "")),
       activity: store.activity.filter((a) => a.projectId === pid).slice(-100).reverse(),
       summary,
@@ -1268,10 +1297,11 @@ function createService(options) {
       return readStore(file, (store) => {
         const fresh = store.projects.find((p) => p.id === project.id) || project;
         const docs = store.docs
-          .filter((d) => d.projectId === fresh.id)
+          .filter((d) => d.projectId === fresh.id && !isDeletedDoc(d))
           .map((d) => ({
             id: d.id, code: d.code, title: d.title,
             isOverview: d.isOverview === true,
+            hasImpl: Boolean(d.implContent),
             status: d.status, version: d.version, updatedAt: d.updatedAt
           }));
         return {
@@ -1399,7 +1429,9 @@ function createService(options) {
         findOr404(store.projects, args.projectId, "项目");
         let level = 1, cursor = null;
         if (args.parentId) {
-          cursor = findOr404(store.docs, args.parentId, "父文档");
+          cursor = store.docs.find((d) => d.id === Number(args.parentId)) || null;
+          if (!cursor) fail(`未找到父文档：${args.parentId}`, 404);
+          if (isDeletedDoc(cursor)) fail("父文档在垃圾箱中，请先恢复", 409);
           level = 2;
         }
         const doc = {
@@ -1409,8 +1441,10 @@ function createService(options) {
           title,
           isOverview: false,
           content: String(args.content ?? ""),
+          implContent: String(args.implContent ?? ""),
           relatedModuleId: args.relatedModuleId ? Number(args.relatedModuleId) : null,
           relatedRequirementId: args.relatedRequirementId ? Number(args.relatedRequirementId) : null,
+          deletedAt: null,
           status: pick(args.status, DOC_STATUSES, "draft"),
           sort: 0, createdAt: nowIso(), updatedAt: nowIso(), version: 1
         };
@@ -1425,16 +1459,18 @@ function createService(options) {
     },
     async docUpdate(args) {
       return withStore(file, (store) => {
-        const doc = findOr404(store.docs, args.id, "文档");
+        const doc = findActiveDoc(store, args.id);
         const patch = args.patch || {};
         const contentChanged = patch.content !== undefined && patch.content !== doc.content;
+        const implChanged = patch.implContent !== undefined && String(patch.implContent ?? "") !== String(doc.implContent ?? "");
         const titleChanged = patch.title !== undefined && cleanText(patch.title, 255) !== doc.title;
         if (titleChanged) doc.title = cleanText(patch.title, 255) || doc.title;
         if (contentChanged) doc.content = String(patch.content ?? "");
+        if (implChanged) doc.implContent = String(patch.implContent ?? "");
         if (patch.status !== undefined) doc.status = pick(patch.status, DOC_STATUSES, doc.status);
         if (patch.relatedModuleId !== undefined) doc.relatedModuleId = patch.relatedModuleId ? Number(patch.relatedModuleId) : null;
         if (patch.relatedRequirementId !== undefined) doc.relatedRequirementId = patch.relatedRequirementId ? Number(patch.relatedRequirementId) : null;
-        if (contentChanged || titleChanged) {
+        if (contentChanged || implChanged || titleChanged) {
           pushDocRevision(store, doc);
         }
         doc.updatedAt = nowIso();
@@ -1444,22 +1480,82 @@ function createService(options) {
     },
     async docDelete(args) {
       return withStore(file, (store) => {
+        const doc = findActiveDoc(store, args.id);
+        if (doc.isOverview) fail("项目概览文档固定存在，不能删除", 409);
+        const ids = collectDocIds(store, doc.id);
+        const deletedAt = nowIso();
+        const removed = [];
+        for (const item of store.docs) {
+          if (!ids.includes(item.id) || isDeletedDoc(item)) continue;
+          item.deletedAt = deletedAt;
+          removed.push(item.id);
+        }
+        logActivity(store, {
+          projectId: doc.projectId, userId: settings.defaultUserId,
+          entity: "doc", entityId: doc.id, action: "delete",
+          summary: `文档 ${doc.code}「${doc.title}」移入垃圾箱${removed.length > 1 ? `（连同 ${removed.length - 1} 篇子文档）` : ""}`
+        });
+        return { removed, deletedAt };
+      });
+    },
+    async docRestore(args) {
+      return withStore(file, (store) => {
+        const doc = findOr404(store.docs, args.id, "文档");
+        if (!isDeletedDoc(doc)) fail("文档不在垃圾箱中", 409);
+        const deletedAt = doc.deletedAt;
+        const restored = [];
+        const restoreOne = (d) => {
+          if (!isDeletedDoc(d)) return;
+          d.deletedAt = null;
+          restored.push(d.id);
+        };
+        // 恢复父链：祖先仍在垃圾箱时一并恢复，避免恢复出的文档藏在已删除父文档下面
+        let cur = doc;
+        const guard = new Set();
+        while (cur && !guard.has(cur.id)) {
+          guard.add(cur.id);
+          restoreOne(cur);
+          cur = cur.parentId ? (store.docs.find((d) => d.id === cur.parentId) || null) : null;
+        }
+        // 连同同批移入垃圾箱的子文档一起恢复；更早单独删除的子文档仍留在垃圾箱
+        const stack = store.docs.filter((d) => d.parentId === doc.id && d.deletedAt === deletedAt);
+        while (stack.length) {
+          const child = stack.shift();
+          restoreOne(child);
+          for (const grand of store.docs) {
+            if (grand.parentId === child.id && grand.deletedAt === deletedAt) stack.push(grand);
+          }
+        }
+        logActivity(store, {
+          projectId: doc.projectId, userId: settings.defaultUserId,
+          entity: "doc", entityId: doc.id, action: "restore",
+          summary: `文档 ${doc.code}「${doc.title}」从垃圾箱恢复`
+        });
+        return { doc, restored };
+      });
+    },
+    async docPurge(args) {
+      return withStore(file, (store) => {
         const doc = findOr404(store.docs, args.id, "文档");
         if (doc.isOverview) fail("项目概览文档固定存在，不能删除", 409);
-        const collectIds = (id, acc) => {
-          acc.push(id);
-          store.docs.filter((d) => d.parentId === id).forEach((child) => collectIds(child.id, acc));
-          return acc;
-        };
-        const removed = collectIds(doc.id, []);
-        store.docs = store.docs.filter((d) => !removed.includes(d.id));
-        store.docRevisions = store.docRevisions.filter((r) => !removed.includes(r.docId));
-        return { removed };
+        if (!isDeletedDoc(doc)) fail("只能彻底删除垃圾箱中的文档，请先移入垃圾箱", 409);
+        const ids = collectDocIds(store, doc.id);
+        if (store.docs.some((d) => ids.includes(d.id) && !isDeletedDoc(d))) {
+          fail("该文档下还有未删除的子文档，请先处理", 409);
+        }
+        store.docs = store.docs.filter((d) => !ids.includes(d.id));
+        store.docRevisions = store.docRevisions.filter((r) => !ids.includes(r.docId));
+        logActivity(store, {
+          projectId: doc.projectId, userId: settings.defaultUserId,
+          entity: "doc", entityId: doc.id, action: "purge",
+          summary: `彻底删除文档 ${doc.code}「${doc.title}」${ids.length > 1 ? `（连同 ${ids.length - 1} 篇子文档）` : ""}`
+        });
+        return { removed: ids };
       });
     },
     async docRevisions(args) {
       return withStore(file, (store) => {
-        const doc = findOr404(store.docs, args.id, "文档");
+        const doc = findActiveDoc(store, args.id);
         return {
           doc,
           revisions: store.docRevisions
@@ -1470,13 +1566,14 @@ function createService(options) {
     },
     async docRollback(args) {
       return withStore(file, (store) => {
-        const doc = findOr404(store.docs, args.id, "文档");
+        const doc = findActiveDoc(store, args.id);
         const revision = store.docRevisions.find(
           (r) => r.docId === doc.id && r.revision === Number(args.revision)
         );
         if (!revision) fail("未找到该版本", 404);
         doc.title = revision.title;
         doc.content = revision.content;
+        doc.implContent = revision.implContent ?? "";
         pushDocRevision(store, doc);
         doc.updatedAt = nowIso();
         doc.version += 1;
@@ -2319,37 +2416,8 @@ function createService(options) {
       });
     },
 
-    // ---- 会话记录（项目 ↔ DSH 会话关联；模式与要求清单随纪要保存） ----
-    // 列出某个 DSH 工作区下的最近会话（按 cwd 匹配；sessionQuery 为可选服务）
-    async workspaceSessions(args) {
-      const wsName = cleanText(args.dshWorkspaceName, 120);
-      if (!sessionQuery || typeof sessionQuery.listSessions !== "function") {
-        return { available: false, sessions: [], hint: "会话查询服务不可用（sessionQuery 未加载）" };
-      }
-      const reg = await dshWorkspaceList();
-      const ws = reg.workspaces.find((w) => w.title === wsName);
-      if (!ws) return { available: true, workspace: null, sessions: [], hint: `DSH 工作区「${wsName}」不存在` };
-      let entries = [];
-      try {
-        entries = await sessionQuery.listSessions();
-      } catch (error) {
-        return { available: true, workspace: { title: ws.title, path: ws.path }, sessions: [], hint: `读取会话失败：${error instanceof Error ? error.message : String(error)}` };
-      }
-      const norm = (p) => String(p || "").replace(/\//g, "\\").toLowerCase();
-      const base = norm(ws.path);
-      const sessions = entries
-        .filter((e) => e && typeof e.cwd === "string")
-        .filter((e) => { const c = norm(e.cwd); return c === base || c.startsWith(base + "\\"); })
-        .map((e) => ({
-          id: String(e.id),
-          title: String(e.title || e.label || e.id),
-          createdAt: e.createdAt || null,
-          cwd: e.cwd
-        }))
-        .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
-        .slice(0, 30);
-      return { available: true, workspace: { title: ws.title, path: ws.path }, sessions };
-    },
+    // ---- 会话记录（项目 ↔ 工作台发起的 DSH 会话关联；模式与要求清单随纪要保存） ----
+    // 只有工作台「发起会话」（sessionStart）会创建会话记录；不查询工作区会话清单，也不自动关联 agent 中直接发起的会话。
     // 发起会话（通用）：在项目绑定的本机工作区新建 DSH 会话并登记；按 kind 生成对应提示词，由客户端跳到会话后预填进输入框
     async sessionStart(args) {
       const projectId = Number(args.projectId);
@@ -2383,6 +2451,7 @@ function createService(options) {
           const seenIds = new Set();
           for (const code of docCodes) {
             const found = store.docs.find((d) => d.projectId === projectId
+              && !isDeletedDoc(d)
               && (d.code === code || (code === "OVERVIEW" && d.isOverview))) || null;
             if (!found) { missing.push(code); continue; }
             if (!seenIds.has(found.id)) { seenIds.add(found.id); docTargets.push(found); }
@@ -2408,8 +2477,6 @@ function createService(options) {
       }
       const labelMap = { execute: "执行会话", review: "审核会话", "review-sessions": "审核会话", doc: "文档会话", "docs-init": "文档生成会话", task: "任务沟通会话", custom: "新会话" };
       const label = labelMap[kind];
-      const modeMap = { execute: "fix", review: "fix", "review-sessions": "fix", doc: "design", "docs-init": "design", task: "design" };
-      let mode = pick(args.mode, MODES, kind === "custom" ? null : modeMap[kind]);
       let title;
       if (kind === "execute") title = `执行会话 · ${taskCode || project.code}`;
       else if (kind === "review") title = `审核会话 · ${reviewCode || taskCode || project.code}`;
@@ -2484,14 +2551,14 @@ function createService(options) {
           if (reviewCode) refs.push(reviewCode);
           record = {
             id: nextId(store), projectId: prj.id, sessionId, title, deviceName: settings.deviceName,
-            summary, decisions: "", outputs: "", refs, mode, expectations: [], reviewRefs: [],
+            summary, decisions: "", outputs: "", refs, expectations: [], reviewRefs: [],
             linkedBy: settings.defaultUserId, linkedAt: nowIso(), updatedAt: nowIso()
           };
           store.projectSessions.push(record);
         } else {
           if (!record.title || record.title === sessionId.slice(0, 24)) record.title = title;
           if (!record.summary || record.summary.startsWith("（会话开始时记录模式")) record.summary = summary;
-          record.mode = record.mode || mode;
+          delete record.mode;
           record.updatedAt = nowIso();
         }
         if (kind === "execute" && taskCode) {
@@ -2518,12 +2585,12 @@ function createService(options) {
         });
         return {
           available: true, sessionId, cwd, workspace: wsName, kind,
-          title: record.title, mode: record.mode, prompt: promptText, composer, playbook,
+          title: record.title, prompt: promptText, composer, playbook,
           hint: "会话已创建，将在会话输入框预填文件引用 chip + 短提示词"
         };
       });
     },
-    // 关联会话到项目：手动（工作台）或 agent 工具共用；同一会话重复关联即更新纪要
+    // 补充会话纪要：只更新从工作台发起且已登记的会话（sessionStart 创建）；不在 agent 中直接发起的会话、不新建记录
     async sessionLink(args) {
       const projectId = Number(args.projectId);
       if (!projectId) fail("缺少项目", 422);
@@ -2532,8 +2599,12 @@ function createService(options) {
       return withStore(file, (store) => {
         const project = findOr404(store.projects, projectId, "项目");
         let sessionId = cleanText(args.sessionId, 120);
-        if (!sessionId) fail("缺少会话 id（无法定位当前会话时请从工作台手动关联）", 422);
+        if (!sessionId) fail("缺少会话 id（无法定位当前会话）", 422);
         if (!Array.isArray(store.projectSessions)) store.projectSessions = [];
+        const existing = store.projectSessions.find((s) => s.projectId === project.id && s.sessionId === sessionId);
+        if (!existing) {
+          fail("该会话不是从工作台发起的，不关联到项目（只有从工作台发起的会话才登记纪要）", 409);
+        }
         const refs = parseRefs(summary, args.decisions, args.outputs);
         const expectations = (Array.isArray(args.expectations) ? args.expectations : String(args.expectations || "").split(/\r?\n/))
           .map((x) => cleanText(x, 500)).filter(Boolean).slice(0, 50);
@@ -2546,71 +2617,22 @@ function createService(options) {
           decisions: String(args.decisions ?? "").slice(0, 2000),
           outputs: String(args.outputs ?? "").slice(0, 2000),
           refs,
-          mode: pick(args.mode, MODES, null),
           expectations,
           reviewRefs: [],
           linkedBy: settings.defaultUserId,
           linkedAt: nowIso(),
           updatedAt: nowIso()
         };
-        const existing = store.projectSessions.find((s) => s.projectId === project.id && s.sessionId === sessionId);
-        if (existing) {
-          const keep = { linkedAt: existing.linkedAt, reviewRefs: existing.reviewRefs || [] };
-          Object.assign(existing, record, keep);
-          if (!record.mode) existing.mode = existing.mode || null;
-          logActivity(store, {
-            projectId: project.id, userId: settings.defaultUserId,
-            entity: "session", entityId: existing.id || 0, action: "update",
-            summary: `更新会话纪要「${record.title}」${record.mode ? `（模式：${record.mode === "design" ? "设计" : "修复"}）` : ""}`
-          });
-          return { session: existing, created: false };
-        }
-        record.id = nextId(store);
-        store.projectSessions.push(record);
+        // 保留登记时的工作台链接信息（linkedAt / reviewRefs）
+        const keep = { linkedAt: existing.linkedAt, reviewRefs: existing.reviewRefs || [] };
+        Object.assign(existing, record, keep);
+        delete existing.mode;
         logActivity(store, {
           projectId: project.id, userId: settings.defaultUserId,
-          entity: "session", entityId: record.id, action: "link",
-          summary: `关联会话「${record.title}」到项目 ${project.code}${record.mode ? `（模式：${record.mode === "design" ? "设计" : "修复"}）` : ""}`
+          entity: "session", entityId: existing.id || 0, action: "update",
+          summary: `更新会话纪要「${record.title}」`
         });
-        return { session: record, created: true };
-      });
-    },
-    // 记录 / 切换会话模式（design / fix）；未关联的会话自动建一条记录
-    async sessionMode(args) {
-      const sessionId = cleanText(args.sessionId, 120);
-      const projectId = Number(args.projectId);
-      const mode = pick(args.mode, MODES, null);
-      if (!sessionId || !projectId || !mode) fail("缺少会话、项目或模式", 422);
-      return withStore(file, (store) => {
-        findOr404(store.projects, projectId, "项目");
-        if (!Array.isArray(store.projectSessions)) store.projectSessions = [];
-        let record = store.projectSessions.find((s) => s.projectId === projectId && s.sessionId === sessionId);
-        const createdNow = !record;
-        if (!record) {
-          record = {
-            id: nextId(store), projectId, sessionId,
-            title: cleanText(args.title, 120) || sessionId.slice(0, 24),
-            deviceName: settings.deviceName,
-            summary: "（会话开始时记录模式，收尾时请用 pm_link_session 补充纪要）",
-            decisions: "", outputs: "", refs: [], mode, expectations: [], reviewRefs: [],
-            linkedBy: settings.defaultUserId, linkedAt: nowIso(), updatedAt: nowIso()
-          };
-          store.projectSessions.push(record);
-        }
-        const before = record.mode;
-        const changed = createdNow || record.mode !== mode;
-        record.mode = mode;
-        record.updatedAt = nowIso();
-        if (changed) {
-          logActivity(store, {
-            projectId, userId: settings.defaultUserId,
-            entity: "session", entityId: record.id, action: createdNow ? "link" : "mode",
-            summary: createdNow
-              ? `记录会话「${record.title}」模式：${mode === "design" ? "设计" : "修复"}`
-              : `会话「${record.title}」模式：${before ? (before === "design" ? "设计" : "修复") : "未记录"} → ${mode === "design" ? "设计" : "修复"}`
-          });
-        }
-        return { session: record, changed, created: createdNow };
+        return { session: existing, created: false };
       });
     },
     async sessionUnlink(args) {
@@ -2704,7 +2726,7 @@ function createService(options) {
         available: true, sessionId, count: messages.length,
         truncated: messages.length >= maxMessages || chars >= maxChars,
         messages,
-        linked: linked ? { title: linked.title, summary: linked.summary, decisions: linked.decisions, outputs: linked.outputs, expectations: linked.expectations || [], mode: linked.mode } : null,
+        linked: linked ? { title: linked.title, summary: linked.summary, decisions: linked.decisions, outputs: linked.outputs, expectations: linked.expectations || [] } : null,
         hint: "用户消息是要求的来源，助手消息是其承诺 / 决策的补充；无法读取的会话请在报告中显式列出"
       };
     },
@@ -2756,19 +2778,7 @@ function createService(options) {
         };
         store.reviews.push(review);
         if (task) task.lastReviewId = review.id;
-        // 按会话审核：未关联的会话自动关联，保证可追溯
-        if (type === "sessions") {
-          for (const sid of sessionIds) {
-            if (store.projectSessions.some((s) => s.projectId === projectId && s.sessionId === sid)) continue;
-            store.projectSessions.push({
-              id: nextId(store), projectId, sessionId: sid,
-              title: sid.slice(0, 24), deviceName: settings.deviceName,
-              summary: "（审核时自动关联，纪要待补充）", decisions: "", outputs: "", refs: [],
-              mode: review.mode, expectations: [], reviewRefs: [],
-              linkedBy: settings.defaultUserId, linkedAt: nowIso(), updatedAt: nowIso()
-            });
-          }
-        }
+        // 按会话审核不补建会话记录：会话纪要只登记从工作台发起的会话，未登记的 id 仅作为审核依据保留在审核记录里
         logActivity(store, {
           projectId, userId: settings.defaultUserId,
           entity: "review", entityId: review.id, action: "start",
@@ -3010,23 +3020,10 @@ function createService(options) {
       return readStore(file, (store) => store.projects.find((p) => p.code === wanted) || null);
     },
 
-    // 当前会话定位：exec.agent.id → 否则该项目（或当前工作区）绑定工作区下的最近会话
-    async currentSession(exec, projectId) {
+    // 当前会话定位：只用 exec.agent.id（当前执行会话），不再从工作区最近会话里猜
+    async currentSession(exec) {
       const sessionId = resolveSessionIdFromExec(exec);
-      if (sessionId) return { sessionId, resolvedBy: "exec" };
-      const cwd = await resolveCwdFromExec(exec);
-      const cwdWs = cwd ? await matchWorkspaceByPath(cwd) : null;
-      const located = await service.locate({ cwd: cwd || undefined });
-      const binding = (located.bindings || []).find((b) =>
-        (cwdWs && b.dshWorkspaceName === cwdWs.title) || (projectId && b.projectId === Number(projectId))
-      ) || null;
-      if (binding) {
-        const recent = await service.workspaceSessions({ dshWorkspaceName: binding.dshWorkspaceName });
-        if (recent.available && recent.sessions.length) {
-          return { sessionId: recent.sessions[0].id, resolvedBy: "latest-in-workspace" };
-        }
-      }
-      return { sessionId: null, resolvedBy: null };
+      return { sessionId, resolvedBy: sessionId ? "exec" : null };
     },
 
     async dshWorkspaces() {
@@ -3053,6 +3050,8 @@ function createRpc(service) {
       case "doc.create": return service.docCreate(args);
       case "doc.update": return service.docUpdate(args);
       case "doc.delete": return service.docDelete(args);
+      case "doc.restore": return service.docRestore(args);
+      case "doc.purge": return service.docPurge(args);
       case "doc.revisions": return service.docRevisions(args);
       case "doc.rollback": return service.docRollback(args);
       case "doc.referenceList": return service.docReferenceList(args);
@@ -3067,11 +3066,8 @@ function createRpc(service) {
       case "task.answer.dispatch": return service.taskAnswerDispatch(args);
       case "locate": return service.locate(args);
       case "dsh.workspace.list": return service.dshWorkspaces();
-      case "workspace.sessions": return service.workspaceSessions(args);
-      case "session.link": return service.sessionLink(args);
       case "session.unlink": return service.sessionUnlink(args);
       case "session.unlinkMany": return service.sessionUnlinkMany(args);
-      case "session.mode": return service.sessionMode(args);
       case "session.start": return service.sessionStart(args);
       case "session.read": return service.sessionRead(args);
       case "review.start": return service.reviewStart(args);
@@ -3088,7 +3084,7 @@ function createRpc(service) {
 const PROMPT_SECTION_TEXT = [
   "项目工作台（dsh-project-sync）：当前工作区若已绑定项目，开始工作前先调用 pm_get_context（含文档清单、主任务 / 子任务与进度汇总、可开工 / 被阻塞任务、未关闭审核）。",
   "可用技能（按需自动加载）：pm-task（创建任务）· pm-subtask（按需创建子任务）· pm-doc（文档撰写）· pm-execute（执行任务）· pm-review-diff（审核未提交代码）· pm-review-sessions（按会话记录审核）。",
-  "规则：每个项目固定有一篇概览文档（保持简短：简介 / 规则 / 文档索引），其他文档没有分类、格式自由；没有需求 / 模块 / 阶段；任务创建以沟通为主，由 agent 经 pm_create_task 落库（只写标题 + 说明，不选流程），执行 / 审核按需发起；大任务由 agent 在任务沟通或执行会话中按需提出子任务拆分并用 pm_create_subtasks 落库，子任务直接生效并可执行（不单独显示在任务列表；列表与其他任务同款行布局，含子任务的行内带「含子任务」标识，点击展开进度看板与子任务列表，主任务状态与平均推进由子任务汇总；顶部可按全部 / 普通任务 / 存在子任务筛选）；任务完成须由用户在工作台点「完成」确认（agent 不得置 done）；文档正文由 agent 沟通后总结并通过 pm_update_doc 写入（新文档也由 agent 经 pm_update_doc 新建）；审核会话必须新建、不得续用任务会话；审核先 pm_review_start 落库再分析；用户消息里的 [[DOC-xxx]] 是项目工作台文档引用（不是工作区文件路径），用 pm_get_doc(code) 按需读取当前正文。"
+  "规则：每个项目固定有一篇概览文档（保持简短：简介 / 规则 / 文档索引），其他文档没有分类、格式自由，分两种形态：业务规则型主题文档可用双文本——content 是业务正文（默认阅读），可选的 implContent 是实现链路附卷（AI / 开发按需读，pm_get_doc(code, withImpl: true)）；规范 / 维护 / 纯 AI 索引类文档保持单文本。业务正文不写类名、方法名、表名、接口路径与源码索引，只讲角色、规则、计算（含算例）、边界与待确认；链路附卷写入口 / 调用链 / 表 / 源码索引与实现风险，不抄业务规则。没有需求 / 模块 / 阶段；任务创建以沟通为主，由 agent 经 pm_create_task 落库（只写标题 + 说明，不选流程），执行 / 审核按需发起；大任务由 agent 在任务沟通或执行会话中按需提出子任务拆分并用 pm_create_subtasks 落库，子任务直接生效并可执行（不单独显示在任务列表；列表与其他任务同款行布局，含子任务的行内带「含子任务」标识，点击展开进度看板与子任务列表，主任务状态与平均推进由子任务汇总；顶部可按全部 / 普通任务 / 存在子任务筛选）；任务完成须由用户在工作台点「完成」确认（agent 不得置 done）；文档正文由 agent 沟通后总结并通过 pm_update_doc 写入（新文档也由 agent 经 pm_update_doc 新建）；审核会话必须新建、不得续用任务会话；审核先 pm_review_start 落库再分析；用户消息里的 [[DOC-xxx]] 是项目工作台文档引用（不是工作区文件路径），用 pm_get_doc(code) 按需读取当前正文。会话纪要只登记从工作台发起的会话（发起时已预填对应会话文档）；直接在 agent 中发起的会话不关联、不要补登记（pm_link_session 会自动跳过），不需要查询工作区的会话记录。"
 ].join("\n");
 
 const SKILLS = [
@@ -3109,7 +3105,7 @@ const SKILLS = [
       "4. 向用户确认清单后调用 `pm_create_task` 落库（可一次多条）；汇报任务编号。",
       "5. 如任务需要拆成子任务：在当前会话里向用户说明子任务、依赖顺序与冲突点，用户确认后按 pm-subtask 调用 `pm_create_subtasks(parentCode, items, note?)` 落库；子任务直接生效、可按依赖执行，不单独显示在任务列表，收在主任务行内「含子任务」标识的展开面板（进度看板 + 子任务列表）。不要另起会话，也不要重复创建同一主任务的子任务。",
       "6. 不在这个会话里开始执行任务；需要执行时由用户在任务页点「执行」新建执行会话。",
-      "7. 收尾：`pm_link_session(mode: design, summary, decisions, outputs)`。",
+      "7. 收尾：`pm_link_session(summary, decisions, outputs)`（仅更新从工作台发起的会话纪要；直接在 agent 中发起的会话自动跳过）。",
       "",
       "## 规则",
       "- 创建任务只填标题与说明：不问优先级、负责人、工时，也不在创建时选执行 / 审核 / 子任务流程。",
@@ -3134,7 +3130,7 @@ const SKILLS = [
       "4. 调用 `pm_create_subtasks(parentCode, items, note?)` 一次落库：items 每行「标题 | 说明 | 依赖子任务标题」或对象数组 {title, detail, dependsOn, priority, estHours}。子任务直接生效、可按依赖领取；同一主任务只保留一批子任务，成功创建后不要重复调用。",
       "5. 汇报创建的子任务编号与依赖顺序；不替用户把子任务置 done（完成由用户在子任务行点「完成」确认）。需要执行某个可开工子任务时，由用户点「执行」或另起执行会话。",
       "6. 如主任务已有子任务，需要调整时直接操作现有子任务（认领 / 更新 / 删除），不要重复创建整批。",
-      "7. 收尾：`pm_link_session(mode: design, summary, decisions, outputs)`。",
+      "7. 收尾：`pm_link_session(summary, decisions, outputs)`（仅更新从工作台发起的会话纪要；直接在 agent 中发起的会话自动跳过）。",
       "",
       "## 规则",
       "- 子任务在当前会话中提出并落库，不新建专门会话；子任务创建后直接生效，主任务的状态 / 进度（平均推进）由子任务实时汇总。",
@@ -3144,7 +3140,7 @@ const SKILLS = [
   },
   {
     name: "pm-doc",
-    description: "项目工作台·文档撰写：与用户沟通澄清要点后，由 agent 总结成 Markdown 并用 pm_update_doc 写入（自动留版）；一次可沟通一篇或多篇目标文档。项目固定一篇概览文档保持简短（简介 / 规则 / 文档索引），细节放到其他文档；文档没有分类。",
+    description: "项目工作台·文档撰写：与用户沟通澄清要点后，由 agent 总结成 Markdown 并用 pm_update_doc 写入（自动留版）；一次可沟通一篇或多篇目标文档。项目固定一篇概览文档保持简短（简介 / 规则 / 文档索引），细节放到其他文档；文档没有分类，业务规则型主题文档可用双文本（业务正文 content + 实现链路附卷 implContent），规范 / 维护 / AI 索引类保持单文本。",
     whenToUse: "用户要写 / 改项目工作台里的一篇或多篇文档正文（概览文档或任意 DOC-xxx），或说「初始化项目介绍」「一起更新 DOC-xxx 和 DOC-yyy」。",
     source: "runtime",
     content: [
@@ -3154,18 +3150,28 @@ const SKILLS = [
       "范围：提示词中列出的每篇目标文档（可能一篇或多篇）；多篇时逐篇读取、逐篇写入并汇报。",
       "",
       "## 步骤",
-      "1. `pm_get_context` 与 `pm_get_doc(code)`：读文档清单；对提示词列出的每篇目标文档逐篇读取当前正文（含版本），确认目标文档编号（概览文档可用 `overview`）。",
+      "1. `pm_get_context` 与 `pm_get_doc(code)`：读文档清单；对提示词列出的每篇目标文档逐篇读取当前正文（含版本与 `hasImpl`），确认目标文档编号（概览文档可用 `overview`）。",
       "2. 明确范围：只更新提示词列出的目标文档（一篇或多篇），**不要**额外创建任务、子任务或模块，也不要擅自改动未列出的文档；多篇之间需要联动时先向用户确认。",
-      "3. 概览文档（`overview`，项目固定一篇）保持简短：项目简介、项目整体规则、文档索引（其他文档名称 + 用途 / 读者）；具体流程、规则、细节放进对应文档，不要堆进概览。",
-      "4. 其他文档格式随项目自由决定，没有固定章节，也没有分类；可以给人看也可以给 AI 看。需要新文档时用 `pm_update_doc(code: \"new\", title, content)` 新建（工作台不提供新建文档按钮）。",
-      "5. 写入：对每篇需要修改的目标文档逐一调用 `pm_update_doc(code, content)` 整篇替换（或 `append` 追加），自动留版；可同时更新 `title / status`。某篇确认无需改动时明确说明，不要为凑数而重写。",
-      "6. 向用户逐篇汇报改了哪些内容与版本号；仍不确定的信息标「待确认」并继续提问。",
-      "7. 收尾：`pm_link_session(mode: design, summary, decisions, outputs)`。",
+      "3. 先判断每篇的文档形态，不强制双文本：",
+      "   - **双文本**（业务规则型主题文档，如营销规则、订单与支付规则）：`content` 写业务正文，`implContent` 写实现链路附卷。",
+      "   - **单文本**（后端开发规范、部署、排查 / 维护 SOP、仓库地图 / 架构地图这类 AI 索引或开发参考）：只写 `content`，不要为凑格式拆附卷。",
+      "   - **概览文档**（`overview`，项目固定一篇）始终单文本并保持简短：项目简介、项目整体规则、文档索引（其他文档名称 + 用途 / 读者 + 形态：双文本 / 单文本）；细节放进对应子文档，不要堆进概览。",
+      "   - 判断标准：不看代码的人（产品 / 运营 / 测试）要拿它拍板、验收吗？要 → 业务正文必须独立成立；改代码 / 排查还需要“从哪下手”吗？需要 → 才加实现链路附卷。",
+      "4. 双文本的收录边界（必须遵守）：",
+      "   - **业务正文 content**：读者是产品 / 运营 / 测试 / 业务开发。写清业务对象、角色与权限、配置规则、**计算公式（含数字算例）**、门槛 / 上限 / 叠加顺序、状态与时间 / 生命周期、回退与例外、业务待确认。**不写**类名、方法名、表名、接口路径、源码字段名与源码索引；用业务术语（“折扣券 9 折”，不是 `discountRate`）。",
+      "   - **实现链路 implContent**：读者是 AI / 开发 / 排查。写代码入口、调用链、接口、类、表 / 字段、事务 / 锁 / 异步 / 定时任务、源码索引、实现风险（并发、幂等、权限、精度）。不重复抄业务规则全文，需要时写“口径见业务正文 §x”。",
+      "   - 业务口径与代码实现不一致时：业务正文写已确认口径，不确定的标「待确认」；实现链路写当前实现与差异；不要把“现在代码怎么做”写成业务规则。",
+      "5. 写入：对每篇需要修改的目标文档逐一调用 `pm_update_doc(code, ...)`：`content` / `append` 改业务正文，`implContent` / `implAppend` 改实现链路附卷（不传不改；`implContent: \"\"` 清空附卷，文档回到单文本）。自动留版，两个正文同版保存；可同时更新 `title / status`。某篇确认无需改动时明确说明，不要为凑数重写。",
+      "6. 读取与新建：默认 `pm_get_doc(code)` 只返回业务正文，需要实现链路时再传 `withImpl: true`；清单里的 `hasImpl` 表示是否有附卷。需要新文档时用 `pm_update_doc(code: \"new\", title, content, implContent?)` 新建（工作台不提供新建文档按钮）。",
+      "7. 向用户逐篇汇报改了哪些内容（写清改的是业务正文还是实现链路）与版本号；仍不确定的信息标「待确认」并继续提问。",
+      "8. 收尾：`pm_link_session(summary, decisions, outputs)`（仅更新从工作台发起的会话纪要；直接在 agent 中发起的会话自动跳过）。",
       "",
       "## 规则",
       "- 多篇文档会话：以提示词列出的文档为全部范围，逐篇读取、写入并留版，不漏写，也不把内容写到范围之外的文档。",
       "- 不编造事实；信息不足先提问，写入前可先给提纲让用户确认。",
       "- 正文写入必须走 `pm_update_doc`（留版），不要只把正文贴在聊天里。",
+      "- 双文本不是所有文档的格式：规范 / 维护 / AI 索引类保持单文本，不要擅自给单文本文档添加附卷。",
+      "- 实现变了但业务规则不变：只改 `implContent`；业务规则变了：同步核对 `implContent` 是否需要跟着改。",
       "- 用户要从工作区生成整套项目文档（概览 + 多个子文档）时，按 `playbooks/docs-init.md` 的流程执行。",
       "- 不要在文档会话里调用创建任务 / 子任务工具。"
     ].join("\n")
@@ -3180,7 +3186,7 @@ const SKILLS = [
       "",
       "## 步骤",
       "1. `pm_get_context`（续作指定任务时传 `taskCode`，读取该任务完整 `responses`）：看 readyTasks（依赖已满足、可开工的主任务或子任务）、blockedTasks 与用户已提交的选择 / 补充数据；确定要做的任务（用户指定优先）。",
-      "2. 读上下文：任务说明、最近结果（handoff）与 `responses`、概览规则（`pm_get_doc(code: \"overview\")`）及其他相关文档（按需读取）。",
+      "2. 读上下文：任务说明、最近结果（handoff）与 `responses`、概览规则（`pm_get_doc(code: \"overview\")`）及其他相关文档（按需读取）。文档默认只返回业务正文；需要定位代码 / 改实现时再 `pm_get_doc(code, withImpl: true)` 读实现链路附卷。",
       "3. `pm_update_task(code, claim: true)` 认领；被依赖阻塞的主任务/子任务、或包含子任务的主任务会被工具拒绝——不要强行领取，改为认领可开工的子任务。",
       "4. 按任务要求实现；进度用 `pm_update_task(progress)` 更新。如发现任务其实很大需要拆成子任务：停下当前执行，在会话里说明原因并给出子任务拆分建议（子任务 / 依赖顺序 / 冲突）；用户确认后按 pm-subtask 调用 `pm_create_subtasks` 落库。子任务直接生效、可按依赖执行，不单独显示在任务列表（收在主任务行「含子任务」标识的展开面板）；不要继续按原任务执行，也不要自行开始子任务。",
       "5. 写结果：`pm_handoff` 或 `pm_update_task(handoff)`，用简短的「结果卡」——无内容的段省略，结论一句话，要点 ≤5 条（不贴大段日志）：",
@@ -3198,13 +3204,13 @@ const SKILLS = [
       "   ```",
       "   单选写「待选择」，多选写「待选择（可多选）」；有「待选择 / 待提供」时状态写「待处理」并停下，等用户在工作台任务详情作答；`pm_get_context(taskCode)` 的 `responses` 会带回答案，再按答案继续。",
       "6. 完成后 `pm_update_task(status: review)` 标记待审核并停止。状态「完成」只表示你认为做完，任务完成仍由用户点「完成」确认；**不要**在同一会话里发起审核——用户会在任务页点「审核」新建独立审核会话。",
-      "7. 收尾：`pm_link_session(mode: fix, summary, decisions, outputs)`。",
+      "7. 收尾：`pm_link_session(summary, decisions, outputs)`（仅更新从工作台发起的会话纪要；直接在 agent 中发起的会话自动跳过）。",
       "",
       "## 规则",
       "- 不得自行把任务置 done（done 由用户在审核 / 验收确认）。",
       "- 执行会话不写审核报告；审核必须由新的审核会话完成。",
       "- 子任务只在当前会话中提出、经用户确认后通过 `pm_create_subtasks` 创建并直接生效；不另起会话，同一主任务不要重复创建子任务。主任务状态与进度由子任务自动汇总，不能直接认领或手改。",
-      "- 其他文档按需读取，不要一次性通读全部文档。"
+      "- 其他文档按需读取，不要一次性通读全部文档；先读业务正文，动代码时再读实现链路附卷。"
     ].join("\n")
   },
   {
@@ -3439,7 +3445,10 @@ function registerTools(ctx, service) {
     if (c.toLowerCase() === "overview") return bundle.docs.find((d) => d.isOverview) || null;
     return bundle.docs.find((d) => d.code === c.toUpperCase()) || null;
   };
-  const docSummary = (bundle) => bundle.docs.map((d) => ({ code: d.code, title: d.title, status: d.status, version: d.version }));
+  const docSummary = (bundle) => bundle.docs.map((d) => ({
+    code: d.code, title: d.title, status: d.status, version: d.version,
+    hasImpl: Boolean(d.implContent)
+  }));
   const projectOf = (r) => r.project;
 
   define({
@@ -3684,7 +3693,7 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_link_session",
-    description: "把当前会话作为沟通记录关联到项目并保存结构化纪要（summary 必填：讨论了什么/结论；decisions/outputs 选填；mode 记录 design/fix；expectations 是会话中确认的要求清单，按会话审核时作为依据）。正文可用 [[REQ-001]] / [[TASK-004]] / [[DOC-001]] 引用项目实体。同一会话重复调用即更新纪要。",
+    description: "补充从工作台发起的会话纪要（summary 必填：讨论了什么/结论；decisions/outputs 选填；expectations 是会话中确认的要求清单，按会话审核时作为依据）。只更新工作台登记过的会话记录（经 session.start 发起、发起时已指定会话文档）；直接在 agent 中发起的会话不关联，返回 linked:false、skipped:true，不新建记录。正文可用 [[REQ-001]] / [[TASK-004]] / [[DOC-001]] 引用项目实体。同一会话重复调用即更新纪要。",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -3694,9 +3703,8 @@ function registerTools(ctx, service) {
         summary: { type: "string", description: "会话纪要：讨论内容与结论（必填）" },
         decisions: { type: "string", description: "关键决策，可选" },
         outputs: { type: "string", description: "产出物/下一步，可选" },
-        mode: { type: "string", description: "会话模式：design（设计/规划）/ fix（修复/迭代）", enum: MODES },
         expectations: { type: "array", items: { type: "string" }, description: "会话中确认的要求清单（每条一句）" },
-        sessionId: { type: "string", description: "会话 id；默认自动取当前会话" }
+        sessionId: { type: "string", description: "会话 id；默认取当前执行会话（仅工作台发起的会话有记录）" }
       },
       required: ["summary"]
     },
@@ -3708,21 +3716,30 @@ function registerTools(ctx, service) {
       let sessionId = cleanText(args.sessionId, 120);
       let resolvedBy = sessionId ? "explicit" : null;
       if (!sessionId) {
-        const current = await service.currentSession(exec, project.id);
+        const current = await service.currentSession(exec);
         sessionId = current.sessionId;
         resolvedBy = current.resolvedBy;
       }
       if (!sessionId) {
-        return { error: "无法定位当前会话。请在对话中重试，或从工作台项目详情的「会话」页手动关联。" };
+        return { error: "无法定位当前会话（缺少执行会话 id），未保存会话纪要。" };
+      }
+      const bundle = await service.projectOpen({ id: project.id });
+      const existing = (bundle.sessions || []).find((s) => s.sessionId === sessionId);
+      if (!existing) {
+        return {
+          linked: false, skipped: true, project: project.code, sessionId, resolvedBy,
+          reason: "该会话不是从工作台发起的，不关联会话纪要（只有从工作台发起的会话才会登记）；未新建记录。",
+          hint: "无需补登记，可直接向用户汇报本次结果。"
+        };
       }
       const result = await service.sessionLink({
         projectId: project.id, sessionId,
         title: args.title, summary: args.summary, decisions: args.decisions, outputs: args.outputs,
-        mode: args.mode, expectations: args.expectations
+        expectations: args.expectations
       });
       return {
-        linked: true, created: result.created, project: project.code, sessionId, resolvedBy,
-        mode: result.session.mode, refs: result.session.refs, hint: "已保存到项目会话记录，工作台「会话」页可见。"
+        linked: true, skipped: false, created: result.created, project: project.code, sessionId, resolvedBy,
+        refs: result.session.refs, hint: "已保存到项目会话记录，工作台「会话」页可见。"
       };
     }
   });
@@ -3921,14 +3938,15 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_get_doc",
-    description: "读取项目文档。不给 code 时返回文档清单；code 为 overview 或文档编号（DOC-001）时返回正文（Markdown）与版本号。",
+    description: "读取项目文档。不给 code 时返回文档清单（含 hasImpl = 是否有实现链路附卷）；code 为 overview 或文档编号（DOC-001）时返回业务正文 content（Markdown）、hasImpl 与版本号。默认只读业务正文，不把实现链路灌进上下文；需要实现链路附卷时传 withImpl: true（只取链路可同时传 withContent: false）。",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
         projectCode: codeParam,
         code: { type: "string", description: "overview 或文档编号（DOC-001）；省略则列文档清单" },
-        withContent: { type: "boolean", description: "false 时只返回元数据，默认 true" }
+        withContent: { type: "boolean", description: "false 时不返回业务正文 content（默认 true）" },
+        withImpl: { type: "boolean", description: "true 时返回实现链路附卷 implContent（默认 false，按需读取）" }
       }
     },
     execute: async (args = {}, exec) => {
@@ -3938,25 +3956,29 @@ function registerTools(ctx, service) {
       if (!String(args.code || "").trim()) return { docs: docSummary(bundle) };
       const doc = docByCode(bundle, args.code);
       if (!doc) return { error: `未找到文档 ${args.code}`, docs: docSummary(bundle) };
-      return {
+      const out = {
         code: doc.code, title: doc.title, status: doc.status,
-        version: doc.version, updatedAt: doc.updatedAt,
-        content: args.withContent === false ? undefined : doc.content
+        version: doc.version, updatedAt: doc.updatedAt, hasImpl: Boolean(doc.implContent)
       };
+      if (args.withContent !== false) out.content = doc.content;
+      if (args.withImpl === true) out.implContent = doc.implContent || "";
+      return out;
     }
   });
 
   define({
     name: "pm_update_doc",
-    description: "更新项目文档（自动留版本）。code 为 overview 或文档编号（DOC-001）；content 整篇替换、append 追加到末尾（都不给则只改元数据）；可同时改 title/status。code 传 \"new\"（或省略）且标题非空时新建文档。",
+    description: "更新项目文档（自动留版本）。code 为 overview 或文档编号（DOC-001）。文档有两个正文：content 是业务正文（默认阅读），implContent 是可选实现链路附卷（AI / 开发按需读取）。content 整篇替换、append 追加到末尾（改业务正文）；implContent 整篇替换、implAppend 追加到末尾（改实现链路；不传不改，传空字符串清空附卷）；可同时改 title/status。code 传 \"new\"（或省略）且标题非空时新建文档。",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
         projectCode: codeParam,
         code: { type: "string", description: "overview、文档编号（DOC-001），或 new 新建文档" },
-        content: { type: "string", description: "整篇替换的 Markdown 正文" },
-        append: { type: "string", description: "追加到正文末尾的 Markdown" },
+        content: { type: "string", description: "整篇替换的 Markdown 业务正文（content）" },
+        append: { type: "string", description: "追加到业务正文末尾的 Markdown" },
+        implContent: { type: "string", description: "整篇替换的实现链路附卷 implContent（不传不改；传空字符串清空附卷）" },
+        implAppend: { type: "string", description: "追加到实现链路附卷末尾的 Markdown" },
         title: { type: "string", description: "标题（新建文档时必填）" },
         status: { type: "string", description: "draft / published", enum: DOC_STATUSES }
       }
@@ -3969,11 +3991,16 @@ function registerTools(ctx, service) {
       const wanted = cleanText(args.code, 32);
       if (!wanted || wanted.toLowerCase() === "new") {
         if (!cleanText(args.title, 255)) return { error: "新建文档需要填写 title", docs: docSummary(bundle) };
+        let createdImpl = args.implContent !== undefined ? String(args.implContent) : "";
+        if (args.implAppend !== undefined) {
+          createdImpl = createdImpl + (createdImpl.endsWith("\n") || !createdImpl ? "" : "\n") + String(args.implAppend);
+        }
         const created = await service.docCreate({
           projectId: r.project.id, title: args.title,
-          content: args.content !== undefined ? String(args.content) : String(args.append ?? ""), status: args.status
+          content: args.content !== undefined ? String(args.content) : String(args.append ?? ""),
+          implContent: createdImpl, status: args.status
         });
-        return { code: created.doc.code, title: created.doc.title, version: created.doc.version, created: true, hint: "文档已新建并留版" };
+        return { code: created.doc.code, title: created.doc.title, version: created.doc.version, created: true, hasImpl: Boolean(created.doc.implContent), hint: "文档已新建并留版" };
       }
       const doc = docByCode(bundle, args.code);
       if (!doc) return { error: `未找到文档 ${args.code}`, docs: docSummary(bundle) };
@@ -3983,10 +4010,15 @@ function registerTools(ctx, service) {
         const base = patch.content !== undefined ? patch.content : String(doc.content ?? "");
         patch.content = base + (base.endsWith("\n") || !base ? "" : "\n") + String(args.append);
       }
+      if (args.implContent !== undefined) patch.implContent = String(args.implContent);
+      if (args.implAppend !== undefined) {
+        const base = patch.implContent !== undefined ? patch.implContent : String(doc.implContent ?? "");
+        patch.implContent = base + (base.endsWith("\n") || !base ? "" : "\n") + String(args.implAppend);
+      }
       if (args.title !== undefined) patch.title = args.title;
       if (args.status !== undefined) patch.status = args.status;
       const result = await service.docUpdate({ id: doc.id, patch });
-      return { code: result.doc.code, title: result.doc.title, version: result.doc.version, updatedAt: result.doc.updatedAt, hint: "已保存并留版" };
+      return { code: result.doc.code, title: result.doc.title, version: result.doc.version, updatedAt: result.doc.updatedAt, hasImpl: Boolean(result.doc.implContent), hint: "已保存并留版" };
     }
   });
 

@@ -1,13 +1,15 @@
-# 项目工作台（dsh-project-sync）· v0.7 实现说明
+# 项目工作台（dsh-project-sync）· v0.8 实现说明
 
 ## 一、核心模型
 
 - **概览文档（isOverview）**：每个项目固定一篇，随需求增改变动，保持简短：`## 项目简介`、`## 项目规则`、`## 文档索引`（其他文档名称 + 用途 / 读者）。新建项目时自动生成模板；固定存在、不可删除。
-- **其他文档**：格式与内容随项目自由决定，无固定章节、没有分类；可给人或 AI 看。工作台不提供新建文档入口：文档由 agent 在文档会话中经 `pm_update_doc(code: "new")` 创建与维护；用户自定义文档可直接放到工作区目录。文档页展示名称 / 编号 / 状态 / 版本 / 更新时间。
+- **其他文档**：格式与内容随项目自由决定，无固定章节、没有分类；可给人或 AI 看。工作台不提供新建文档入口：文档由 agent 在文档会话中经 `pm_update_doc(code: "new")` 创建与维护；用户自定义文档可直接放到工作区目录。文档页展示名称 / 编号 / 状态 / 版本 / 更新时间。删除为软删除：移入垃圾箱并记录 `deletedAt`（连同子文档一并移入），active `docs` 列表 / `@` 引用 / `pm_get_doc` / 文档会话都不含垃圾箱文档；垃圾箱中只读预览，可恢复（保留版本历史）或彻底删除（文档与历史版本一并清除，概览不可删除 / 彻底删除）。
+- **文档双文本**：业务规则型主题文档用两个正文——`content` 是业务正文（默认阅读：业务对象、角色、公式与数字算例、边界、业务待确认），可选的 `implContent` 是实现链路附卷（AI / 开发按需读取：入口、调用链、接口 / 类 / 表、事务 / 锁 / 异步 / 定时任务、源码索引、实现风险）。没有 `implContent` 即单文本（规范 / SOP / 部署 / 排查 / 仓库地图等不强制拆附卷）。两段同编号、同版本、一起留版与回滚；不新增分类字段，双文本由 `implContent` 是否为空自然推导。
 - **主任务**：顶层任务（`parentTaskId == null`），由 agent 与用户沟通后经 `pm_create_task` 创建（只写标题 + 说明，默认 `todo`、P2；不选优先级 / 执行 / 审核 / 子任务）；完成由用户在工作台点「完成」确认（agent 不得置 done）。无子任务的主任务是普通叶子任务，按需执行 / 审核 / 完成。
 - **子任务**：主任务下的直接子任务（`parentTaskId = 主任务 id`，`level = 2`，只支持「主任务 → 子任务」两级）。由 agent 经 `pm_create_subtasks` 一次创建，直接生效，不再有拆分审批 / 待审批 / 打回字段。子任务不单独显示在任务列表；任务列表统一同款行，含子任务的行内带一枚 `含子任务 N` 标识，点击标识展开进度看板 + 子任务列表，并沿用主任务同款状态、结果卡、行内主操作、⋯ 菜单与详情抽屉。子任务进度和状态变化会实时汇总回主任务。
 - **任务字段**：`priority`、`dependsOn`、`parentTaskId`、`level`（1/2）、`handoffs`、`responses`、`sessionIds`、`reviewBlocks`、`lastReviewId` 等；不再写入 `splitStatus / splitNote / splitRejectNote / splitPending / splitUpdatedAt / splitReason / autoProgress`。
 - **审核**：`REV-xxx` 记录，对象为任务提交内容（未提交代码快照 `working-tree` 或指定会话记录 `sessions`）；结果保留在审核页。
+- **会话记录**：只登记从工作台发起的会话（`session.start` 创建并预填对应 playbook 会话文档）；直接在 agent 中发起的会话不关联。`pm_link_session` 只补充已登记会话的纪要，未登记的会话返回 `skipped` 且不新建记录。不查询工作区的会话清单，也没有手动关联入口（`workspace.sessions` / `session.link` 已移除）；会话不再记录 / 展示 `design / fix` 模式标记，`session.mode` 已移除。
 - 不再有需求 / 拆分方案 / 模块 / 阶段 / 规范独立实体；旧 v4 数据保留在 JSON 但不读写、不暴露。
 
 ## 二、子任务汇总口径
@@ -31,7 +33,9 @@
 - 文档多选沟通：文档页（阅读态 / 编辑态 / 空文档）与概览页概览文档卡的「修改 / 撰写」先打开多选弹窗（`openDocPickerModal`）：默认勾选当前文档，支持全选 / 清空、实时已选计数（至少 1 篇才能发起）；确认后 `session.start` 同时传 `docCode`（兼容）与 `docCodes`（所选顺序去重），Host 校验项目内每篇文档存在（最多 50 篇）并在会话标题、提示词里列出全部目标文档。`playbooks/doc.md` 与 pm-doc 要求逐篇读取、逐篇写入留版并逐篇汇报，不改范围之外的文档。
 - DSH 输入框 `@` 文档引用（逻辑引用）：client 注入 `inputTriggers` 注册额外的 `@` 源（`name: pm-docs`, `order: -10`, `showGroupTitle: false`, 行 `section: "项目文档"`），按会话实时 workingDirectory 调 `doc.referenceList` 定位当前绑定项目并列出文档元数据；支持按编号 / 标题 / overview 过滤、最多 30 条，结果缓存 5 秒；`onPick` 插入引用 chip（label 为 `DOC-xxx 标题`，`clipboardText` 为 `[[DOC-xxx]]`），`codec.serialize` 输出 `[[DOC-xxx]]` 作为模型看到的文本。`doc.referenceList` 只返回元数据，不读正文；`PROMPT_SECTION_TEXT` 说明 `[[DOC-xxx]]` 是项目文档引用、用 `pm_get_doc(code)` 读取当前正文（不是工作区路径）；client 另经 `uiConversation.userText.register` + `conversation.user.text.node`（key `pm-doc-ref`）把消息里的 `[[DOC-xxx]]` 渲染为文档 chip。`@"..."` 仍只查工作区文件。
 - 「生成」入口（文档页页头与概览页概览文档卡）新建文档生成会话（`playbooks/docs-init.md`）：agent 盘点工作区 README / 目录 / 已有文档并核对源码，提议文档清单经用户确认后，写三节概览并按主题新建 / 重写多个子文档。
-- `pm_update_doc` 整篇替换 / 追加自动留版；`code: "new"` 新建文档（文档没有分类）；每篇最多留 50 版，可查看历史与回滚；概览文档固定存在，删除会被拒绝。
+- `pm_update_doc` 整篇替换 / 追加自动留版；`code: "new"` 新建文档（文档没有分类）；每篇最多留 50 版，可查看历史与回滚；概览文档固定存在，删除会被拒绝。删除文档先经 `doc.delete` 移入垃圾箱（`deletedAt`，不删正文 / 历史）；`doc.restore` 恢复（子文档连同父链 / 同批子文档一起恢复），`doc.purge` 彻底删除垃圾箱文档并清除其历史版本；垃圾箱文档不可读写 / 回滚 / 发起文档会话，项目 bundle 以 `trashDocs` 单独返回。
+- **双文本读写与展示**：`pm_get_doc(code)` 默认只返回业务正文 `content` 与 `hasImpl`，传 `withImpl: true` 才返回实现链路附卷 `implContent`（`withContent: false` 可只取附卷）；文档清单 / `@` 文档引用元数据带 `hasImpl`。`pm_update_doc` 的 `content` / `append` 改业务正文，`implContent` / `implAppend` 改实现链路附卷（不传不改；`implContent: ""` 清空附卷，回到单文本），可同时改 title / status；两个正文一起留版，回滚同时恢复两者。文档页顶部有「业务规则 | 实现链路」页签（仅在 `implContent` 非空时出现，默认业务规则，切换文档时回到业务规则）；编辑态预览两段、历史版本同时展示与恢复两段；文档树对有附卷的文档加 title 提示。
+- **文档标题搜索**：文档树「文档（N）」标题下固定一个搜索框（`input[type=search][aria-label="搜索文档标题"]`，占位「搜索文档标题」），按文档标题做忽略大小写的包含匹配（首尾空白忽略，不搜编号 / 正文）；输入时只重绘文档树列表并保留搜索框焦点，标题同步显示「· 匹配 K」，无结果显示「没有匹配的文档」，Esc 清空恢复全部；搜索只影响左侧文档树，不改变右侧当前阅读的文档；切换项目时清空关键词。
 
 ### 2. 任务创建与按需执行
 - 任务页只保留「新建」入口：新建任务沟通会话（`playbooks/task.md` + pm-task 技能），agent 与用户沟通后用 `pm_create_task` 落库（只写标题 + 说明，可一次多条；默认 todo、P2；不选优先级 / 执行 / 审核 / 子任务流程）。
@@ -65,28 +69,28 @@
 - agent 按五维清单（范围 / 符合度 / 项目规则 / 质量 / 文档）分析并 `pm_review_report`；通过 → 任务进入 / 保持待验收；不通过 → 按策略自动回到 doing；验收通过 / 打回 / 忽略意见由人在审核页裁决。
 - `/pm review` 与 `/pm review-sessions`、任务详情的审核、会话页勾选后点「审核」都会通过 `session.start` 新建独立审核会话（`review-sessions` 仍用于按指定会话记录核对），不向当前任务会话 followup。
 
-## 四、数据实体（schemaVersion 7）
+## 四、数据实体（schemaVersion 8）
 
 | 实体 | 字段 |
 |---|---|
 | project | code、name、description、status（creating/maintaining/archived）、reviewPolicy（onSubmit: suggest/require/off、autoReopen） |
-| doc / docRevisions | code（DOC-xxx）、title、isOverview（项目固定概览文档为 true，其余 false）、content、status（draft/published）、version；无分类字段 |
+| doc / docRevisions | code（DOC-xxx）、title、isOverview（项目固定概览文档为 true，其余 false）、content（业务正文）、implContent（实现链路附卷，可空串）、deletedAt（移入垃圾箱时间；空 / 缺省为未删除）、status（draft/published）、version；无分类字段 |
 | task | code（TASK-xxx）、title、detail、kind、priority、status、progress、parentTaskId（主任务为 null；子任务指向主任务）、level（主任务 1 / 子任务 2）、dependsOn[]、assigneeUserId、estHours、handoffs[]、responses[]（`{ at, handoffAt, kind: choice/input, key, prompt, answer, answers?, sentAt, userId, device }`）、sessionIds[]、reviewBlocks[]、lastReviewId；v7 不再存拆分审批字段与 autoProgress |
 | review | code（REV-xxx）、type、taskId、status、verdict、conformance、sessionIds[]、changeSet、findings[]、expectations[]、summary、decisions[] |
-| projectSession | sessionId、title、summary、decisions、outputs、refs[]、mode、expectations[]、reviewRefs[] |
+| projectSession | sessionId、title、summary、decisions、outputs、refs[]、expectations[]、reviewRefs[]（不再写 `mode`） |
 | activity | at、projectId、entity、entityId、action、summary |
 | 遗留 | requirements / modules / phases / specs / proposals 保留不再读写；v5 → v6 去掉文档分类并把项目概览标为 isOverview；v6 → v7 清理拆分审批字段并把多层任务压平为两级子任务、重算主任务汇总 |
 
 ## 五、Agent 接口
 
-- 13 个工具：`pm_list_projects`、`pm_get_context`（可选 `taskCode` / `reviewCode`）、`pm_create_task`、`pm_update_task`、`pm_handoff`、`pm_link_session`、`pm_session_read`、`pm_set_dependencies`、`pm_create_subtasks`、`pm_review_start`（`working-tree` 可省略 `taskCode` 审核当前工作区）、`pm_review_report`（未关联任务只留档）、`pm_get_doc`、`pm_update_doc`。
+- 13 个工具：`pm_list_projects`、`pm_get_context`（可选 `taskCode` / `reviewCode`）、`pm_create_task`、`pm_update_task`、`pm_handoff`、`pm_link_session`、`pm_session_read`、`pm_set_dependencies`、`pm_create_subtasks`、`pm_review_start`（`working-tree` 可省略 `taskCode` 审核当前工作区）、`pm_review_report`（未关联任务只留档）、`pm_get_doc`（默认业务正文，`withImpl` 取附卷）、`pm_update_doc`（`content` / `append` 业务正文，`implContent` / `implAppend` 实现链路附卷）。
 - 6 个运行时技能：`pm-task`、`pm-doc`、`pm-execute`、`pm-subtask`、`pm-review-diff`、`pm-review-sessions`。
 - `/pm` 命令：`context` / `doc [DOC]` / `execute [TASK]` / `review [TASK|REV]` / `review-sessions <id…>` / `handoff <TASK> <文本>`。
 - Playbooks：`playbooks/task.md`、`doc.md`、`docs-init.md`、`execute.md`、`review.md`、`review-workspace.md`（审核页固定入口的固定提示词：额外问题 + 整体流程）、`review-sessions.md`、`custom.md`；无 `plan.md`、无独立子任务提示词（`pm-subtask` 为会话内按需加载的运行时技能）。
 
 ## 六、RPC（POST /api/d-project-sync/rpc）
 
-`workspace.list/create`、`binding.save/delete`、`project.list/create/update/open/delete`、`doc.create/update/delete/revisions/rollback/referenceList`、`task.create/update/subtasks.create/delete/handoff/respond/answer.dispatch/answer.sent`、`workspace.sessions`、`session.link/unlink/mode/start/read`、`review.start/report/decide/expire`、`locate`、`dsh.workspace.list`。
+`workspace.list/create`、`binding.save/delete`、`project.list/create/update/open/delete`、`doc.create/update/delete/restore/purge/revisions/rollback/referenceList`、`task.create/update/subtasks.create/delete/handoff/respond/answer.dispatch/answer.sent`、`session.unlink/unlinkMany/start/read`、`review.start/report/decide/expire`、`locate`、`dsh.workspace.list`。
 
 ## 七、工作台 UI
 
@@ -96,9 +100,9 @@
 - 响应式：容器 ≤1100px 时展开面板由左右两栏改为上下堆叠（看板横向）；≤960px 总览改单列；≤920px 任务行与子任务列表切换为流式卡片行；≤820px 看板改单列；≤719px 侧栏折为顶部条；390px 实测无横向溢出。
 - 弹层：`.dps-dialog` 不滚动，内容放在独立的 `.dps-dialog-body` 中滚动；右上角关闭按钮定位在弹窗外壳上，滚动详情时始终可见可点。
 - 审核：记录列表 + 详情（变更集、五维 findings、会话要求核对、裁决记录、验收 / 打回）；窄容器（≤1200px）左侧记录列表收起，详情头显示「审核记录」数量按钮，下拉菜单切换记录并标出当前项；页头只保留「审核改动」固定入口；未关联任务的记录对象显示「当前工作区未提交代码（不关联任务）」，结论只留档，不显示验收 / 打回，可「重审」或关闭记录。
-- 文档：不提供新建文档按钮，文档树与头部不显示分类；仅修改文档信息（标题 / 状态），正文由 agent 会话写入；概览文档固定存在，不显示删除；「修改 / 撰写」弹出文档多选清单（默认选中当前文档，可多选 / 全选 / 清空），一次会话可沟通多篇文档。
+- 文档：不提供新建文档按钮，文档树与头部不显示分类；页顶有「文档 N | 垃圾箱 M」页签（`role=tablist`，窄容器下头部改由 `dps-doc-switch` 下拉选择垃圾箱文档）。文档树「文档（N）」标题下带按标题模糊搜索的搜索框（包含匹配、匹配数提示、无结果提示，Esc 清空，输入只重绘列表不丢焦点，不影响右侧当前文档）；仅修改文档信息（标题 / 状态），正文由 agent 会话写入；概览文档固定存在，不显示删除；「修改 / 撰写」弹出文档多选清单（默认选中当前文档，可多选 / 全选 / 清空），一次会话可沟通多篇文档。文档 ⋯ 菜单「删除」确认后「移入垃圾箱」，当前选中文档被删时回退到概览；「垃圾箱」tab 只读预览已删除文档（标题 / 编号 / 删除时间 / 正文，含实现链路附卷），提供「恢复」（回到文档 tab 并选中该文档）与「彻底删除」（二次确认，清掉文档与历史版本），空垃圾箱显示空态。双文本文档（`implContent` 非空）在标题下显示「业务规则 | 实现链路」页签，默认业务规则；编辑态预览两段正文，历史版本同时显示 / 回滚两段；单文本文档不显示页签。
 - DSH 会话输入框：在绑定项目的工作区会话里输入 `@`，菜单先显示「项目文档」分组（编号 + 标题 + 项目代号，可按标题 / 编号过滤），选中后插入 `DOC-xxx 标题` 引用 chip，发送为 `[[DOC-xxx]]`；消息中显示为文档引用 chip。未绑定项目或无会话目录时不显示该分组，不影响宿主原有文件 / 会话引用。
-- 会话：会话纪要列表（关键决策与产出折叠）；批量操作条支持全选 / 取消全选、审核，以及「删除」；右上角「一键删除」删除当前项目全部会话纪要关联；两项删除都先弹确认，只删工作台 `projectSessions` 记录（不删除 DSH 会话，也不改任务的 `sessionIds` / 审核的 `reviewSessionIds`）；对应 RPC `session.unlinkMany` 单次原子写入，返回 `{ removed, remaining, all }` 并写入动态留痕；空项目重复清除幂等。
+- 会话：只列出从工作台发起并登记的会话纪要（关键决策与产出折叠；「新建」也走 `session.start`）；直接在 agent 中发起的会话不关联。已移除「本机工作区最近会话」面板与手动关联弹窗（不再调用 `workspace.sessions` / `session.link`）；卡片上不再显示 / 切换「设计 / 修复」模式徽标（`session.mode` RPC 已移除，`pm_link_session` 与 `session.start` 不再接收或写入 `mode`，会话卡片只显示标题、关联时间、设备与会话 id）。批量操作条支持全选 / 取消全选、审核，以及「删除」；右上角「一键删除」删除当前项目全部会话纪要关联；两项删除都先弹确认，只删工作台 `projectSessions` 记录（不删除 DSH 会话，也不改任务的 `sessionIds` / 审核的 `reviewSessionIds`）；对应 RPC `session.unlinkMany` 单次原子写入，返回 `{ removed, remaining, all }` 并写入动态留痕；空项目重复清除幂等。
 - 动态：全项目变更时间线。
 
 ## 八、验证
@@ -108,4 +112,4 @@ node --check index.js && node --check client.js
 node scripts/smoke.mjs
 ```
 
-冒烟覆盖：建项目 + 概览模板 → 无分类其他文档（概览不可删）与 `docReferenceList` 元数据定位 → 普通任务执行 / 阻塞 → 主任务 → 子任务创建直接生效、仅两级、重复创建拒绝、依赖环检测与排队、平均推进（不受 estHours 影响）、状态自动汇总、重开回退、主任务保护（不可认领 / 手改进度或状态）→ 审核记录 + 新建独立审核会话 + 审核联动验收 → 未提交代码固定审核（不选任务 / 不关联任务 / 不改任务状态 / 固定 `review-workspace.md` 提示词 / 报告只留档 / 不能验收打回 / 幂等）→ 13 个工具（含 `pm_create_subtasks`、`pm_create_task` 与 agent 不得置 done）→ `/pm` 命令与 6 个技能（`pm-subtask`）→ 结果卡解析、选项 / 补充数据作答校验、改答覆盖与 `pm_get_context.responses` 续作 → 会话关联清理 → `schemaVersion: 7` 与 v4 / v6 数据迁移。客户端通过独立测试脚本在无头 Chrome 中加载真实 `client.js` + 后端 RPC 验证了普通任务与含子任务任务同款四列行、默认全部折叠、行内 `含子任务` 标识点击展开 / 收起及同时展开多个、顶部类型筛选 `全部 / 普通任务 / 存在子任务`、看板与状态 tabs、子任务抽屉、完成 / 重开联动汇总、⋯ 菜单、主任务抽屉、普通任务操作与 390px 窄面板布局。
+冒烟覆盖：建项目 + 概览模板 → 无分类其他文档（概览不可删）与 `docReferenceList` 元数据定位 → 文档垃圾箱（软删除含子文档入垃圾箱、活跃列表 / `@` 引用 / 会话排除、只读预览、恢复保留历史、彻底删除清理文档与历史版本）→ 双文本（content / implContent 同版留档、回滚一起恢复、清空附卷回到单文本、`pm_get_doc` 默认只读业务正文、`withImpl` 取附卷、`implContent` / `implAppend` 写入、清单 hasImpl）→ 普通任务执行 / 阻塞 → 主任务 → 子任务创建直接生效、仅两级、重复创建拒绝、依赖环检测与排队、平均推进（不受 estHours 影响）、状态自动汇总、重开回退、主任务保护（不可认领 / 手改进度或状态）→ 审核记录 + 新建独立审核会话 + 审核联动验收 → 未提交代码固定审核（不选任务 / 不关联任务 / 不改任务状态 / 固定 `review-workspace.md` 提示词 / 报告只留档 / 不能验收打回 / 幂等）→ 13 个工具（含 `pm_create_subtasks`、`pm_create_task` 与 agent 不得置 done）→ `/pm` 命令与 6 个技能（`pm-subtask`）→ 结果卡解析、选项 / 补充数据作答校验、改答覆盖与 `pm_get_context.responses` 续作 → 会话只登记工作台发起的会话：直接 agent 会话不关联、`pm_link_session` 未登记返回 skipped、`session.mode` 已移除、按会话审核不补建、不会查询工作区会话；清理按项目隔离且幂等 → `schemaVersion: 8` 与 v4 / v6 / v7 数据迁移（旧文档 implContent 为空串）。客户端通过独立测试脚本在无头 Chrome 中加载真实 `client.js` + 后端 RPC 验证了普通任务与含子任务任务同款四列行、默认全部折叠、行内 `含子任务` 标识点击展开 / 收起及同时展开多个、顶部类型筛选 `全部 / 普通任务 / 存在子任务`、看板与状态 tabs、子任务抽屉、完成 / 重开联动汇总、⋯ 菜单、主任务抽屉、普通任务操作与 390px 窄面板布局；并验证文档标题搜索与文档 / 垃圾箱页签、移入垃圾箱、只读预览、恢复、彻底删除（含确认弹窗与窄容器下拉切换）。

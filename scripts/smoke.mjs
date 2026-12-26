@@ -1,6 +1,7 @@
-// 服务层冒烟（v0.7 · 子任务模式）：临时数据文件跑通
+// 服务层冒烟（v0.8 · 双文本文档）：临时数据文件跑通
 //   建项目+绑定 → 固定概览 + 无分类其他文档 → 任务直接执行 / 阻塞
 //   → 主任务 → 子任务（直接生效、仅两级、依赖排队、平均推进与状态自动汇总、重开回退、主任务保护）
+//   → 文档双文本（业务正文 content + 实现链路附卷 implContent，同版留档、回滚与清空）
 //   → 任务结束点审核（新建独立审核会话，不复用任务会话）→ 审核结论 → 验收 → 工具 / 命令 / 迁移 / 定位。
 // 数据文件与工作区注册表（DSH_HOME 固件）均指向临时目录，不触碰本机真实数据。
 // 运行：node scripts/smoke.mjs
@@ -21,7 +22,12 @@ await fs.rm(home, { force: true, recursive: true });
 await fs.mkdir(path.join(home, "storages"), { recursive: true });
 await fs.writeFile(
   path.join(home, "storages", "workspace.json"),
-  JSON.stringify({ tables: { workspaces: { "ws-plugin": { title: "dsh_plugin", path: wsParent }, "ws-sync": { title: "dsh-project-sync", path: repoRoot } } } }, null, 2)
+  JSON.stringify({ tables: { workspaces: {
+    "ws-plugin": { title: "dsh_plugin", path: wsParent },
+    "ws-sync": { title: "dsh-project-sync", path: repoRoot },
+    "ws-cleanup": { title: "cleanup-ws", path: repoRoot },
+    "ws-other": { title: "other-ws", path: repoRoot }
+  } } }, null, 2)
 );
 process.env.DSH_HOME = home;
 const service = createService({ file: tmp, deviceName: "本机" });
@@ -80,6 +86,89 @@ const noDocRefs = await service.docReferenceList({});
 assert.equal(noDocRefs.located, false, "无目录 / 无项目时不返回文档引用");
 assert.deepEqual(noDocRefs.docs, []);
 ok("@ 文档引用清单：按工作区绑定项目定位，元数据可列举");
+
+step("②-b 双文本文档：content 业务正文 + implContent 实现链路附卷（同版留档 / 回滚 / 清空）");
+const dual = await service.docCreate({
+  projectId: project.id, title: "营销规则", content: "业务正文 v1",
+  implContent: "实现链路 v1"
+});
+assert.equal(dual.doc.code, "DOC-003");
+assert.equal(dual.doc.implContent, "实现链路 v1", "新建文档可带实现链路附卷");
+await service.docUpdate({ id: dual.doc.id, patch: { content: "业务正文 v2", implContent: "实现链路 v2" } });
+let revs = await service.docRevisions({ id: dual.doc.id });
+assert.equal(revs.revisions.length, 1, "业务正文与附卷一起改动只留一版");
+assert.equal(revs.revisions[0].implContent, "实现链路 v2", "文档历史同时保存实现链路附卷");
+await service.docUpdate({ id: dual.doc.id, patch: { content: "业务正文 v3", implContent: "实现链路 v3" } });
+revs = await service.docRevisions({ id: dual.doc.id });
+assert.equal(revs.revisions.length, 2);
+const rolled = await service.docRollback({ id: dual.doc.id, revision: revs.revisions[1].revision });
+assert.equal(rolled.doc.content, "业务正文 v2");
+assert.equal(rolled.doc.implContent, "实现链路 v2", "回滚同时恢复业务正文与实现链路");
+await service.docUpdate({ id: dual.doc.id, patch: { content: "业务正文 v3", implContent: "实现链路 v3" } });
+const cleared = await service.docUpdate({ id: dual.doc.id, patch: { implContent: "" } });
+assert.equal(cleared.doc.implContent, "", "implContent 传空 = 清空附卷，回到单文本");
+assert.equal(cleared.doc.content, "业务正文 v3", "只改附卷不影响业务正文");
+await service.docUpdate({ id: dual.doc.id, patch: { implContent: "实现链路 v3" } });
+ok("双文本新建 / 同版留档 / 回滚一起恢复 / 清空附卷回到单文本");
+
+step("②-c 文档垃圾箱：软删除移入垃圾箱 / 垃圾箱查看 / 恢复 / 彻底删除");
+const trashParent = await service.docCreate({ projectId: project.id, title: "待删除文档", content: "# 待删除文档\n正文 v1" });
+const trashChild = await service.docCreate({ projectId: project.id, title: "待删除子文档", parentId: trashParent.doc.id, content: "子文档正文" });
+await service.docUpdate({ id: trashParent.doc.id, patch: { content: "# 待删除文档\n正文 v2" } });
+assert.equal(trashParent.doc.deletedAt, null, "新建文档默认不在垃圾箱");
+const moved = await service.docDelete({ id: trashParent.doc.id });
+const trashPair = [trashParent.doc.id, trashChild.doc.id].sort((a, b) => a - b);
+assert.deepEqual(moved.removed.slice().sort((a, b) => a - b), trashPair, "删除父文档时连同子文档移入垃圾箱");
+assert.ok(moved.deletedAt, "移入垃圾箱返回删除时间");
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.docs.length, 3, "活跃文档列表不含垃圾箱文档");
+assert.equal(bundle.trashDocs.length, 2, "垃圾箱单独返回已删除文档（含子文档）");
+assert.ok(bundle.trashDocs.every((d) => d.deletedAt === moved.deletedAt && typeof d.content === "string"), "垃圾箱文档带删除时间与正文，供只读预览");
+assert.equal(bundle.trashDocs.some((d) => d.code === overview.code), false, "概览不在垃圾箱");
+const refsAfterTrash = await service.docReferenceList({ projectCode: "SMK" });
+assert.equal(refsAfterTrash.docs.length, 3, "@ 文档引用排除垃圾箱文档");
+await fails(() => service.docUpdate({ id: trashParent.doc.id, patch: { content: "x" } }), /在垃圾箱中/, "垃圾箱文档不可更新");
+await fails(() => service.docRevisions({ id: trashParent.doc.id }), /在垃圾箱中/, "垃圾箱文档不读版本历史");
+await fails(() => service.docRollback({ id: trashParent.doc.id, revision: 1 }), /在垃圾箱中/, "垃圾箱文档不可回滚");
+await fails(() => service.sessionStart({ projectId: project.id, kind: "doc", docCode: trashParent.doc.code }), /未找到文档/, "垃圾箱文档不可发起文档会话");
+await fails(() => service.docDelete({ id: trashParent.doc.id }), /在垃圾箱中/, "重复移入垃圾箱被拒绝");
+await fails(() => service.docCreate({ projectId: project.id, title: "挂到垃圾箱下", parentId: trashParent.doc.id }), /父文档在垃圾箱中/, "不能挂到垃圾箱文档下");
+await fails(() => service.docPurge({ id: dual.doc.id }), /只能彻底删除垃圾箱中的文档/, "未删除文档不能彻底删除");
+await fails(() => service.docRestore({ id: dual.doc.id }), /不在垃圾箱中/, "未删除文档不能从垃圾箱恢复");
+await fails(() => service.docPurge({ id: overview.id }), /概览文档固定存在/, "概览不可彻底删除");
+// 恢复子文档时连同垃圾箱中的父文档一起恢复，避免恢复出的子文档藏在已删除父文档下
+let restored = await service.docRestore({ id: trashChild.doc.id });
+assert.deepEqual(restored.restored.slice().sort((a, b) => a - b), trashPair, "恢复子文档连同父文档一起恢复");
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.docs.length, 5);
+assert.equal(bundle.trashDocs.length, 0);
+let trashRevs = await service.docRevisions({ id: trashParent.doc.id });
+assert.equal(trashRevs.revisions.length, 1, "移入垃圾箱保留版本历史");
+assert.match(trashRevs.revisions[0].content, /正文 v2/, "恢复后可继续查看删除前的历史版本");
+// 再次删除后恢复父文档，连同同批移入垃圾箱的子文档一起恢复
+await service.docDelete({ id: trashParent.doc.id });
+restored = await service.docRestore({ id: trashParent.doc.id });
+assert.deepEqual(restored.restored.slice().sort((a, b) => a - b), trashPair, "恢复父文档连同同批子文档一起恢复");
+// 再删除：先单独彻底删除子文档，再彻底删除父文档
+await service.docDelete({ id: trashParent.doc.id });
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.trashDocs.length, 2);
+const purgedChild = await service.docPurge({ id: trashChild.doc.id });
+assert.deepEqual(purgedChild.removed, [trashChild.doc.id], "垃圾箱内可单独彻底删除子文档");
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.docs.length, 3);
+assert.equal(bundle.trashDocs.length, 1);
+assert.equal(bundle.trashDocs[0].id, trashParent.doc.id);
+const purgedParent = await service.docPurge({ id: trashParent.doc.id });
+assert.deepEqual(purgedParent.removed, [trashParent.doc.id], "再彻底删除父文档");
+bundle = await service.projectOpen({ id: project.id });
+assert.equal(bundle.docs.length, 3, "彻底删除后活跃文档保持 3 篇");
+assert.equal(bundle.trashDocs.length, 0, "彻底删除后垃圾箱清空");
+const storeAfterPurge = JSON.parse(await fs.readFile(tmp, "utf8"));
+assert.equal(storeAfterPurge.docs.some((d) => trashPair.includes(d.id)), false, "彻底删除从存储移除文档");
+assert.equal(storeAfterPurge.docRevisions.some((r) => trashPair.includes(r.docId)), false, "彻底删除同步清除文档历史版本");
+await fails(() => service.docDelete({ id: trashParent.doc.id }), /未找到文档/, "彻底删除后不可再操作");
+ok("移入垃圾箱（含子文档）→ 活跃列表与 @ 引用排除 → 恢复保留历史 → 彻底删除文档与历史版本");
 
 step("③ 任务：按需执行；依赖阻塞与认领");
 const t1 = await service.taskCreate({ projectId: project.id, title: "初始化仓库", detail: "建立目录与 README", priority: "P1" });
@@ -320,7 +409,8 @@ assert.deepEqual(names, [
   "pm_list_projects", "pm_review_report", "pm_review_start", "pm_session_read",
   "pm_set_dependencies", "pm_update_doc", "pm_update_task"
 ]);
-const exec = { agent: { id: "sess-smoke-1" } };
+// 工具执行会话用一个从工作台发起的执行会话（sessionStart 已登记）；直接在 agent 中发起的会话不关联
+const exec = { agent: { id: taskSessionId } };
 const run = (name, args) => defs.get(name).execute(args, exec);
 let out = await run("pm_get_context", {});
 assert.equal(out.matchedBy, "device");
@@ -348,6 +438,28 @@ await service.reviewDecide({ id: bundle.reviews.find((r) => r.code === toolRevie
 let docOut = await run("pm_get_doc", { code: "overview" });
 assert.equal(docOut.code, overview.code);
 assert.equal("category" in docOut, false, "pm_get_doc 不返回分类");
+// 双文本：默认只读业务正文，显式 withImpl 才返回实现链路附卷
+docOut = await run("pm_get_doc", { code: dual.doc.code });
+assert.equal(docOut.hasImpl, true, "文档元数据标明有实现链路附卷");
+assert.equal("implContent" in docOut, false, "pm_get_doc 默认不返回实现链路附卷");
+assert.equal(docOut.content, "业务正文 v3");
+docOut = await run("pm_get_doc", { code: dual.doc.code, withImpl: true });
+assert.equal(docOut.implContent, "实现链路 v3", "withImpl: true 返回实现链路附卷");
+docOut = await run("pm_get_doc", { code: dual.doc.code, withContent: false, withImpl: true });
+assert.equal("content" in docOut, false, "withContent: false 可只看实现链路附卷");
+docOut = await run("pm_update_doc", { code: dual.doc.code, implContent: "实现链路 v4" });
+assert.equal(docOut.hasImpl, true);
+docOut = await run("pm_update_doc", { code: dual.doc.code, implAppend: "附卷尾巴" });
+assert.equal(docOut.hasImpl, true);
+docOut = await run("pm_get_doc", { code: dual.doc.code, withImpl: true });
+assert.equal(docOut.implContent, "实现链路 v4\n附卷尾巴", "implAppend 追加到实现链路附卷末尾");
+docOut = await run("pm_update_doc", { code: dual.doc.code, implContent: "" });
+assert.equal(docOut.hasImpl, false, "implContent: \"\" 清空附卷");
+docOut = await run("pm_update_doc", { code: "new", title: "双文本新文档", content: "业务", implContent: "链路" });
+assert.equal(docOut.hasImpl, true, "新建文档时可同时写两个正文");
+assert.equal(docOut.created, true);
+docOut = await run("pm_get_context", {});
+assert.ok(docOut.docs.some((d) => d.hasImpl === true), "pm_get_context 文档清单带 hasImpl 元数据");
 const t3 = await service.taskCreate({ projectId: project.id, title: "对账任务" });
 out = await run("pm_create_subtasks", { parentCode: t3.task.code, note: "两步", items: "第一步 | 导出 |\n第二步 | 复核 | 第一步" });
 assert.equal(out.created.length, 2);
@@ -367,9 +479,50 @@ assert.equal("category" in out, false, "pm_update_doc 新建文档不涉及分�
 const tempDocCode = out.code;
 out = await run("pm_update_doc", { code: tempDocCode, append: " more" });
 assert.equal(out.code, tempDocCode);
-out = await run("pm_link_session", { summary: "讨论 [[TASK-001]] 的执行结果", mode: "fix" });
+// 会话纪要只登记从工作台发起的会话：直接在 agent 中发起的会话不关联（也不从工作区清单里猜一个）
+const directSessionId = "sess-agent-direct";
+const sessionsBeforeDirect = (await service.projectOpen({ id: project.id })).sessions.length;
+const directLink = await defs.get("pm_link_session").execute(
+  { summary: "直接在 agent 里发起的会话" },
+  { agent: { id: directSessionId } }
+);
+assert.equal(directLink.linked, false);
+assert.equal(directLink.skipped, true, "直接 agent 会话的 pm_link_session 返回 skipped");
+assert.match(directLink.reason, /不是从工作台发起/);
+assert.equal((await service.projectOpen({ id: project.id })).sessions.length, sessionsBeforeDirect, "直接 agent 会话不会新增会话记录");
+await fails(
+  () => service.sessionLink({ projectId: project.id, sessionId: directSessionId, summary: "绕过工具直接写纪要" }),
+  /只有从工作台发起的会话/,
+  "sessionLink 只更新已登记的工作台会话，不新建记录"
+);
+assert.equal(typeof service.sessionMode, "undefined", "sessionMode 已移除：不再有设计 / 修复模式徽标与切换接口");
+assert.equal(typeof service.workspaceSessions, "undefined", "不再对外提供工作区会话清单（workspace.sessions 已移除）");
+assert.equal((await service.currentSession({ agent: {} })).sessionId, null, "当前会话只认 exec，不再回退到工作区最近会话");
+assert.equal("mode" in defs.get("pm_link_session").parameters.properties, false, "pm_link_session 不再接受 mode");
+out = await run("pm_link_session", { summary: "讨论 [[TASK-001]] 的执行结果" });
 assert.equal(out.linked, true);
+assert.equal(out.skipped, false);
+assert.equal("mode" in out, false, "pm_link_session 返回不再带 mode");
 assert.deepEqual(out.refs, ["TASK-001"]);
+const linkedRecord = (await service.projectOpen({ id: project.id })).sessions.find((s) => s.sessionId === taskSessionId);
+assert.equal(linkedRecord.summary, "讨论 [[TASK-001]] 的执行结果", "pm_link_session 只补充已登记的会话纪要");
+assert.equal("mode" in linkedRecord, false, "会话记录不再写 mode 字段");
+// 旧数据里残留的 mode 在读取项目包时被剥离，不再暴露设计 / 修复标记
+const rawLegacyMode = JSON.parse(await fs.readFile(tmp, "utf8"));
+rawLegacyMode.projectSessions.find((s) => s.sessionId === taskSessionId).mode = "design";
+await fs.writeFile(tmp, JSON.stringify(rawLegacyMode, null, 2));
+const legacyModeBundle = await service.projectOpen({ id: project.id });
+assert.equal("mode" in legacyModeBundle.sessions.find((s) => s.sessionId === taskSessionId), false, "旧会话记录的 mode 字段读取时剥离");
+// 按会话审核指定未登记会话时不补建会话记录
+const auxTask = await service.taskCreate({ projectId: project.id, title: "按会话审核不补建记录" });
+const sessionsBeforeReview = (await service.projectOpen({ id: project.id })).sessions.length;
+const auxReview = await service.reviewStart({
+  projectId: project.id, taskId: auxTask.task.id, type: "sessions",
+  sessionIds: [directSessionId], createdBy: "user", cwd: wsParent
+});
+assert.equal(auxReview.created, true);
+assert.equal((await service.projectOpen({ id: project.id })).sessions.length, sessionsBeforeReview, "按会话审核不自动补建会话记录");
+await service.reviewDecide({ id: auxReview.review.id, action: "close" });
 out = await run("pm_update_task", { code: "TASK-999" });
 assert.match(out.error, /未找到任务/);
 // 任务创建：只写标题 + 说明（可批量 + 依赖任务编号）；agent 不得自行置 done，完成由用户在工作台点「完成」
@@ -411,6 +564,9 @@ await fails(() => service.sessionStart({ projectId: project.id, kind: "doc", doc
 await fails(() => service.sessionStart({ projectId: project.id, kind: "doc", docCodes: [] }), /缺少要沟通的文档编号/, "文档会话至少需要一篇文档");
 await fails(() => service.sessionStart({ projectId: project.id, kind: "doc", docCodes: Array.from({ length: 51 }, (_, i) => `DOC-${String(i + 1).padStart(3, "0")}`) }), /一次最多沟通 50 篇文档/, "超过 50 篇应拒绝");
 assert.match(SKILLS.find((s) => s.name === "pm-doc").content, /多篇/, "pm-doc 技能说明多篇文档处理");
+assert.match(SKILLS.find((s) => s.name === "pm-doc").content, /implContent/, "pm-doc 技能说明双文本文档（实现链路附卷）");
+assert.match(SKILLS.find((s) => s.name === "pm-execute").content, /withImpl/, "pm-execute 说明先读业务正文、动代码时再取实现链路");
+assert.match(PROMPT_SECTION_TEXT, /implContent/, "提示区说明双文本文档");
 ok(names.length + " 个工具主路径与错误路径通过");
 
 step("⑦ /pm 斜杠命令 + 技能与提示区");
@@ -450,13 +606,14 @@ assert.match(SKILLS.find((s) => s.name === "pm-subtask").content, /当前会话/
 assert.match(SKILLS.find((s) => s.name === "pm-execute").content, /pm_create_subtasks/, "执行会话发现任务过大时创建子任务");
 assert.match(SKILLS.find((s) => s.name === "pm-review-diff").content, /额外问题/);
 assert.match(SKILLS.find((s) => s.name === "pm-review-diff").content, /整体流程/);
+assert.ok(!SKILLS.some((s) => /pm_link_session\(mode:/.test(s.content)), "技能不再传会话模式（设计 / 修复标记已移除）");
 const fixedWorkspacePrompt = await fs.readFile(new URL("../playbooks/review-workspace.md", import.meta.url), "utf8");
 assert.match(fixedWorkspacePrompt, /额外的问题/);
 assert.match(fixedWorkspacePrompt, /整体流程/);
 assert.ok(!SKILLS.some((s) => s.content.includes("breakdown.md")), "不再有独立拆分设计会话提示词");
 assert.ok(PROMPT_SECTION_TEXT.split("\n").length <= 10);
 assert.match(PROMPT_SECTION_TEXT, /\[\[DOC-xxx\]\].*pm_get_doc/, "提示区说明 [[DOC-xxx]] 是项目文档引用，用 pm_get_doc 读取正文");
-ok("命令与技能符合 v0.7（子任务模式）");
+ok("命令与技能符合 v0.8（子任务模式 + 双文本文档）");
 
 step("⑧ 任务结果卡：轻量格式解析、选项 / 补充数据作答与旧文本回退");
 const doneCard = parseResultContent("状态：完成\n结论：已修复登录提示\n要点：\n- 交付：登录页文案\n- 自测：通过\n");
@@ -606,14 +763,22 @@ assert.equal(multiCtx.responses.find((r) => r.task === multiNow.code).answer, "C
 ok("解析（单选 / 多选 / 完成 / 待处理 / 阻塞 / 旧纯文本回退）、选项与输入作答、覆盖与续作读取");
 
 step("⑨ 会话关联清理：批量删除所选 + 一键清除（按项目隔离，只删工作台纪要记录）");
-const bulkProject = await service.projectCreate({ code: "CLEANUP", name: "会话关联清理" });
-const otherProject = await service.projectCreate({ code: "OTHER", name: "其他项目" });
+const bulkProject = await service.projectCreate({ code: "CLEANUP", name: "会话关联清理", bind: { deviceName: "本机", dshWorkspaceName: "cleanup-ws" } });
+const otherProject = await service.projectCreate({ code: "OTHER", name: "其他项目", bind: { deviceName: "本机", dshWorkspaceName: "other-ws" } });
 const bulkProjectId = bulkProject.project.id;
 const otherProjectId = otherProject.project.id;
-const linked1 = await service.sessionLink({ projectId: bulkProjectId, sessionId: "clean-sess-1", title: "会话一", summary: "纪要一", mode: "design" });
-const linked2 = await service.sessionLink({ projectId: bulkProjectId, sessionId: "clean-sess-2", title: "会话二", summary: "纪要二", mode: "fix" });
-await service.sessionLink({ projectId: bulkProjectId, sessionId: "clean-sess-3", title: "会话三", summary: "纪要三" });
-const linkedOther = await service.sessionLink({ projectId: otherProjectId, sessionId: "clean-other", title: "其他项目会话", summary: "其他项目纪要" });
+// 会话记录必须由工作台发起（sessionStart）创建，再用 sessionLink 补充纪要
+const startCleanupSession = async (projectId, title, summary) => {
+  const started = await service.sessionStart({ projectId, kind: "custom" });
+  assert.equal(started.available, true, "工作台可发起通用会话");
+  assert.equal("mode" in started, false, "sessionStart 不再返回 mode");
+  return service.sessionLink({ projectId, sessionId: started.sessionId, title, summary });
+};
+const linked1 = await startCleanupSession(bulkProjectId, "会话一", "纪要一");
+const linked2 = await startCleanupSession(bulkProjectId, "会话二", "纪要二");
+const linked3 = await startCleanupSession(bulkProjectId, "会话三", "纪要三");
+const linkedOther = await startCleanupSession(otherProjectId, "其他项目会话", "其他项目纪要");
+assert.equal("mode" in linked1.session, false, "补充纪要后会话记录仍无 mode 字段");
 await fails(() => service.sessionUnlinkMany({ projectId: bulkProjectId }), /缺少要移除关联的会话记录/, "既未指定所选 ids 也未 all");
 await fails(() => service.sessionUnlinkMany({ projectId: 999999, all: true }), /未找到项目/, "项目必须存在");
 // 批量删除：只删当前项目中选中的记录；其他项目、重复 / 非法 id 不受影响
@@ -624,12 +789,12 @@ let unlinkResult = await service.sessionUnlinkMany({
 assert.equal(unlinkResult.removed, 2, "只移除所选的当前项目会话关联");
 assert.equal(unlinkResult.remaining, 1);
 bundle = await service.projectOpen({ id: bulkProjectId });
-assert.deepEqual(bundle.sessions.map((s) => s.sessionId), ["clean-sess-3"]);
+assert.deepEqual(bundle.sessions.map((s) => s.sessionId), [linked3.session.sessionId]);
 assert.ok(bundle.activity.some((a) => a.summary.includes("批量移除会话关联：2 条")), "批量移除写入动态（不删除 DSH 会话）");
 assert.equal((await service.projectOpen({ id: otherProjectId })).sessions.length, 1, "其他项目的会话关联不受影响");
 // 一键清除：清空当前项目全部关联，其他项目保留
-await service.sessionLink({ projectId: bulkProjectId, sessionId: "clean-sess-4", title: "会话四", summary: "纪要四" });
-await service.sessionLink({ projectId: bulkProjectId, sessionId: "clean-sess-5", title: "会话五", summary: "纪要五" });
+await startCleanupSession(bulkProjectId, "会话四", "纪要四");
+await startCleanupSession(bulkProjectId, "会话五", "纪要五");
 unlinkResult = await service.sessionUnlinkMany({ projectId: bulkProjectId, all: true });
 assert.equal(unlinkResult.removed, 3);
 assert.equal(unlinkResult.remaining, 0);
@@ -645,8 +810,8 @@ ok("批量删除所选 / 一键清除按项目隔离、幂等；单条移除不�
 
 step("⑩ 存储与迁移");
 const store = JSON.parse(await fs.readFile(tmp, "utf8"));
-assert.equal(store.schemaVersion, 7);
-assert.equal(defaultStore().schemaVersion, 7);
+assert.equal(store.schemaVersion, 8);
+assert.equal(defaultStore().schemaVersion, 8);
 assert.ok(Array.isArray(store.tasks) && store.tasks.length >= 7);
 // v4 旧数据（需求 / 模块 / 拆分方案 / 规范）迁移到 v7 后保留但不暴露；文档去分类、概览改 isOverview
 const legacy = defaultStore();
@@ -672,6 +837,7 @@ assert.equal("splitStatus" in legacyBundle.tasks[0], false, "v7 清掉旧拆分�
 assert.equal(legacyBundle.docs[0].isOverview, true, "旧概览文档迁移为 isOverview");
 assert.equal(legacyBundle.docs[1].isOverview, false, "其他文档不是概览");
 assert.ok(legacyBundle.docs.every((d) => !("category" in d)), "迁移后文档去掉分类");
+assert.ok(legacyBundle.docs.every((d) => d.implContent === ""), "v8 迁移后旧文档 implContent 为空串（保持单文本）");
 await fs.rm(legacyFile, { force: true });
 await fs.rm(legacyFile + "." + process.pid + ".tmp", { force: true });
 // v6 → v7：历史待审批拆分子任务直接转为普通子任务；历史多层任务压平为主任务 → 直接子任务，并按子任务重算主任务汇总
@@ -705,7 +871,7 @@ assert.equal(v6Root.status, "doing", "迁移后主任务状态按子任务重算
 assert.equal(v6Bundle.summary.readyTasks.includes("TASK-002"), true, "历史待审批子任务迁移后可直接开工");
 await fs.rm(v6File, { force: true });
 await fs.rm(v6File + "." + process.pid + ".tmp", { force: true });
-ok("schemaVersion=7，v4 旧数据保留但不暴露，v6 拆分审批迁移为子任务并重算汇总");
+ok("schemaVersion=8，v4 旧数据保留但不暴露，v6 拆分审批迁移为子任务并重算汇总，v7 旧文档补 implContent 空串");
 
 console.log("\n全部通过 ✓");
 await fs.rm(tmp, { force: true });
