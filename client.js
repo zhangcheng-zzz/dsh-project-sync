@@ -52,7 +52,56 @@ window.__ModuleLoader__.load({
         "project.new": "新建项目",
         "sidebar.navigation": "项目导航",
         "sidebar.closeShort": "关闭工作台",
-        "sidebar.close": "关闭项目工作台"
+        "sidebar.close": "关闭项目工作台",
+        "popmenu.pinned": "固定",
+        "popmenu.current": "当前",
+        "status.task.todo": "待开始",
+        "status.task.doing": "进行中",
+        "status.task.reviewing": "审核中",
+        "status.task.review": "待验收",
+        "status.task.done": "已完成",
+        "status.task.cancelled": "已取消",
+        "status.task.blocked": "被阻塞",
+        "status.doc.draft": "草稿",
+        "status.doc.published": "已发布",
+        "status.specCat.coding-style": "编码规范",
+        "status.specCat.api-convention": "接口约定",
+        "status.specCat.db-convention": "库表约定",
+        "status.specCat.commit": "提交规范",
+        "status.specCat.test": "测试规范",
+        "status.specCat.env": "环境约定",
+        "status.specCat.preference": "习惯偏好",
+        "status.specCat.lessons": "踩坑记录",
+        "status.specCat.other": "其他",
+        "status.review.requested": "已发起",
+        "status.review.running": "审核中",
+        "status.review.passed": "通过",
+        "status.review.failed": "不通过",
+        "status.review.changes_requested": "已打回",
+        "status.review.closed": "已关闭",
+        "status.review.stale": "已过期",
+        "status.reviewType.working-tree": "未提交代码",
+        "status.reviewType.sessions": "按会话记录",
+        "status.reviewType.commit-range": "提交范围",
+        "status.conformance.yes": "符合",
+        "status.conformance.partial": "部分符合",
+        "status.conformance.no": "不符合",
+        "status.sev.blocker": "阻塞",
+        "status.sev.major": "主要",
+        "status.sev.minor": "次要",
+        "status.sev.info": "提示",
+        "status.cat.scope": "范围",
+        "status.cat.conformance": "符合度",
+        "status.cat.spec-violation": "规范",
+        "status.cat.bug": "缺陷",
+        "status.cat.security": "安全",
+        "status.cat.performance": "性能",
+        "status.cat.style": "风格",
+        "status.cat.docs": "文档",
+        "status.exp.met": "满足",
+        "status.exp.partial": "部分满足",
+        "status.exp.unmet": "未满足",
+        "status.exp.n/a": "不适用"
       },
       en: {
         "app.name": "Project workbench",
@@ -82,7 +131,56 @@ window.__ModuleLoader__.load({
         "project.new": "New project",
         "sidebar.navigation": "Project navigation",
         "sidebar.closeShort": "Close workbench",
-        "sidebar.close": "Close project workbench"
+        "sidebar.close": "Close project workbench",
+        "popmenu.pinned": "Pinned",
+        "popmenu.current": "Current",
+        "status.task.todo": "Not started",
+        "status.task.doing": "In progress",
+        "status.task.reviewing": "In review",
+        "status.task.review": "Awaiting acceptance",
+        "status.task.done": "Done",
+        "status.task.cancelled": "Cancelled",
+        "status.task.blocked": "Blocked",
+        "status.doc.draft": "Draft",
+        "status.doc.published": "Published",
+        "status.specCat.coding-style": "Coding style",
+        "status.specCat.api-convention": "API conventions",
+        "status.specCat.db-convention": "Database conventions",
+        "status.specCat.commit": "Commit conventions",
+        "status.specCat.test": "Testing conventions",
+        "status.specCat.env": "Environment conventions",
+        "status.specCat.preference": "Preferences",
+        "status.specCat.lessons": "Lessons learned",
+        "status.specCat.other": "Other",
+        "status.review.requested": "Requested",
+        "status.review.running": "Running",
+        "status.review.passed": "Passed",
+        "status.review.failed": "Failed",
+        "status.review.changes_requested": "Changes requested",
+        "status.review.closed": "Closed",
+        "status.review.stale": "Expired",
+        "status.reviewType.working-tree": "Uncommitted changes",
+        "status.reviewType.sessions": "Session records",
+        "status.reviewType.commit-range": "Commit range",
+        "status.conformance.yes": "Yes",
+        "status.conformance.partial": "Partial",
+        "status.conformance.no": "No",
+        "status.sev.blocker": "Blocker",
+        "status.sev.major": "Major",
+        "status.sev.minor": "Minor",
+        "status.sev.info": "Info",
+        "status.cat.scope": "Scope",
+        "status.cat.conformance": "Conformance",
+        "status.cat.spec-violation": "Spec violation",
+        "status.cat.bug": "Bug",
+        "status.cat.security": "Security",
+        "status.cat.performance": "Performance",
+        "status.cat.style": "Style",
+        "status.cat.docs": "Docs",
+        "status.exp.met": "Met",
+        "status.exp.partial": "Partially met",
+        "status.exp.unmet": "Not met",
+        "status.exp.n/a": "N/A"
       }
     };
     let localeT = null;
@@ -1071,17 +1169,32 @@ window.__ModuleLoader__.load({
     }
 
     // ---- 文案映射 ----
+    // 状态 / 分类词表：按当前 locale 惰性取值（getter），所以全站 20+ 处 L.x[key] 的调用点无需逐个改。
+    function localizedLabels(raw, prefix) {
+      const out = {};
+      for (const key of Object.keys(raw)) {
+        Object.defineProperty(out, key, {
+          enumerable: true,
+          get() {
+            const k = prefix + "." + key;
+            const text = tr(k);
+            return text === k ? raw[key] : text;
+          }
+        });
+      }
+      return out;
+    }
     const L = {
-      task: { todo: "待开始", doing: "进行中", reviewing: "审核中", review: "待验收", done: "已完成", cancelled: "已取消", blocked: "被阻塞" },
-      doc: { draft: "草稿", published: "已发布" },
-      specCat: { "coding-style": "编码规范", "api-convention": "接口约定", "db-convention": "库表约定", commit: "提交规范", test: "测试规范", env: "环境约定", preference: "习惯偏好", lessons: "踩坑记录", other: "其他" },
-      review: { requested: "已发起", running: "审核中", passed: "通过", failed: "不通过", changes_requested: "已打回", closed: "已关闭", stale: "已过期" },
-      reviewType: { "working-tree": "未提交代码", sessions: "按会话记录", "commit-range": "提交范围" },
-      conformance: { yes: "符合", partial: "部分符合", no: "不符合" },
-      sev: { blocker: "阻塞", major: "主要", minor: "次要", info: "提示" },
-      cat: { scope: "范围", conformance: "符合度", "spec-violation": "规范", bug: "缺陷", security: "安全", performance: "性能", style: "风格", docs: "文档" },
-      exp: { met: "满足", partial: "部分满足", unmet: "未满足", "n/a": "不适用" }
-    };
+      task: localizedLabels({"todo":"待开始","doing":"进行中","reviewing":"审核中","review":"待验收","done":"已完成","cancelled":"已取消","blocked":"被阻塞"}, "status.task"),
+      doc: localizedLabels({"draft":"草稿","published":"已发布"}, "status.doc"),
+      specCat: localizedLabels({"coding-style":"编码规范","api-convention":"接口约定","db-convention":"库表约定","commit":"提交规范","test":"测试规范","env":"环境约定","preference":"习惯偏好","lessons":"踩坑记录","other":"其他"}, "status.specCat"),
+      review: localizedLabels({"requested":"已发起","running":"审核中","passed":"通过","failed":"不通过","changes_requested":"已打回","closed":"已关闭","stale":"已过期"}, "status.review"),
+      reviewType: localizedLabels({"working-tree":"未提交代码","sessions":"按会话记录","commit-range":"提交范围"}, "status.reviewType"),
+      conformance: localizedLabels({"yes":"符合","partial":"部分符合","no":"不符合"}, "status.conformance"),
+      sev: localizedLabels({"blocker":"阻塞","major":"主要","minor":"次要","info":"提示"}, "status.sev"),
+      cat: localizedLabels({"scope":"范围","conformance":"符合度","spec-violation":"规范","bug":"缺陷","security":"安全","performance":"性能","style":"风格","docs":"文档"}, "status.cat"),
+      exp: localizedLabels({"met":"满足","partial":"部分满足","unmet":"未满足","n/a":"不适用"}, "status.exp")
+    };;
     const DIMS = [["scope", "① 范围：是否有额外改动"], ["conformance", "② 符合度：是否实现描述的每一点"], ["spec-violation", "③ 规范：是否违反启用规范"], ["quality", "④ 质量：缺陷 / 安全 / 性能 / 风格"], ["docs", "⑤ 文档：需求与文档是否需同步"]];
     const dimOf = (cat) => ["bug", "security", "performance", "style"].includes(cat) ? "quality" : cat;
 
@@ -1318,9 +1431,9 @@ window.__ModuleLoader__.load({
         } else if (pick) {
           children.push(iconElement(pick.icon || (item.doc ? (item.doc.isOverview ? "overview" : "file") : "review")));
           const metaChildren = [h("code", null, pick.code)];
-          if (item.doc && item.doc.isOverview) metaChildren.push(h("span", null, "固定"));
+          if (item.doc && item.doc.isOverview) metaChildren.push(h("span", null, tr("popmenu.pinned")));
           if ((pick.meta || []).length) metaChildren.push(h(PopMenuNodes, { nodes: pick.meta }));
-          if (pick.active) metaChildren.push(h("span", null, "当前"));
+          if (pick.active) metaChildren.push(h("span", null, tr("popmenu.current")));
           children.push(h("span", { className: "dps-doc-option-copy" },
             h("span", { className: "dps-doc-option-title" }, pick.title),
             h("span", { className: "dps-doc-option-meta" }, ...metaChildren)
