@@ -1,9 +1,9 @@
 {
   "name": "dsh-project-sync",
-  "version": "0.8.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
-  "description": "DSH 项目工作台：固定概览文档 + 自由格式、无分类的其他文档（业务规则型主题支持业务正文 + 实现链路附卷双文本）+ 主任务 / 子任务（下拉页签、进度看板与自动汇总）+ 独立审核会话",
+  "description": "DSH 项目工作台：固定概览文档 + 自由格式、无分类的其他文档（业务规则型主题支持业务正文 + 实现链路附卷双文本）+ 主任务 / 子任务（下拉页签、进度看板与自动汇总）+ 独立审核会话；内置云效工作台（账号与项目、缺陷处理与通知、流水线、代码、测试、制品、规则驱动的缺陷自动处理）；项目页内「本地部署」一键启停本机 Jenkins + OrbStack，查看流水线状态、选分支并运行",
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
@@ -14,11 +14,15 @@
   "files": [
     "index.js",
     "client.js",
+    "store-lock.js",
     "cordis.patch.yml",
+    "yunxiao",
+    "jenkins",
     "locale/*.json",
     "playbooks",
     "docs",
     "scripts",
+    "test",
     "icon.svg"
   ],
   "repository": {
@@ -26,7 +30,8 @@
     "url": "https://github.com/zhangcheng-zzz/dsh-project-sync.git"
   },
   "scripts": {
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "test": "node --test"
   },
   "dsh": {
     "bundle": {

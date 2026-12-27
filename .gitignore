@@ -1,5 +1,10 @@
 node_modules/
 project-sync-data.json
+# 云效数据文件含明文个人访问令牌，任何位置出现都不提交
+dsh-yunxiao.data.json
+*.data.json
+*.data.json.lock
+project-sync-data.json.lock
 .dsh-acl-recovery/
 *.log
 .DS_Store

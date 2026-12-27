@@ -8,7 +8,8 @@
  *   点击标识展开进度看板与子任务列表（顶部可按全部 / 普通任务 / 存在子任务筛选），子任务沿用主任务同款状态、结果卡与操作；主任务状态/进度由子任务实时汇总；
  * - 审核：从未提交代码或执行会话记录发起，审核会话必须新建、不能续用任务会话；
  * - 执行 / 审核结果各自留在任务页与审核页；不再保留需求、拆分方案、模块、阶段、规范实体；
- * - 触发层：pm_* 工具 + 运行时技能 + /pm 斜杠命令 + 短提示区。
+ * - 触发层：pm_* 工具 + 运行时技能 + /pm 斜杠命令 + 短提示区；
+ * - 云效工作台：Host 侧在 yunxiao/index.js（账号 / 令牌、缺陷、流水线、代码、规则引擎），由 apply() 末尾挂载，配置经 config.yunxiao 传入。
  *
  * 设计约定：
  * - 全部存储访问收敛在数据层（withStore），后续切 MySQL/HTTP API 只替换该层；
@@ -22,6 +23,9 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { applyYunxiao } from "./yunxiao/index.js";
+import { applyJenkins } from "./jenkins/index.js";
+import { withFileLock } from "./store-lock.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -542,16 +546,28 @@ function migrateV4(store) {
 async function saveStore(file, store) {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const serialized = JSON.stringify(store, null, 2) + "\n";
-  const tmp = `${file}.${process.pid}.tmp`;
+  const tmp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
   await fs.writeFile(tmp, serialized, "utf8");
   await fs.rename(tmp, file);
 }
 
-async function withStore(file, mutator) {
-  const store = await loadStore(file);
-  const result = await mutator(store);
-  await saveStore(file, store);
-  return result;
+// 同一数据文件的读改写必须串行：否则并发的写请求各自基于旧快照写回，会互相覆盖（丢更新）。
+// 队列按文件路径分桶；mutator 抛错只让本次请求失败，不阻塞后面的请求。
+const storeWriteQueues = new Map();
+
+function withStore(file, mutator) {
+  const key = path.resolve(file);
+  const previous = storeWriteQueues.get(key) || Promise.resolve();
+  const operation = previous.catch(() => {}).then(() => withFileLock(key, async () => {
+    const store = await loadStore(file);
+    const result = await mutator(store);
+    await saveStore(file, store);
+    return result;
+  }, { timeoutMs: 15000, staleMs: 30000 }));
+  const tail = operation.catch(() => {});
+  storeWriteQueues.set(key, tail);
+  tail.then(() => { if (storeWriteQueues.get(key) === tail) storeWriteQueues.delete(key); });
+  return operation;
 }
 
 // 只读访问：不回写文件（工作台与 agent 工具的高频读取走这里）
@@ -4211,6 +4227,19 @@ function apply(ctx, suppliedConfig = {}) {
       }
     }), "dsh-project-sync: rpc route");
   });
+
+  // 云效工作台（独立子模块）：数据文件 / RPC 路由 / 工具名沿用原插件；配置非法只跳过云效，不影响项目工作台
+  try {
+    applyYunxiao(ctx, suppliedConfig.yunxiao && typeof suppliedConfig.yunxiao === "object" ? suppliedConfig.yunxiao : {});
+  } catch (error) {
+    console.warn("[dsh-project-sync] yunxiao skipped:", error instanceof Error ? error.message : error);
+  }
+  // 本地部署（Jenkins + OrbStack）：独立子模块 / 数据文件 / RPC 路由，异常只跳过自己
+  try {
+    applyJenkins(ctx, suppliedConfig.jenkins && typeof suppliedConfig.jenkins === "object" ? suppliedConfig.jenkins : {});
+  } catch (error) {
+    console.warn("[dsh-project-sync] jenkins skipped:", error instanceof Error ? error.message : error);
+  }
 }
 
 export {
@@ -4218,6 +4247,8 @@ export {
   SKILLS,
   PROMPT_SECTION_TEXT,
   apply,
+  applyJenkins,
+  applyYunxiao,
   createRpc,
   createService,
   defaultStore,
@@ -4233,5 +4264,6 @@ export {
   recomputeAncestors,
   registerTools,
   runPmCommand,
-  saveStore
+  saveStore,
+  withStore
 };

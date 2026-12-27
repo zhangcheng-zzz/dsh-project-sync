@@ -1,7 +1,20 @@
-# dsh-project-sync: 跨设备项目管理工作台（原型，本地 JSON 存储）
+# dsh-project-sync: 项目工作台 + 云效工作台（原型，本地 JSON 存储）
 - insert:
     - id: dsh-project-sync
       name: 'dsh-project-sync'
       config:
         deviceName: '本机'
         localWorkspaceName: ''
+        # 云效工作台（可选）：缺省时沿用下列默认值。dataFile 为相对路径时按 Harness 进程工作目录解析；
+        # 个人访问令牌以明文保存在该文件中，请勿提交到 Git 或放入公开同步目录。
+        yunxiao:
+          dataFile: './dsh-yunxiao.data.json'
+          apiBaseUrl: 'https://openapi-rdc.aliyuncs.com'
+          timeoutMs: 45000
+          cacheMaxItems: 100
+        # 本地部署（Jenkins + OrbStack）：与项目、云效分开的独立数据文件 / RPC；凭据在页面「设置」里保存。
+        jenkins:
+          dataFile: './dsh-jenkins.data.json'
+          url: 'http://127.0.0.1:8091'
+          serviceName: 'jenkins-lts17'
+          timeoutMs: 15000
