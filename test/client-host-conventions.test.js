@@ -313,3 +313,18 @@ test("yunxiao dashboard page is a React YxDashboardPage", () => {
   assert.ok(client.includes("h(DomChunk, { node: defectTable(pending.slice(0, YX_PREVIEW_LIMIT)) })"));
   assert.ok(!client.includes("function flowGrid(items)"));
 });
+
+test("yunxiao tests and packages pages are React", () => {
+  assert.ok(client.includes("function YxTestsPage()"));
+  assert.ok(client.includes("function YxPlanGrid({ items })"));
+  assert.ok(client.includes("function YxPlanCard({ plan })"));
+  assert.ok(client.includes("function YxPackagesPage()"));
+  assert.ok(client.includes("function YxPackageGrid({ items })"));
+  assert.ok(client.includes("function YxPackageCard({ repo })"));
+  assert.ok(client.includes("mountYxReact(main, h(YxTestsPage))"));
+  assert.ok(client.includes("mountYxReact(main, h(YxPackagesPage))"));
+  assert.ok(client.includes("function YxPager({ pageData, onPage })"));
+  assert.ok(client.includes("function YxRequirementCard({ account, project })"));
+  assert.ok(!client.includes("function planGrid(items)"));
+  assert.ok(!client.includes("function packageGrid(items)"));
+});

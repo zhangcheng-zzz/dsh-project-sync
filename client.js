@@ -6999,6 +6999,15 @@ window.__ModuleLoader__.load({
         list.length ? h("div", { className: "dps-page-actions" }, list) : null
       );
     }
+    // 与 pager(pageData, onPage) 输出同构：yx-page → dps-pager。
+    function YxPager({ pageData, onPage }) {
+      const pages = Math.max(1, Math.ceil((pageData.total || 0) / (pageData.pageSize || YX_PAGE_SIZE)));
+      return h("div", { className: "dps-pager" },
+        h(YxButton, { text: "上一页", disabled: pageData.page <= 1, onClick: function () { onPage(Math.max(1, pageData.page - 1)); } }),
+        h("span", null, trText("第 " + pageData.page + " / " + pages + " 页 · 共 " + (pageData.total || 0) + " 条")),
+        h(YxButton, { text: "下一页", disabled: pageData.page >= pages, onClick: function () { onPage(Math.min(pages, pageData.page + 1)); } })
+      );
+    }
     function yxField(label, control) { return fieldEl(label, control); }
     function yxInput(type, placeholder, value) {
       if (type === "textarea") {
@@ -9555,16 +9564,54 @@ window.__ModuleLoader__.load({
         });
       }
 
-      function renderTests() {
-        var section = yxNode("section", "yx-section");
-        var title = yxNode("div", "yx-title");
-        var copy = yxNode("div");
-        copy.append(yxNode("h2", "", "测试"), yxNode("p", "", "组织内可见的测试计划与用例通过情况；编排里的测试卡点可按通过率决定是否继续。"));
-        title.append(copy, yxButton("刷新", "", function () { state.tests.loaded = false; loadTestPlans(); }));
-        section.append(title);
-        if (!renderRequirement(section)) { main.append(section); return; }
+      // 云效「测试」页：测试计划统计 + 方格卡片 + 分页。
+      function YxRequirementCard({ account, project }) {
+        return h("section", { className: "yx-section" },
+          h("div", { className: "dps-card" },
+            h(YxEmpty, { title: !account ? "请先配置云效账号" : "请先选择项目", detail: "请到“设置”完成配置。" }),
+            h(YxButton, { text: "前往设置", cls: "primary", onClick: function () { setTab("overview"); } })
+          )
+        );
+      }
+      function YxPlanCard({ plan }) {
+        var kind = String(plan.status || "").trim() === "进行中" ? "run" : "ok";
+        var total = plan.caseTotal || 0;
+        var passed = plan.casePassed || 0;
+        var rate = total ? Math.round((passed / total) * 100) : null;
+        return h("article", { className: "yx-record yx-tile-card tone-" + kind },
+          h("div", { className: "yx-record-head" },
+            h("span", { className: "dps-badge" }, trText(plan.id ? "#" + plan.id : "测试计划")),
+            h("span", { className: "dps-badge " + kind }, trText(plan.status || "-"))
+          ),
+          h("div", { className: "yx-record-title", title: plan.name || "未命名测试计划" }, trText(plan.name || "未命名测试计划")),
+          h("div", { className: "yx-record-meta" },
+            h("span", null, trText(total ? passed + "/" + total + " 用例通过" : "用例数未知")),
+            plan.caseFailed ? h("span", null, trText("失败 " + plan.caseFailed)) : null,
+            plan.ownerName ? h("span", null, plan.ownerName) : null
+          ),
+          h("div", { className: "yx-record-foot" },
+            h("div", { className: "yx-pbar" },
+              h("i", {
+                style: {
+                  width: (rate === null ? 0 : rate) + "%",
+                  background: rate !== null && rate < 90 ? "var(--yx-warn)" : "var(--yx-ok)"
+                }
+              })
+            ),
+            h("span", { className: "dps-muted" }, trText(rate === null ? "通过率 -" : "通过率 " + rate + "% · 卡点 90%"))
+          )
+        );
+      }
+      function YxPlanGrid({ items }) {
+        return h("div", { className: "yx-record-list yx-tile-grid" },
+          items.map(function (plan, index) { return h(YxPlanCard, { key: plan.id || index, plan: plan }); })
+        );
+      }
+      function YxTestsPage() {
+        var account = selectedAccount();
+        var project = selectedProject();
+        if (!account || !project) return h(YxRequirementCard, { account: account, project: project });
         var items = state.tests.plans || [];
-        // 统计条：总数取服务端，状态计数来自当前页。
         var running = 0, done = 0, other = 0;
         items.forEach(function (plan) {
           var normalized = String(plan.status || "").trim();
@@ -9572,58 +9619,36 @@ window.__ModuleLoader__.load({
           else if (normalized && normalized !== "-") done++;
           else other++;
         });
-        var strip = yxNode("div", "yx-statstrip");
-        strip.append(
-          statTile({ label: "全部计划", value: state.tests.total || items.length, hint: "本页 " + items.length + " 条" }),
-          statTile({ label: "进行中", tone: "run", value: running, hint: "本页计数" }),
-          statTile({ label: "已完成", tone: "ok", value: done, hint: "本页计数" }),
-          statTile({ label: "其他状态", value: other, hint: "本页计数" })
+        function onPlanPage(next) { state.tests.page = next; loadTestPlans(); }
+        var body;
+        if (!state.tests.loaded) body = h(YxEmpty, { title: "正在读取测试计划", detail: "" });
+        else if (state.tests.error) body = h(YxEmpty, { title: "测试计划读取失败", detail: state.tests.error + "。请检查个人访问令牌是否勾选「测试管理」读权限后重试。" });
+        else body = h(React.Fragment, null,
+          h("div", { className: "yx-list-toolbar" },
+            h("div", null),
+            h(YxPager, { pageData: state.tests, onPage: onPlanPage })
+          ),
+          state.tests.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.tests.cachedAt) + " 的缓存。")) : null,
+          !items.length ? h(YxEmpty, { title: "暂无测试计划", detail: "" }) : h(YxPlanGrid, { items: items }),
+          h(YxPager, { pageData: state.tests, onPage: onPlanPage })
         );
-        var card = yxNode("div", "yx-card");
-        if (!state.tests.loaded) card.append(empty("正在读取测试计划", ""));
-        else if (state.tests.error) card.append(empty("测试计划读取失败", state.tests.error + "。请检查个人访问令牌是否勾选「测试管理」读权限后重试。"));
-        else {
-          function onPlanPage(next) { state.tests.page = next; loadTestPlans(); }
-          var toolbar = yxNode("div", "yx-list-toolbar");
-          toolbar.append(yxNode("div"), pager(state.tests, onPlanPage));
-          card.append(toolbar);
-          if (state.tests.stale) card.append(yxNode("div", "yx-stale", "云效暂时不可用，当前为 " + formatDate(state.tests.cachedAt) + " 的缓存。"));
-          if (!items.length) card.append(empty("暂无测试计划", ""));
-          else card.append(planGrid(items));
-          card.append(pager(state.tests, onPlanPage));
-        }
-        section.append(strip, card);
-        main.append(section);
+        return h("section", { className: "yx-section" },
+          h("div", { className: "dps-stats yx-stats" },
+            h(YxStatTile, { label: "全部计划", value: state.tests.total || items.length, hint: "本页 " + items.length + " 条" }),
+            h(YxStatTile, { label: "进行中", tone: "run", value: running, hint: "本页计数" }),
+            h(YxStatTile, { label: "已完成", tone: "ok", value: done, hint: "本页计数" }),
+            h(YxStatTile, { label: "其他状态", value: other, hint: "本页计数" })
+          ),
+          h("div", { className: "dps-card" }, body)
+        );
       }
-
-      // 测试计划方格卡片：进行中/已完成用左轨着色，通过率进度条占满卡片底部。
-      function planGrid(items) {
-        var wrap = yxNode("div", "yx-record-list yx-tile-grid");
-        items.forEach(function (plan) {
-          var kind = String(plan.status || "").trim() === "进行中" ? "run" : "ok";
-          var card = yxNode("article", "yx-record yx-tile-card tone-" + kind);
-          var head = yxNode("div", "yx-record-head");
-          head.append(yxNode("span", "yx-badge", plan.id ? "#" + plan.id : "测试计划"), yxNode("span", "yx-badge " + kind, plan.status || "-"));
-          var title = yxNode("div", "yx-record-title", plan.name || "未命名测试计划");
-          title.title = plan.name || "未命名测试计划";
-          var total = plan.caseTotal || 0;
-          var passed = plan.casePassed || 0;
-          var rate = total ? Math.round((passed / total) * 100) : null;
-          var meta = yxNode("div", "yx-record-meta");
-          meta.append(yxNode("span", "", total ? passed + "/" + total + " 用例通过" : "用例数未知"));
-          if (plan.caseFailed) meta.append(yxNode("span", "", "失败 " + plan.caseFailed));
-          if (plan.ownerName) meta.append(yxNode("span", "", plan.ownerName));
-          var progress = yxNode("div", "yx-pbar");
-          var fill = yxNode("i");
-          fill.style.width = (rate === null ? 0 : rate) + "%";
-          fill.style.background = rate !== null && rate < 90 ? "var(--yx-warn)" : "var(--yx-ok)";
-          progress.append(fill);
-          var foot = yxNode("div", "yx-record-foot");
-          foot.append(progress, yxNode("span", "yx-muted", rate === null ? "通过率 -" : "通过率 " + rate + "% · 卡点 90%"));
-          card.append(head, title, meta, foot);
-          wrap.append(card);
-        });
-        return wrap;
+      function renderTests() {
+        mountYxReact(main, h(YxTestsPage));
+        if (headSlot) mountYxReact(headSlot, h(YxPageHead, {
+          title: "测试",
+          desc: "组织内可见的测试计划与用例通过情况；编排里的测试卡点可按通过率决定是否继续。",
+          actions: [h(YxButton, { key: "refresh", text: "刷新", onClick: function () { state.tests.loaded = false; loadTestPlans(); } })]
+        }));
       }
 
       function loadPackageRepos() {
@@ -9654,16 +9679,33 @@ window.__ModuleLoader__.load({
         return "other";
       }
 
-      function renderPackages() {
-        var section = yxNode("section", "yx-section");
-        var title = yxNode("div", "yx-title");
-        var copy = yxNode("div");
-        copy.append(yxNode("h2", "", "制品"), yxNode("p", "", "组织内的制品仓库；制品版本仍以云效页面为准，这里的列表用于快速确认仓库可用性。"));
-        title.append(copy, yxButton("刷新", "", function () { state.packages.loaded = false; loadPackageRepos(); }));
-        section.append(title);
-        if (!renderRequirement(section)) { main.append(section); return; }
+      // 云效「制品」页：制品仓库统计 + 方格卡片 + 分页。
+      function YxPackageCard({ repo }) {
+        var kind = packageRepoKind(repo.type);
+        var tone = kind === "lang" ? " tone-ok" : kind === "image" ? " tone-run" : "";
+        return h("article", { className: "yx-record yx-tile-card" + tone },
+          h("div", { className: "yx-record-head" },
+            h("span", { className: "dps-badge" }, trText(repo.type || "制品库"))
+          ),
+          h("div", { className: "yx-record-title", title: repo.name || "未命名制品库" }, trText(repo.name || "未命名制品库")),
+          h("div", { className: "yx-record-meta" },
+            repo.description ? h("span", null, trText(repo.description)) : null
+          ),
+          h("div", { className: "yx-record-foot" },
+            h("span", { className: "dps-muted" }, trText(repo.createdAt ? "创建于 " + formatDate(repo.createdAt) : ""))
+          )
+        );
+      }
+      function YxPackageGrid({ items }) {
+        return h("div", { className: "yx-record-list yx-tile-grid" },
+          items.map(function (repo, index) { return h(YxPackageCard, { key: repo.id || repo.name || index, repo: repo }); })
+        );
+      }
+      function YxPackagesPage() {
+        var account = selectedAccount();
+        var project = selectedProject();
+        if (!account || !project) return h(YxRequirementCard, { account: account, project: project });
         var items = state.packages.repos || [];
-        // 统计条：总数取服务端，类型计数来自当前页。
         var lang = 0, image = 0, other = 0;
         items.forEach(function (repo) {
           var kind = packageRepoKind(repo.type);
@@ -9671,48 +9713,36 @@ window.__ModuleLoader__.load({
           else if (kind === "image") image++;
           else other++;
         });
-        var strip = yxNode("div", "yx-statstrip");
-        strip.append(
-          statTile({ label: "全部制品库", value: state.packages.total || items.length, hint: "本页 " + items.length + " 条" }),
-          statTile({ label: "语言包", tone: "ok", value: lang, hint: "本页计数" }),
-          statTile({ label: "镜像与 Charts", tone: "run", value: image, hint: "本页计数" }),
-          statTile({ label: "其他类型", value: other, hint: "本页计数" })
+        function onPackagePage(next) { state.packages.page = next; loadPackageRepos(); }
+        var body;
+        if (!state.packages.loaded) body = h(YxEmpty, { title: "正在读取制品仓库", detail: "" });
+        else if (state.packages.error) body = h(YxEmpty, { title: "制品仓库读取失败", detail: state.packages.error + "。当前组织的制品 OpenAPI 可能未开放。" });
+        else body = h(React.Fragment, null,
+          h("div", { className: "yx-list-toolbar" },
+            h("div", null),
+            h(YxPager, { pageData: state.packages, onPage: onPackagePage })
+          ),
+          state.packages.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.packages.cachedAt) + " 的缓存。")) : null,
+          !items.length ? h(YxEmpty, { title: "暂无制品仓库", detail: "" }) : h(YxPackageGrid, { items: items }),
+          h(YxPager, { pageData: state.packages, onPage: onPackagePage })
         );
-        var card = yxNode("div", "yx-card");
-        if (!state.packages.loaded) card.append(empty("正在读取制品仓库", ""));
-        else if (state.packages.error) card.append(empty("制品仓库读取失败", state.packages.error + "。当前组织的制品 OpenAPI 可能未开放。"));
-        else {
-          function onPackagePage(next) { state.packages.page = next; loadPackageRepos(); }
-          var toolbar = yxNode("div", "yx-list-toolbar");
-          toolbar.append(yxNode("div"), pager(state.packages, onPackagePage));
-          card.append(toolbar);
-          if (state.packages.stale) card.append(yxNode("div", "yx-stale", "云效暂时不可用，当前为 " + formatDate(state.packages.cachedAt) + " 的缓存。"));
-          if (!items.length) card.append(empty("暂无制品仓库", ""));
-          else card.append(packageGrid(items));
-          card.append(pager(state.packages, onPackagePage));
-        }
-        section.append(strip, card);
-        main.append(section);
+        return h("section", { className: "yx-section" },
+          h("div", { className: "dps-stats yx-stats" },
+            h(YxStatTile, { label: "全部制品库", value: state.packages.total || items.length, hint: "本页 " + items.length + " 条" }),
+            h(YxStatTile, { label: "语言包", tone: "ok", value: lang, hint: "本页计数" }),
+            h(YxStatTile, { label: "镜像与 Charts", tone: "run", value: image, hint: "本页计数" }),
+            h(YxStatTile, { label: "其他类型", value: other, hint: "本页计数" })
+          ),
+          h("div", { className: "dps-card" }, body)
+        );
       }
-
-      function packageGrid(items) {
-        var wrap = yxNode("div", "yx-record-list yx-tile-grid");
-        items.forEach(function (repo) {
-          var kind = packageRepoKind(repo.type);
-          var tone = kind === "lang" ? " tone-ok" : kind === "image" ? " tone-run" : "";
-          var card = yxNode("article", "yx-record yx-tile-card" + tone);
-          var head = yxNode("div", "yx-record-head");
-          head.append(yxNode("span", "yx-badge", repo.type || "制品库"));
-          var title = yxNode("div", "yx-record-title", repo.name || "未命名制品库");
-          title.title = repo.name || "未命名制品库";
-          var meta = yxNode("div", "yx-record-meta");
-          if (repo.description) meta.append(yxNode("span", "", repo.description));
-          var foot = yxNode("div", "yx-record-foot");
-          foot.append(yxNode("span", "yx-muted", repo.createdAt ? "创建于 " + formatDate(repo.createdAt) : ""));
-          card.append(head, title, meta, foot);
-          wrap.append(card);
-        });
-        return wrap;
+      function renderPackages() {
+        mountYxReact(main, h(YxPackagesPage));
+        if (headSlot) mountYxReact(headSlot, h(YxPageHead, {
+          title: "制品",
+          desc: "组织内的制品仓库；制品版本仍以云效页面为准，这里的列表用于快速确认仓库可用性。",
+          actions: [h(YxButton, { key: "refresh", text: "刷新", onClick: function () { state.packages.loaded = false; loadPackageRepos(); } })]
+        }));
       }
 
       // —— 流程编排：画布 + 客户端运行引擎 ——————————————————————————————————

@@ -40,6 +40,7 @@
 | 文档历史版本 | `DocHistoryBody` / `DocRevisionItem` | `renderDocHistory` 取数后 `mountPageReact(right, ...)` |
 | 会话 | `SessionsPage` | `renderSessions` → `mountPageReact`；选择集/全选/半选/批量按钮/更多菜单/引用（`openXrefCode`） |
 | 审核 | `ReviewsPage` / `ReviewDetailCard` / `FindingRow` | 左侧审核记录列表；右侧卡头、meta、变更集、摘要、五维结果、要求核对表、规范建议、裁决记录、动作栏（`reviewPickerButton` 仍为 DomChunk 小件） |
+| 云效测试/制品页 | `YxTestsPage` / `YxPlanGrid` / `YxPlanCard`、`YxPackagesPage` / `YxPackageGrid` / `YxPackageCard` / `YxPager` / `YxRequirementCard` | `renderTests`/`renderPackages` → `mountYxReact(main, ...)` + `YxPageHead`；统计条、加载/错误/缓存提示、空态、卡片、上下分页器 |
 | 云效概览（dashboard） | `YxDashboardPage` / `YxFlowGrid` / `YxFlowCard` | `createYunxiaoWorkbench.renderDashboard` → `mountYxReact(main, ...)` + `YxPageHead`；6 个统计块跳页签、待处理缺陷卡经 DomChunk 嵌 `defectTable`、流程编排卡 |
 | 云效设置页（overview） | `YxOverviewPage` / `YxAccountGrid` / `YxAccountCard` / `YxProjectCard` / `YxWorkspaceBindingCard` / `YxStatTile` / `YxButton` / `YxEmpty` / `YxPageHead` | `createYunxiaoWorkbench.renderOverview` → `mountYxReact(main, ...)` + `mountYxReact(headSlot, YxPageHead)`；`saveWorkspaceBinding`/`loadProjects` 等动作保留 |
 | 本地部署 | `DeployPage` / `DeployEnvCard` / `DeploySvcTile` / `DeployRunsCard` / `DeployToolbar` / `DeployResults` / `DeployRunRow` / `DeployEmptyState` / `DeploySkeleton` / `JdButton` | `renderDeploy` 只留 `pageHead` 后 `mountPageReact`；`jd` 仍负责轮询/取数；筛选/搜索/排序只触发组件内 `setTick` 重绘（不再 `renderAll`），读取 `jd.*` 共享状态 |
@@ -60,7 +61,7 @@
 - **文档**：`docPartTabs`/`docPickerButton`/`docTocButton`/`trashPickerButton` 仍为 DOM 小件经 DomChunk 嵌入。
 - **任务页小件**：`buildSubtaskBoardV5`/`buildSubtaskRowV5`/`buildSubtaskRowActionsV5` 等仍为 DOM 构建器（经 DomChunk 嵌入 TasksPage）。
 - **本地部署页**：页面已 React；`jd` 轮询/取数与 `jdShortUrl`/`jdJobUrl` 等纯函数保留，旧 `jdEmptyState`/`jdSkeleton`/`jdRunRow`/`jdRenderResults`/`jdBuildToolbar`/`jdRefreshResults`/`jdResetFilters` 已删除。
-- **云效工作台**：设置页（overview）与概览仪表盘（dashboard）已迁为 React；概览的待处理缺陷卡暂用 `DomChunk` 嵌入 `defectTable`，流程编排卡片为 `YxFlowGrid`/`YxFlowCard`；页头经 `YxPageHead` 单独挂到 `headSlot`。其余页面（defects/pipelines/code/tests/packages/flows/runs/inbox/legacyCanvas…）仍为命令式 DOM；云效弹窗 `yxModal` 也是独立命令式实现。
+- **云效工作台**：设置页（overview）与概览仪表盘（dashboard）已迁为 React；概览的待处理缺陷卡暂用 `DomChunk` 嵌入 `defectTable`，流程编排卡片为 `YxFlowGrid`/`YxFlowCard`；页头经 `YxPageHead` 单独挂到 `headSlot`。测试页与制品页已迁为 React（`YxTestsPage`/`YxPlanGrid`/`YxPlanCard`、`YxPackagesPage`/`YxPackageGrid`/`YxPackageCard`，共用 `YxPager` 与 `YxRequirementCard`）；其余页面（defects/pipelines/code/flows/runs/inbox/legacyCanvas…）仍为命令式 DOM；云效弹窗 `yxModal` 也是独立命令式实现。
 - 云效页面级 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact` / `unmountYxReact`）管理，`render()` 与 `stop()` 前统一 unmount；React 页不再走 `yxLiftPageHead`（标题不放进 `main` 内的 `.yx-title`）。
 - `TaskDrawerBody` 的主按钮仍通过 `DomChunk` 嵌入 `btn()` 生成的 DOM；`taskRowActions`/`rowMenuBtn` 等仍返回 DOM 节点。
 - i18n 仍非“全量”：不少 JSX 内 hard-code 中文、模板字符串/拼接文案未提取成词条。词典/规则未命中的文案保持中文。
