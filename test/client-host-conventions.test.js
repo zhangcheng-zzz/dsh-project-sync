@@ -145,3 +145,11 @@ test("common chrome text goes through the Chinese-source trText dictionary", () 
   assert.ok(client.includes('copy.append(el("h1", "dps-page-title", trText(title)))'));
   assert.ok(client.includes('w.append(el("label", "", trText(label)), control)'));
 });
+
+test("el()/yxNode() text parameters go through trText and the dictionary covers their literals", () => {
+  assert.ok(client.includes('e.textContent = trText(String(text))'));
+  assert.ok(client.includes('element.textContent = trText(String(text))'));
+  assert.ok(client.includes('"子任务总览": "Subtask overview"'));
+  assert.ok(client.includes('"实现链路附卷": "Implementation appendix"'));
+  assert.ok(client.includes('"云效账号": "Yunxiao accounts"'));
+});
