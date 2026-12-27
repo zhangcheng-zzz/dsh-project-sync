@@ -1612,20 +1612,27 @@ window.__ModuleLoader__.load({
           ref: (node) => { drawer = node; }
         }, model.open ? h(DrawerView, { key: model.seq, model }) : null);
       }
+      function ConfirmModalBody({ title, message, onConfirm, danger, okLabel }) {
+        const [busy, setBusy] = React.useState(false);
+        const confirm = () => {
+          if (busy) return;
+          setBusy(true);
+          Promise.resolve().then(onConfirm)
+            .catch((e) => toast(e instanceof Error ? e.message : String(e), true))
+            .finally(() => setBusy(false));
+        };
+        return h(React.Fragment, null,
+          h("h3", null, title),
+          h("p", null, message),
+          h("div", { className: "dps-dialog-actions" },
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
+            h("button", { type: "button", className: "dps-btn " + (danger ? "danger-solid" : "primary"), disabled: busy, onClick: confirm },
+              h("span", null, okLabel || "确认"))
+          )
+        );
+      }
       function confirmModal(title, message, onConfirm, danger, okLabel) {
-        openDrawer((d) => {
-          d.append(el("h3", "", title), el("p", "", message));
-          const actions = el("div", "dps-dialog-actions");
-          const cancel = btn("取消", "", closeDrawer);
-          const ok = btn(okLabel || "确认", danger ? "danger-solid" : "primary", () => {
-            ok.disabled = true;
-            Promise.resolve().then(onConfirm)
-              .catch((e) => toast(e instanceof Error ? e.message : String(e), true))
-              .finally(() => { ok.disabled = false; });
-          });
-          actions.append(cancel, ok);
-          d.append(actions);
-        });
+        openDrawer((body) => mountDrawerReact(body, h(ConfirmModalBody, { title, message, onConfirm, danger: Boolean(danger), okLabel })));
       }
 
       // ---- 云效工作台接入：云效段代码在文件末尾（createYunxiaoWorkbench 等），这里只负责外壳——模式切换、侧栏、内容区分发 ----
@@ -1839,16 +1846,18 @@ window.__ModuleLoader__.load({
           )
         );
       }
+      // 在抽屉 body 内挂一个 React 子 root（DrawerView 卸载时会按 data-dps-react-root 清理）。
+      function mountDrawerReact(body, element) {
+        const host = el("div", "dps-react-in-drawer");
+        host.style.display = "contents";
+        host.setAttribute("data-dps-react-root", "");
+        body.append(host);
+        const root = ReactDomClient.createRoot(host);
+        host.__dpsReactRoot = root;
+        root.render(element);
+      }
       function formModal(opt) {
-        openDrawer((body) => {
-          const host = el("div", "dps-form-modal-host");
-          host.style.display = "contents";
-          host.setAttribute("data-dps-react-root", "");
-          const root = ReactDomClient.createRoot(host);
-          host.__dpsReactRoot = root;
-          body.append(host);
-          root.render(h(FormModalBody, { opt }));
-        });
+        openDrawer((body) => mountDrawerReact(body, h(FormModalBody, { opt })));
       }
 
       // ---- 数据加载 ----

@@ -94,3 +94,11 @@ test("formModal body is a React component mounted in a tracked child root", () =
   assert.ok(client.includes("MutationObserver(() => syncMeta())"));
   assert.ok(client.includes("root.unmount()"));
 });
+
+test("confirmModal content is a React component sharing the drawer child-root mounter", () => {
+  assert.ok(client.includes("function ConfirmModalBody("));
+  assert.ok(client.includes("function mountDrawerReact("));
+  assert.ok(client.includes("mountDrawerReact(body, h(ConfirmModalBody"));
+  assert.ok(client.includes("mountDrawerReact(body, h(FormModalBody"));
+  assert.ok(!client.includes('const cancel = btn("取消", "", closeDrawer);'));
+});
