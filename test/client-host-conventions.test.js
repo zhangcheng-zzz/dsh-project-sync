@@ -362,7 +362,10 @@ test("yunxiao flows shell is React with DomChunk subpages", () => {
   assert.ok(client.includes("function YxInboxPage()"));
   assert.ok(client.includes("sub === \"rules\" ? h(YxPoliciesPage) : null"));
   assert.ok(client.includes("sub === \"inbox\" ? h(YxInboxPage) : null"));
-  assert.ok(client.includes("renderRunsPage(holder)"));
+  assert.ok(client.includes("function YxRunsPage()"));
+  assert.ok(client.includes("function YxRunCard({ run })"));
+  assert.ok(client.includes("sub === \"runs\" ? h(YxRunsPage) : null"));
+  assert.ok(!client.includes("function renderRunsPage(section)"));
   assert.ok(client.includes("renderLegacyCanvasPage(holder)"));
   assert.ok(!client.includes("function renderPoliciesPage(section)"));
   assert.ok(!client.includes("function renderInboxPage(section)"));
@@ -382,4 +385,13 @@ test("yunxiao policy and inbox subpages are React", () => {
   assert.ok(client.includes('yxConfirm("删除规则「" + policy.name + "」？历史运行记录保留。"'));
   assert.ok(client.includes('text: "✓ 批准并修复"'));
   assert.ok(!client.includes("function policyCard(policy, index)"));
+});
+
+test("yunxiao runs subpage is React", () => {
+  assert.ok(client.includes("function YxRunsPage()"));
+  assert.ok(client.includes("function YxRunCard({ run })"));
+  assert.ok(client.includes("sub === \"runs\" ? h(YxRunsPage) : null"));
+  assert.ok(client.includes('text: "立即扫描"'));
+  assert.ok(client.includes('text: "批准"'));
+  assert.ok(!client.includes("function renderRunsPage(section)"));
 });

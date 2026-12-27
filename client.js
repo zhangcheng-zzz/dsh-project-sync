@@ -9973,11 +9973,10 @@ window.__ModuleLoader__.load({
         var project = selectedProject();
         var subNode = React.useMemo(function () {
           if (!account || !project) return null;
-          if (sub === "rules" || sub === "inbox") return null;
+          if (sub === "rules" || sub === "inbox" || sub === "runs") return null;
           var holder = document.createElement("div");
           holder.style.display = "contents";
-          if (sub === "runs") renderRunsPage(holder);
-          else renderLegacyCanvasPage(holder);
+          renderLegacyCanvasPage(holder);
           return holder;
         }, [sub, account && account.id, project && project.id]);
         React.useEffect(function () {
@@ -10035,6 +10034,7 @@ window.__ModuleLoader__.load({
           ),
           sub === "rules" ? h(YxPoliciesPage) : null,
           sub === "inbox" ? h(YxInboxPage) : null,
+          sub === "runs" ? h(YxRunsPage) : null,
           subNode ? h(DomChunk, { node: subNode }) : null
         );
       }
@@ -10412,76 +10412,82 @@ window.__ModuleLoader__.load({
         dialog.foot.append(yxButton("关闭", "", dialog.close));
       }
 
-      function renderRunsPage(section) {
-        var engineStatus = state.engine.status;
-        var head = yxNode("div", "yx-card");
-        var line = yxNode("div", "yx-actions");
-        var engineChip = yxNode("span", "yx-badge " + (engineStatus && engineStatus.available ? "ok" : "fail"),
-          engineStatus ? (engineStatus.available ? "引擎已启用" : "引擎不可用") : "引擎状态未知");
-        engineChip.title = engineStatus && engineStatus.lastScanAt ? "上轮扫描 " + shortDateTime(engineStatus.lastScanAt) : "";
-        line.append(engineChip);
-        if (engineStatus && engineStatus.lastScanError) line.append(yxNode("span", "yx-muted", "扫描异常：" + engineStatus.lastScanError));
-        var filter = yxNode("select", "yx-select");
-        filter.setAttribute("aria-label", "按状态筛选运行记录");
-        [["", "全部状态"]].concat(Object.keys(RUN_STATUS_META).map(function (key) { return [key, RUN_STATUS_META[key][0]]; })).forEach(function (item) {
-          var option = yxNode("option", "", item[1]);
-          option.value = item[0];
-          if (item[0] === state.runs.status) option.selected = true;
-          filter.append(option);
-        });
-        filter.addEventListener("change", function () {
-          state.runs.status = filter.value;
-          loadRuns();
-        });
-        line.append(filter);
-        line.append(yxButton("刷新", "", function () { loadRuns(); loadEngineStatus(); }));
-        line.append(yxButton("立即扫描", "primary", function () {
-          setBusy(line, true);
-          yxRpc("engine.scanNow", {}).then(function (result) {
-            if (result && result.ok) yxToast("扫描完成" + (result.results && result.results.length ? "：" + result.results.map(function (item) { return item.name + " 命中 " + (item.matched || 0); }).join("，") : "：暂无启用的到期规则"));
-            loadRuns();
-          }).catch(function (error) { yxToast("扫描失败：" + error.message, true); }).then(function () { setBusy(line, false); });
-        }));
-        head.append(line);
-        section.append(head);
-        if (!state.runs.items.length) {
-          var runsEmpty = yxNode("div", "yx-card");
-          runsEmpty.append(empty("暂无运行记录", "规则命中缺陷后会在这里生成运行台账"));
-          section.append(runsEmpty);
-          return;
-        }
-        var list = yxNode("div", "yx-record-list");
-        state.runs.items.forEach(function (run) {
-          var row = yxNode("article", "yx-record yx-record-clickable yx-tile-card" + (run.status === "failed" || run.status === "needs-human" ? " tone-fail" : run.status === "succeeded" ? " tone-ok" : run.status === "awaiting-confirm" ? " tone-run" : ""));
-          row.addEventListener("click", function (event) {
+      // 云效「编排 · 运行记录」子页：React 卡片；运行详情弹窗与确认裁决仍走既有 openRunDetail/confirmRun。
+      function YxRunCard({ run }) {
+        var statusMeta = RUN_STATUS_META[run.status] || [run.status || "未知", ""];
+        var tone = run.status === "failed" || run.status === "needs-human" ? " tone-fail" : run.status === "succeeded" ? " tone-ok" : run.status === "awaiting-confirm" ? " tone-run" : "";
+        var modeText = (POLICY_MODE_META[run.mode] || {}).label || run.mode || "";
+        return h("article", {
+          className: "yx-record yx-record-clickable yx-tile-card" + tone,
+          onClick: function (event) {
             if (event.target.closest("button")) return;
             openRunDetail(run.id);
-          });
-          var headRow = yxNode("div", "yx-record-head");
-          headRow.append(runBadge(run.status), yxNode("strong", "", (run.serial || run.defectId) + " " + (run.subject || "")));
-          var meta = yxNode("div", "yx-record-meta");
-          meta.append(yxNode("span", "", "规则：" + (run.policyName || run.policyId)));
-          meta.append(yxNode("span", "", (POLICY_MODE_META[run.mode] || {}).label || run.mode));
-          if (run.result && run.result.outcome) meta.append(yxNode("span", "", "结论：" + (OUTCOME_META[run.result.outcome] || run.result.outcome)));
-          if (run.result && run.result.mrUrl) {
-            var link = yxNode("a", "yx-link", "MR " + (run.result.mrId || ""));
-            link.href = run.result.mrUrl;
-            link.target = "_blank";
-            link.rel = "noreferrer";
-            meta.append(link);
           }
-          var foot = yxNode("div", "yx-record-foot");
-          foot.append(yxNode("span", "yx-muted", shortDateTime(run.startedAt) + (run.durationMs ? " · " + Math.round(run.durationMs / 1000) + " 秒" : "")));
-          var actions = yxNode("div", "yx-actions");
-          actions.append(yxButton("详情", "", function () { openRunDetail(run.id); }));
-          if (run.status === "awaiting-confirm") {
-            actions.append(yxButton("批准", "primary", function () { confirmRun(run, "approve"); }));
-          }
-          foot.append(actions);
-          row.append(headRow, meta, foot);
-          list.append(row);
-        });
-        section.append(list);
+        },
+          h("div", { className: "yx-record-head" },
+            h("span", { className: "dps-badge " + statusMeta[1] }, trText(statusMeta[0])),
+            h("strong", null, trText((run.serial || run.defectId) + " " + (run.subject || "")))
+          ),
+          h("div", { className: "yx-record-meta" },
+            h("span", null, trText("规则：" + (run.policyName || run.policyId))),
+            h("span", null, modeText ? trText(modeText) : ""),
+            run.result && run.result.outcome ? h("span", null, trText("结论：" + (OUTCOME_META[run.result.outcome] || run.result.outcome))) : null,
+            run.result && run.result.mrUrl ? h("a", {
+              className: "yx-link", href: run.result.mrUrl, target: "_blank", rel: "noreferrer"
+            }, trText("MR " + (run.result.mrId || ""))) : null
+          ),
+          h("div", { className: "yx-record-foot" },
+            h("span", { className: "dps-muted" }, trText(shortDateTime(run.startedAt) + (run.durationMs ? " · " + Math.round(run.durationMs / 1000) + " 秒" : ""))),
+            h("div", { className: "yx-actions" },
+              h(YxButton, { text: "详情", onClick: function () { openRunDetail(run.id); } }),
+              run.status === "awaiting-confirm" ? h(YxButton, { text: "批准", cls: "primary", onClick: function () { confirmRun(run, "approve"); } }) : null
+            )
+          )
+        );
+      }
+      function YxRunsPage() {
+        var engineStatus = state.engine.status;
+        var items = state.runs.items || [];
+        var lineRef = React.useRef(null);
+        function scanNow() {
+          setBusy(lineRef.current, true);
+          yxRpc("engine.scanNow", {}).then(function (result) {
+            if (result && result.ok) {
+              yxToast("扫描完成" + (result.results && result.results.length
+                ? "：" + result.results.map(function (item) { return item.name + " 命中 " + (item.matched || 0); }).join("，")
+                : "：暂无启用的到期规则"));
+            }
+            loadRuns();
+          }).catch(function (error) { yxToast("扫描失败：" + error.message, true); }).then(function () { setBusy(lineRef.current, false); });
+        }
+        return h(React.Fragment, null,
+          h("div", { className: "dps-card" },
+            h("div", { className: "yx-actions", ref: lineRef },
+              h("span", {
+                className: "dps-badge " + (engineStatus && engineStatus.available ? "ok" : "fail"),
+                title: engineStatus && engineStatus.lastScanAt ? "上轮扫描 " + shortDateTime(engineStatus.lastScanAt) : ""
+              }, trText(engineStatus ? (engineStatus.available ? "引擎已启用" : "引擎不可用") : "引擎状态未知")),
+              engineStatus && engineStatus.lastScanError ? h("span", { className: "dps-muted" }, trText("扫描异常：" + engineStatus.lastScanError)) : null,
+              h("select", {
+                className: "dps-select", "aria-label": "按状态筛选运行记录", defaultValue: state.runs.status || "",
+                onChange: function (event) { state.runs.status = event.target.value; loadRuns(); }
+              },
+                [["", "全部状态"]].concat(Object.keys(RUN_STATUS_META).map(function (key) { return [key, RUN_STATUS_META[key][0]]; })).map(function (item) {
+                  return h("option", { key: item[0], value: item[0] }, trText(item[1]));
+                })
+              ),
+              h(YxButton, { text: "刷新", onClick: function () { loadRuns(); loadEngineStatus(); } }),
+              h(YxButton, { text: "立即扫描", cls: "primary", onClick: scanNow })
+            )
+          ),
+          !items.length
+            ? h("div", { className: "dps-card" },
+                h(YxEmpty, { title: "暂无运行记录", detail: "规则命中缺陷后会在这里生成运行台账" })
+              )
+            : h("div", { className: "yx-record-list" },
+                items.map(function (run, index) { return h(YxRunCard, { key: run.id || index, run: run }); })
+              )
+        );
       }
 
       function confirmRun(run, decision) {
