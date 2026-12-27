@@ -1662,14 +1662,14 @@ test("merged client hosts the yunxiao workbench inside the project workbench she
   }
   assert.doesNotMatch(client, /\bservices\./);
   // 外壳接入：侧栏「项目 | 云效」切换、云效侧栏、模式记忆、项目列表页入口
-  for (const needle of ["function buildYxSide(", "function switchMode(", "function buildBrand(", "dps-mode-switch", 'const LS_MODE = "dps.mode"', "yxHost.showToast = toast", 'btn("云效工作台"', "workbench.render(body, headSlot)"]) {
+  for (const needle of ["function YxSide(", "function switchMode(", "function Brand(", "dps-mode-switch", 'const LS_MODE = "dps.mode"', "yxHost.showToast = toast", 'h(RButton, { text: "云效工作台"', "workbench.render(body, headSlot)"]) {
     assert.ok(client.includes(needle), "client should contain " + needle);
   }
   const tabs = section.match(/const YX_TABS = \[([\s\S]*?)\];/);
   assert.ok(tabs, "YX_TABS");
   assert.deepEqual([...tabs[1].matchAll(/label: "([^"]+)"/g)].map((m) => m[1]), ["概览", "缺陷", "流水线", "代码", "测试", "制品", "编排", "设置"]);
   // 通用组件映射到 dps-，领域样式用 yx- 前缀并把颜色指向 dps 主题变量
-  for (const needle of ['"yx-btn": "dps-btn"', '"yx-statstrip": "dps-stats yx-stats"', '"yx-card": "dps-card"', '"yx-badge": "dps-badge"', "function yxClass(", "function yxNode(", "function yxModal(", "function yxConfirm(", "function yxLiftPageHead(", "--yx-brand:var(--dps-brand)", ".dps-stats.yx-stats{", ".dps-mode-btn{", ".dps-pager{", ".yx-defect-grid{", ".yx-lightbox{", ".yx-flow-canvas{", ".yx-pbar{"]) {
+  for (const needle of ['"yx-btn": "dps-btn"', '"yx-statstrip": "dps-stats yx-stats"', '"yx-card": "dps-card"', '"yx-badge": "dps-badge"', "function yxClass(", "function yxNode(", "function yxModal(", "function yxConfirm(", "--yx-brand:var(--dps-brand)", ".dps-stats.yx-stats{", ".dps-mode-btn{", ".dps-pager{", ".yx-defect-grid{", ".yx-lightbox{", ".yx-flow-canvas{", ".yx-pbar{"]) {
     assert.ok(client.includes(needle), "client should contain " + needle);
   }
   // 页面与弹窗全部搬入
@@ -1684,7 +1684,8 @@ test("merged client hosts the yunxiao workbench inside the project workbench she
   for (const needle of ['hostService("conversation")', "createDrafts", "addAttachments", "connectWorkspace", 'yxModal("缺陷详情", false, { side: true })', 'yxButton("草稿", "ai"', 'yxButton("处理", "ai"']) {
     assert.ok(section.includes(needle), "handoff should contain " + needle);
   }
-  // 页标题抬到项目工作台页头；4 处原生确认框改为 yxConfirm（删除账号 / 合入 MR / 删除规则 / 运行裁决）
+  // 页标题由各页面的 YxPageHead 直接挂到 headSlot，旧的 DOM 抬升桥已删除；4 处原生确认框改为 yxConfirm（删除账号 / 合入 MR / 删除规则 / 运行裁决）
   assert.equal((section.match(/yxConfirm\("/g) || []).length, 4);
-  assert.ok(section.includes("yxLiftPageHead(main, headSlot)"));
+  assert.ok(!client.includes("yxLiftPageHead"));
+  assert.ok(!client.includes("yxHost.pageHead"));
 });

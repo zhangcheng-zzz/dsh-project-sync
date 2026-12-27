@@ -1,7 +1,7 @@
 # 客户端 React / i18n 渐进迁移进度
 
-> 记录 2026-12-27 的渐进迁移批次。原则：不整页重写，按模块拆出 React 组件；每步在本地 DSH GUI 验证后提交；
-> 无 react-dom 时能退回的实现保留退化路径（至少 toast）。本轮结束时的测试基线：`npm test` 79/79 通过。
+> 记录 2026-12-27 起的渐进迁移批次。原则：不整页重写，按模块拆出 React 组件；每步在本地 DSH GUI 验证后提交；
+> 无 react-dom 时能退回的实现保留退化路径（至少 toast）。当前测试基线：`npm test` 103/103 通过（2026-12-28 收尾批次）。
 
 ## 已迁移的模块
 
@@ -53,7 +53,19 @@
 | 本地部署 | `DeployPage` / `DeployEnvCard` / `DeploySvcTile` / `DeployRunsCard` / `DeployToolbar` / `DeployResults` / `DeployRunRow` / `DeployEmptyState` / `DeploySkeleton` / `JdButton` | `renderDeploy` 只留 `pageHead` 后 `mountPageReact`；`jd` 仍负责轮询/取数；筛选/搜索/排序只触发组件内 `setTick` 重绘（不再 `renderAll`），读取 `jd.*` 共享状态 |
 
 页面级 root 登记在 `pageReactRoots`：`renderAll()` 清空 `mainEl` 前统一 unmount；`dispose()` 兜底也清理。
-已经用 React 页面的 `pageHead` 仍是命令式 DOM 节点（`pageHead` 返回节点，不做转换）。
+
+### 壳层（页头 / 行操作菜单 / 侧栏）
+
+| 模块 | React 组件 | 说明 |
+|---|---|---|
+| 项目页面页头 | `PageHead` | 项目工作台 8 个页面（项目列表 / 概览 / 任务 / 文档 / 审核 / 会话 / 动态 / 本地部署）统一走 `mountPageReact(headSlot, h(PageHead, { title, desc, actions }))`，输出与 `YxPageHead` 同构；actions 使用 `RButton` / `RowMenuButton` / `ExpandButton` / `CloseButton`（`RButton` 支持 `title`、`ariaLabel`、`disabled`） |
+| 行尾折叠菜单 | `RowMenuButton` | 替代旧 `rowMenuBtn`；用于项目列表页头、会话页头、项目侧栏「项目操作」。点击时用 `event.currentTarget` 作浮层锚点 |
+| 项目侧栏 | `ProjectSide` / `Brand` / `ModeButton` | 品牌行 +「项目 / 云效」模式切换、项目切换菜单、6 个页签（含计数 / 告警点）、设备与工作区、底部「项目操作」/ 大屏 / 关闭；旧 `buildSide` / `buildBrand` / `modeBtn` 已删除 |
+| 云效侧栏 | `YxSide` | 复用 `Brand` / `ModeButton`；账号 / 项目切换菜单 + 8 个页签（`trText(item.label)`，不再把字符串 label 当函数调用）+ 引擎状态；旧 `buildYxSide` 已删除 |
+
+侧栏由 `mountSideReact(h(ProjectSide))` / `mountSideReact(h(YxSide))` 挂到 `headEl`，root 同样登记在 `pageReactRoots`；
+`syncYxSide()`（未读角标 / 页签 / 账号名变化）单独重挂云效侧栏时先 `pageReactRoots.delete` 再 unmount 旧 root。`renderAll` 开头会把 `sideRoot` 置空。
+旧的 DOM 构建器 `rowMenuBtn` / `expandBtn` / `closeBtn` 已删除；云效遗留的页头抬升桥 `yxLiftPageHead` 与 `yxHost.pageHead` 已删除（云效页面全部用 `YxPageHead` 直接挂 `headSlot`）。
 
 ### i18n
 
@@ -67,7 +79,7 @@
 
 - **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`（正文仍由调用方命令式填充）。
 - **`DomChunk`**：`DomChunk` 与 `PopMenuNodes` 辅助组件已删除，客户端不再用占位容器嵌旧 DOM；项目工作台页面 root 由 `pageReactRoots` 管理，云效页面 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact`/`unmountYxReact`）管理，`render()`/`stop()` 前统一 unmount；React 页不走 `yxLiftPageHead`。
-- **仍返回 DOM 节点的构建器**：`rowMenuBtn`、`btn`、`el`、`yxNode`、`empty`、`personBadge`/`defectChip`（部分位置）等通用工具仍用于页头/侧栏/弹窗正文等命令式区域；弹层菜单项不再嵌旧 DOM。
+- **仍返回 DOM 节点的构建器**：`btn`、`el`、`yxNode`、`empty`、`personBadge`/`defectChip`（部分位置）等通用工具仍用于 `yxModal` 正文、`emptyState`、表单字段等命令式区域；项目页头 / 侧栏与云效侧栏已不再使用它们，弹层菜单项不再嵌旧 DOM。
 - **i18n 仍非“全量”**：词典/规则已覆盖大部分静态与常见动态文案（静态扫描缺口 635→11（多为拼接片段/日志）），但仍有 JSX/命令式代码中 hard-code 中文与拼接文案未入词条；部署页部分标签已补 trText，云效数据值（状态名、优先级值等）若不在词典仍显示中文。
 
 ## 约定与注意
@@ -77,11 +89,11 @@
   已为该 host 补 `.dps-react-in-drawer>h3` / `.dps-react-in-drawer>.dps-btn` 等价样式，新增直接子选择器时要同时考虑这条。
 - 本地 GUI 验证方式：临时在 `index.js` 的 `webServer` 注入里 emit `webserver/entry-url` 取本机登录 URL 写到临时文件（不打印令牌），
   用 ego-browser 打开并驱动页面；验证完成后删除临时探针、重新 `plugin_manager set_plugin` 并删除临时文件。
-- 回归提醒：批量 `replaceAll` 改 `item.label` 曾误伤云效 `YX_TABS`（字符串 label 被当函数调用），已在 `buildYxSide` 用 `trText(item.label)` 修复；
+- 回归提醒：批量 `replaceAll` 改 `item.label` 曾误伤云效 `YX_TABS`（字符串 label 被当函数调用），已在 `YxSide` 用 `trText(item.label)` 修复（`YX_TABS` 现在以 `map` 渲染）；
   类似全局替换要检查同名调用点。
 
 ## 后续优先级建议
 
-1. 清理 `rowMenuBtn` 等仍返回 DOM 节点的构建器（项目页头/侧栏/会话页头等）；
-2. 逐页把 JSX 内中文与模板字符串补进 `LOCALE_DICTS` / `TR_TEXT_RULES`，或继续用中文原文 key 的方式批量补；
-3. 视需要把云效 `yxModal` 的正文内容（缺陷详情、流水线/运行详情、规则抽屉等）进一步迁为 React（外壳已是 React）。
+1. 把云效 `yxModal` 的正文内容（缺陷详情、流水线/运行详情、规则抽屉、账号表单、试运行匹配等）进一步迁为 React（外壳 `YxDialogShell` 已是 React，正文仍由调用方命令式填充）；
+2. 随 `yxModal` 正文迁移逐块清理仍用于命令式区域的 `btn` / `el` / `yxNode` / `empty` / `personBadge` / `defectChip` 等 DOM 构建器；
+3. i18n 剩余 11 条静态拼接缺口与少量未包 `trText` 的显示位置；云效数据值（状态名、优先级值等）不在词典时仍显示中文。

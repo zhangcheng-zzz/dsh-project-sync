@@ -2462,7 +2462,7 @@ window.__ModuleLoader__.load({
       [/^(\d+) 条缺陷，命中 (\d+) 条。命中缺陷将按「(.+)」处理。$/, "$1 defects, $2 matched. Matched defects will be handled as “$3”."],
       [/^推进 (\d+)%$/, "Progress $1%"],
     ];
-    // 以中文原文为 key 的简写翻译：只用于确实来自界面的静态文案（btn / pageHead / emptyState / fieldEl）。
+    // 以中文原文为 key 的简写翻译：只用于确实来自界面的静态文案（btn / PageHead / emptyState / fieldEl）。
     function trText(text) {
       if (typeof text !== "string" || !text) return text;
       const translated = tr(text);
@@ -2971,7 +2971,7 @@ window.__ModuleLoader__.load({
       "@container(max-width:719px){.dps-mode-wrap{display:flex;align-items:center;gap:8px}.dps-mode-switch{flex:none}}",
       // ③ 云效专属组件
       ".yx-section{display:grid;gap:14px;min-width:0}.yx-section>.dps-card+.dps-card{margin-top:0}",
-      // 页面里的 .yx-title 会被抬到页头；弹窗内的标题（如流水线详情）保留在原位
+      // .yx-title 只用于弹窗内标题（如流水线详情）；页面标题由 YxPageHead 直接挂到 headSlot
       ".yx-title{margin:2px 0 14px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.yx-title h2{margin:0;font-size:16px;font-weight:650}.yx-title p{margin:4px 0 0;color:var(--yx-muted);font-size:12px}",
       ".yx-card-title{display:flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto}.yx-card-title h3{margin:0}",
       ".yx-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.yx-account-top .yx-actions,.yx-status-row .yx-actions,.yx-defect-row-meta .yx-actions{flex:none}.yx-defect-row-meta .yx-actions{margin-left:auto}",
@@ -3776,18 +3776,13 @@ window.__ModuleLoader__.load({
         const menu = React.useSyncExternalStore(subscribePopMenu, getPopMenuState, getPopMenuState);
         return menu.open ? h(PopMenuView, { key: menu.seq, menu }) : null;
       }
-      // 行尾折叠菜单按钮（低频 / 危险操作收纳入口）
-      function rowMenuBtn(items, label) {
-        const b = el("button", "dps-icon-btn dps-row-more");
-        b.type = "button";
-        b.title = label || "更多操作";
-        b.setAttribute("aria-label", label || "更多操作");
-        b.append(icon("more"));
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          openPopMenu(b, items);
-        });
-        return b;
+      // 行尾折叠菜单按钮（低频 / 危险操作收纳入口）：React 组件，直接用 currentTarget 作浮层锚点。
+      function RowMenuButton({ items, label }) {
+        const text = trText(label || "更多操作");
+        return h("button", {
+          type: "button", className: "dps-icon-btn dps-row-more", title: text, "aria-label": text,
+          onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, items); }
+        }, iconElement("more"));
       }
 
       // 抽屉 / 对话框外壳：React 渲染（DrawerHost）；内容仍由调用方 buildContent(body) 命令式填充，
@@ -3887,6 +3882,19 @@ window.__ModuleLoader__.load({
         pageReactRoots.add(root);
         root.render(element);
       }
+      // 侧栏（项目 / 云效）是挂在 headEl 上的 React root；syncYxSide 单独重挂它时先摘掉旧 root。
+      let sideRoot = null;
+      function mountSideReact(element) {
+        if (!headEl) return;
+        if (sideRoot) {
+          pageReactRoots.delete(sideRoot);
+          try { sideRoot.unmount(); } catch { /* 已卸载 */ }
+          sideRoot = null;
+        }
+        sideRoot = ReactDomClient.createRoot(headEl);
+        pageReactRoots.add(sideRoot);
+        sideRoot.render(element);
+      }
       function DrawerHost() {
         const model = React.useSyncExternalStore(subscribeDrawer, getDrawerModel, getDrawerModel);
         return h("div", {
@@ -3925,7 +3933,6 @@ window.__ModuleLoader__.load({
       function ensureYunxiao() {
         if (yxWorkbench) return yxWorkbench;
         yxHost.root = root;
-        yxHost.pageHead = pageHead;
         yxHost.showToast = toast;
         yxHost.openSession = (sessionId) => { openHostSession(sessionId, null); };
         yxHost.syncSide = syncYxSide;
@@ -3940,8 +3947,7 @@ window.__ModuleLoader__.load({
       // 只重绘侧栏（页签选中、未读角标、账号 / 项目名、引擎状态），不动内容区
       function syncYxSide() {
         if (state.mode !== "yunxiao" || !headEl || !yxWorkbench || !mainEl) return;
-        headEl.textContent = "";
-        headEl.append(buildYxSide());
+        mountSideReact(h(YxSide));
       }
       function switchMode(mode) {
         const next = mode === "yunxiao" ? "yunxiao" : "project";
@@ -3966,72 +3972,68 @@ window.__ModuleLoader__.load({
         return Promise.resolve();
       }
       // 品牌行 +「项目 | 云效」模式切换（两种模式的侧栏共用；云效段带未读缺陷数角标）
-      function buildBrand() {
-        const wrap = el("div", "dps-mode-wrap");
-        const top = el("div", "dps-brand-row");
-        const brand = el("div", "dps-brand");
-        brand.append(el("div", "dps-logo", "PM"), el("span", "", tr("app.name")));
-        const entry = el("button", "dps-deploy-entry" + (state.deployView ? " active" : ""));
-        entry.type = "button";
-        entry.title = tr("deploy.title");
-        entry.setAttribute("aria-label", tr("deploy.title"));
-        entry.append(icon("rocket"), el("span", "", tr("deploy.label")));
-        entry.addEventListener("click", (e) => { e.stopPropagation(); openDeployView(); });
-        top.append(brand, entry);
-        wrap.append(top);
-        const mode = el("div", "dps-mode-switch");
-        mode.setAttribute("role", "tablist");
-        mode.setAttribute("aria-label", tr("mode.label"));
-        mode.append(modeBtn("project", tr("mode.project")), modeBtn("yunxiao", tr("mode.yunxiao")));
-        wrap.append(mode);
-        return wrap;
+      // 品牌行 +「项目 | 云效」模式切换（两种模式的侧栏共用；云效页签带未读缺陷角标）。
+      function Brand() {
+        const deployTitle = tr("deploy.title");
+        return h("div", { className: "dps-mode-wrap" },
+          h("div", { className: "dps-brand-row" },
+            h("div", { className: "dps-brand" },
+              h("div", { className: "dps-logo" }, "PM"),
+              h("span", null, tr("app.name"))
+            ),
+            h("button", {
+              type: "button", className: "dps-deploy-entry" + (state.deployView ? " active" : ""),
+              title: deployTitle, "aria-label": deployTitle,
+              onClick: (event) => { event.stopPropagation(); openDeployView(); }
+            }, iconElement("rocket"), h("span", null, tr("deploy.label")))
+          ),
+          h("div", { className: "dps-mode-switch", role: "tablist", "aria-label": tr("mode.label") },
+            h(ModeButton, { modeKey: "project", label: tr("mode.project") }),
+            h(ModeButton, { modeKey: "yunxiao", label: tr("mode.yunxiao") })
+          )
+        );
       }
-      function modeBtn(key, label) {
-        const active = state.mode === key;
-        const b = el("button", "dps-mode-btn" + (active ? " active" : ""), label);
-        b.type = "button";
-        b.setAttribute("role", "tab");
-        b.setAttribute("aria-selected", String(active));
-        if (key === "yunxiao" && !active) {
-          const unread = yxNotifier ? yxNotifier.snapshot().unreadCount : 0;
-          if (unread) b.append(el("span", "dps-mode-count", String(unread)));
-        }
-        b.addEventListener("click", (e) => { e.stopPropagation(); switchMode(key); });
-        return b;
+      function ModeButton({ modeKey, label }) {
+        const active = state.mode === modeKey;
+        const unread = modeKey === "yunxiao" && !active && yxNotifier ? yxNotifier.snapshot().unreadCount : 0;
+        return h("button", {
+          type: "button", role: "tab", "aria-selected": active ? "true" : "false",
+          className: "dps-mode-btn" + (active ? " active" : ""),
+          onClick: (event) => { event.stopPropagation(); switchMode(modeKey); }
+        }, label, unread ? h("span", { className: "dps-mode-count" }, String(unread)) : null);
       }
-      // 云效模式侧栏：账号 / 项目切换器 + 8 个页签 + 底部引擎状态
-      function buildYxSide() {
+      // 云效模式侧栏：账号 / 项目切换器 + 8 个页签 + 底部引擎状态（React）。
+      function YxSide() {
         const info = ensureYunxiao().navInfo();
-        const side = el("aside", "dps-side");
-        side.append(buildBrand());
-        const proj = el("button", "dps-proj");
-        proj.type = "button";
-        proj.title = "切换账号 / 项目";
-        const copy = el("div", "dps-proj-copy");
-        copy.append(el("span", "dps-proj-name", info.subtitle));
-        proj.append(copy, icon("chevron"));
-        proj.addEventListener("click", (e) => { e.stopPropagation(); openPopMenu(proj, yxAccountMenu()); });
-        side.append(proj);
-        const nav = el("nav", "dps-nav");
-        nav.setAttribute("aria-label", "云效导航");
-        YX_TABS.forEach((item) => {
-          const b = el("button", "dps-nav-item" + (info.tab === item.key ? " active" : ""));
-          b.type = "button";
-          b.append(icon(item.icon), el("span", "dps-nav-label", trText(item.label)));
-          if (item.key === "defects" && info.unread) b.append(el("span", "dps-nav-count alert", String(info.unread)));
-          b.addEventListener("click", () => yxWorkbench.setTab(item.key));
-          nav.append(b);
-        });
-        side.append(nav);
-        const foot = el("div", "dps-side-foot");
-        const meta = el("div", "dps-side-meta");
-        if (info.engine) meta.append(el("div", "", info.engine));
-        const actions = el("div", "dps-side-actions");
-        actions.append(el("span", "dps-spacer"), expandBtn());
-        if (typeof onRequestClose === "function") actions.append(closeBtn());
-        foot.append(meta, actions);
-        side.append(foot);
-        return side;
+        return h("aside", { className: "dps-side" },
+          h(Brand),
+          h("button", {
+            type: "button", className: "dps-proj", title: "切换账号 / 项目",
+            onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, yxAccountMenu()); }
+          },
+            h("div", { className: "dps-proj-copy" }, h("span", { className: "dps-proj-name" }, info.subtitle)),
+            iconElement("chevron")
+          ),
+          h("nav", { className: "dps-nav", "aria-label": "云效导航" },
+            YX_TABS.map((item) => h("button", {
+              key: item.key, type: "button",
+              className: "dps-nav-item" + (info.tab === item.key ? " active" : ""),
+              onClick: () => yxWorkbench.setTab(item.key)
+            },
+              iconElement(item.icon),
+              h("span", { className: "dps-nav-label" }, trText(item.label)),
+              item.key === "defects" && info.unread ? h("span", { className: "dps-nav-count alert" }, String(info.unread)) : null
+            ))
+          ),
+          h("div", { className: "dps-side-foot" },
+            h("div", { className: "dps-side-meta" }, info.engine ? h("div", null, info.engine) : null),
+            h("div", { className: "dps-side-actions" },
+              h("span", { className: "dps-spacer" }),
+              h(ExpandButton),
+              typeof onRequestClose === "function" ? h(CloseButton) : null
+            )
+          )
+        );
       }
       // 账号 / 项目切换菜单：账号一键切换；项目与工作区绑定在设置页维护
       function yxAccountMenu() {
@@ -4265,20 +4267,18 @@ window.__ModuleLoader__.load({
         return render(roots, 0);
       }
 
-      // ---- 通用块：页头 / 卡片 / 空态 / 动态列表 ----
-      function pageHead(title, desc, actions) {
-        const head = el("header", "dps-page");
-        const copy = el("div", "dps-page-copy");
-        copy.append(el("h1", "dps-page-title", trText(title)));
-        if (desc) copy.append(el("p", "dps-page-desc", trText(desc)));
-        head.append(copy);
-        const acts = (actions || []).filter(Boolean);
-        if (acts.length) {
-          const box = el("div", "dps-page-actions");
-          acts.forEach((a) => box.append(a));
-          head.append(box);
-        }
-        return head;
+      // ---- 通用块：页头（React）/ 卡片 / 空态 / 动态列表 ----
+      // 与 YxPageHead 输出同构：header.dps-page > .dps-page-copy(h1 + 可选 p) + 可选 .dps-page-actions。
+      // 调用方通过 mountPageReact(headSlot, ...) 挂载，root 由 pageReactRoots 统一回收。
+      function PageHead({ title, desc, actions }) {
+        const list = (actions || []).filter(Boolean);
+        return h("header", { className: "dps-page" },
+          h("div", { className: "dps-page-copy" },
+            h("h1", { className: "dps-page-title" }, trText(title)),
+            desc ? h("p", { className: "dps-page-desc" }, trText(desc)) : null
+          ),
+          list.length ? h("div", { className: "dps-page-actions" }, list) : null
+        );
       }
       function cardEl(title, desc, actions) {
         const card = el("div", "dps-card");
@@ -4316,24 +4316,21 @@ window.__ModuleLoader__.load({
         });
         return list;
       }
-      function expandBtn() {
-        const b = el("button", "dps-icon-btn dps-expand-btn", "⤢");
-        b.type = "button";
-        b.title = "大屏显示";
-        b.setAttribute("aria-label", "大屏显示");
-        b.addEventListener("click", () => {
-          const on = root.classList.toggle("dps-root-large");
-          root.querySelectorAll(".dps-expand-btn").forEach((x) => x.classList.toggle("active", on));
-        });
-        return b;
+      // 大屏 / 关闭按钮（React；项目页头与侧栏共用，交互与历史 DOM 实现一致）。
+      function ExpandButton() {
+        return h("button", {
+          type: "button", className: "dps-icon-btn dps-expand-btn", title: "大屏显示", "aria-label": "大屏显示",
+          onClick: () => {
+            const on = root.classList.toggle("dps-root-large");
+            root.querySelectorAll(".dps-expand-btn").forEach((x) => x.classList.toggle("active", on));
+          }
+        }, "⤢");
       }
-      function closeBtn() {
-        const b = el("button", "dps-close", "×");
-        b.type = "button";
-        b.title = tr("sidebar.closeShort");
-        b.setAttribute("aria-label", tr("sidebar.close"));
-        b.addEventListener("click", onRequestClose);
-        return b;
+      function CloseButton() {
+        return h("button", {
+          type: "button", className: "dps-close", title: tr("sidebar.closeShort"), "aria-label": tr("sidebar.close"),
+          onClick: onRequestClose
+        }, "×");
       }
 
       // ---- 侧栏：品牌 / 项目切换 / 六个页签 / 设备、工作区与操作 ----
@@ -4345,25 +4342,17 @@ window.__ModuleLoader__.load({
         { key: "sessions", label: () => tr("nav.sessions"), icon: "sessions" },
         { key: "activity", label: () => tr("nav.activity"), icon: "activity" }
       ];
-      function buildSide() {
+      // 项目模式侧栏（React）：品牌 / 项目切换 / 六个页签 / 设备、工作区与操作。
+      function ProjectSide() {
         const p = B().project;
-        const side = el("aside", "dps-side");
-        side.append(buildBrand());
-
-        const proj = el("button", "dps-proj");
-        proj.type = "button";
-        proj.title = tr("project.switch");
-        const copy = el("div", "dps-proj-copy");
-        copy.append(el("span", "dps-proj-name", p.name));
-        proj.append(copy, icon("chevron"));
-        proj.addEventListener("click", (e) => {
-          e.stopPropagation();
+        const openProjectMenu = (event) => {
+          event.stopPropagation();
           // 本设备已绑定工作区的项目排前面（● 标记）
           const boundIds = new Set(state.bindings.filter((b) => b.deviceName === state.deviceName).map((b) => b.projectId));
           const ordered = state.projects.slice().sort((a, b) =>
             ((boundIds.has(b.id) ? 1 : 0) - (boundIds.has(a.id) ? 1 : 0)) || a.code.localeCompare(b.code)
           );
-          openPopMenu(proj, [
+          openPopMenu(event.currentTarget, [
             { label: tr("project.all"), icon: "back", onClick: goToList },
             { sep: true },
             { heading: tr("project.switch") },
@@ -4378,9 +4367,7 @@ window.__ModuleLoader__.load({
             { sep: true },
             { label: tr("project.new"), icon: "plus", onClick: () => projectForm(null) }
           ]);
-        });
-        side.append(proj);
-
+        };
         const summary = B().summary || {};
         const needsUser = B().tasks.filter((t) => taskNeedsAction(t)).length;
         const counts = {
@@ -4389,38 +4376,43 @@ window.__ModuleLoader__.load({
           reviews: { n: (summary.openReviews || []).length, alert: (summary.openReviews || []).length > 0 },
           sessions: { n: (B().sessions || []).length }
         };
-        const nav = el("nav", "dps-nav");
-        nav.setAttribute("aria-label", tr("sidebar.navigation"));
-        NAV.forEach((item) => {
-          const b = el("button", "dps-nav-item" + (state.tab === item.key ? " active" : ""));
-          b.type = "button";
-          b.title = item.title;
-          b.append(icon(item.icon), el("span", "dps-nav-label", item.label()));
-          const c = counts[item.key];
-          if (c && c.n) b.append(el("span", "dps-nav-count" + (c.alert ? " alert" : ""), String(c.n)));
-          b.addEventListener("click", () => goTab(item.key));
-          nav.append(b);
-        });
-        side.append(nav);
-
         const binding = state.bindings.find((b) => b.projectId === p.id && b.deviceName === state.deviceName);
-        const foot = el("div", "dps-side-foot");
-        const meta = el("div", "dps-side-meta");
-        meta.append(el("div", "", "设备 " + state.deviceName));
-        if (binding) {
-          const ws = el("div", "", "工作区 " + binding.dshWorkspaceName);
-          ws.title = binding.dshWorkspaceName;
-          meta.append(ws);
-        } else {
-          // 未绑定：给直接入口，而不是一句需要自己去菜单里找的状态文字
-          meta.append(btn("绑定工作区", "dps-btn-sm", () => bindingForm(p), "plug"));
-        }
-        const actions = el("div", "dps-side-actions");
-        actions.append(rowMenuBtn(projectMenuItems(p), "项目操作"), el("span", "dps-spacer"), expandBtn());
-        if (typeof onRequestClose === "function") actions.append(closeBtn());
-        foot.append(meta, actions);
-        side.append(foot);
-        return side;
+        return h("aside", { className: "dps-side" },
+          h(Brand),
+          h("button", { type: "button", className: "dps-proj", title: tr("project.switch"), onClick: openProjectMenu },
+            h("div", { className: "dps-proj-copy" }, h("span", { className: "dps-proj-name" }, p.name)),
+            iconElement("chevron")
+          ),
+          h("nav", { className: "dps-nav", "aria-label": tr("sidebar.navigation") },
+            NAV.map((item) => {
+              const c = counts[item.key];
+              return h("button", {
+                key: item.key, type: "button", title: item.title,
+                className: "dps-nav-item" + (state.tab === item.key ? " active" : ""),
+                onClick: () => goTab(item.key)
+              },
+                iconElement(item.icon),
+                h("span", { className: "dps-nav-label" }, item.label()),
+                c && c.n ? h("span", { className: "dps-nav-count" + (c.alert ? " alert" : "") }, String(c.n)) : null
+              );
+            })
+          ),
+          h("div", { className: "dps-side-foot" },
+            h("div", { className: "dps-side-meta" },
+              h("div", null, "设备 " + state.deviceName),
+              binding
+                ? h("div", { title: binding.dshWorkspaceName }, "工作区 " + binding.dshWorkspaceName)
+                // 未绑定：给直接入口，而不是一句需要自己去菜单里找的状态文字
+                : h(RButton, { text: "绑定工作区", cls: "dps-btn-sm", onClick: () => bindingForm(p), icon: "plug" })
+            ),
+            h("div", { className: "dps-side-actions" },
+              h(RowMenuButton, { items: projectMenuItems(p), label: "项目操作" }),
+              h("span", { className: "dps-spacer" }),
+              h(ExpandButton),
+              typeof onRequestClose === "function" ? h(CloseButton) : null
+            )
+          )
+        );
       }
 
       // ---- 弹窗表单 ----
@@ -4608,14 +4600,18 @@ window.__ModuleLoader__.load({
         }));
       }
       function renderProjectList(container, headSlot) {
-        headSlot.append(pageHead(tr("app.name"), tr("page.projectsCount", { count: state.projects.length }), [
-          btn("本地部署", "", openDeployView, "rocket"),
-          btn("云效工作台", "", () => switchMode("yunxiao"), "plug"),
-          rowMenuBtn([{ label: "绑定管理", icon: "plug", onClick: () => bindingsModal() }], "更多操作"),
-          btn("新建", "primary", () => projectForm(null), "plus"),
-          expandBtn(),
-          typeof onRequestClose === "function" ? closeBtn() : null
-        ]));
+        mountPageReact(headSlot, h(PageHead, {
+          title: tr("app.name"),
+          desc: tr("page.projectsCount", { count: state.projects.length }),
+          actions: [
+            h(RButton, { text: "本地部署", onClick: openDeployView, icon: "rocket" }),
+            h(RButton, { text: "云效工作台", onClick: () => switchMode("yunxiao"), icon: "plug" }),
+            h(RowMenuButton, { items: [{ label: "绑定管理", icon: "plug", onClick: () => bindingsModal() }], label: "更多操作" }),
+            h(RButton, { text: "新建", cls: "primary", onClick: () => projectForm(null), icon: "plus" }),
+            h(ExpandButton),
+            typeof onRequestClose === "function" ? h(CloseButton) : null
+          ]
+        }));
         mountPageReact(container, h(ProjectListBody));
       }
 
@@ -4993,8 +4989,8 @@ window.__ModuleLoader__.load({
           pending.pendingChoices.length ? h("span", { className: "dps-badge st-review" }, trText(`待你选择 ${pending.pendingChoices.length}`)) : null,
           pending.pendingRequests.length ? h("span", { className: "dps-badge st-review" }, trText(`待你提供 ${pending.pendingRequests.length}`)) : null);
       }
-      function RButton({ text, cls, onClick, icon, trailIcon }) {
-        return h("button", { type: "button", className: "dps-btn" + (cls ? " " + cls : ""), onClick },
+      function RButton({ text, cls, onClick, icon, trailIcon, title, ariaLabel, disabled }) {
+        return h("button", { type: "button", className: "dps-btn" + (cls ? " " + cls : ""), onClick, title, "aria-label": ariaLabel, disabled },
           icon ? iconElement(icon) : null,
           text ? h("span", null, trText(text)) : null,
           trailIcon ? iconElement(trailIcon) : null);
@@ -5117,7 +5113,7 @@ window.__ModuleLoader__.load({
         return h(React.Fragment, null, out);
       }
       function renderOverviewV5(container, headSlot) {
-        headSlot.append(pageHead(tr("page.overview")));
+        mountPageReact(headSlot, h(PageHead, { title: tr("page.overview") }));
         mountPageReact(container, h(OverviewPage));
       }
 
@@ -6221,9 +6217,10 @@ window.__ModuleLoader__.load({
         const summary = B().summary || { readyTasks: [], blockedTasks: [] };
         const tasks = B().tasks || [];
         const talk = () => startSession({ kind: "task", toast: "正在新建任务沟通会话…" });
-        headSlot.append(pageHead(tr("page.tasks"), null, [
-          btn("新建", "ai", talk, "sparkles")
-        ]));
+        mountPageReact(headSlot, h(PageHead, {
+          title: tr("page.tasks"),
+          actions: [h(RButton, { text: "新建", cls: "ai", onClick: talk, icon: "sparkles" })]
+        }));
         if (!tasks.length) {
           container.append(emptyState("还没有任务", "", [btn("新建", "ai", talk, "sparkles")]));
           return;
@@ -6327,9 +6324,10 @@ window.__ModuleLoader__.load({
           }, tree, right));
       }
       function renderDocs(container, headSlot) {
-        headSlot.append(pageHead(tr("page.docs"), null, [
-          btn("生成", "ai", startDocsInitSession, "sparkles")
-        ]));
+        mountPageReact(headSlot, h(PageHead, {
+          title: tr("page.docs"),
+          actions: [h(RButton, { text: "生成", cls: "ai", onClick: startDocsInitSession, icon: "sparkles" })]
+        }));
         mountPageReact(container, h(DocsPage));
       }
 
@@ -6848,9 +6846,10 @@ window.__ModuleLoader__.load({
         );
       }
       function renderReviews(container, headSlot) {
-        headSlot.append(pageHead(tr("page.reviews"), null, [
-          btn("审核改动", "primary", () => confirmWorkspaceReview(), "review")
-        ]));
+        mountPageReact(headSlot, h(PageHead, {
+          title: tr("page.reviews"),
+          actions: [h(RButton, { text: "审核改动", cls: "primary", onClick: () => confirmWorkspaceReview(), icon: "review" })]
+        }));
         const reviews = (B().reviews || []).slice().sort((a, b) => String(b.startedAt || "").localeCompare(String(a.startedAt || "")));
         mountPageReact(container, h(ReviewsPage, { reviews }));
       }
@@ -7241,20 +7240,26 @@ window.__ModuleLoader__.load({
         const validIds = new Set(sessions.map((s) => s.sessionId));
         state.selectedSessions = state.selectedSessions.filter((id) => validIds.has(id));
         const newSession = () => startSession({ kind: "custom", toast: "正在新建会话…" });
-        headSlot.append(pageHead(tr("page.sessions"), null, [
-          btn("新建", "ai", newSession, "sparkles"),
-          sessions.length ? rowMenuBtn([{
-            label: "清空会话记录", icon: "trash", danger: true, onClick: () => {
-              confirmModal("清空会话记录", `删除本项目全部 ${sessions.length} 条会话纪要？不影响 DSH 会话、任务与审核记录。`, () => {
-                return rpc("session.unlinkMany", { projectId: B().project.id, all: true }).then((res) => {
-                  state.selectedSessions = [];
-                  closeDrawer();
-                  return reloadBundle().then(renderAll).then(() => toast(`已删除 ${res.removed} 条`));
-                });
-              }, true, "删除");
-            }
-          }], "更多操作") : null
-        ]));
+        mountPageReact(headSlot, h(PageHead, {
+          title: tr("page.sessions"),
+          actions: [
+            h(RButton, { text: "新建", cls: "ai", onClick: newSession, icon: "sparkles" }),
+            sessions.length ? h(RowMenuButton, {
+              label: "更多操作",
+              items: [{
+                label: "清空会话记录", icon: "trash", danger: true, onClick: () => {
+                  confirmModal("清空会话记录", `删除本项目全部 ${sessions.length} 条会话纪要？不影响 DSH 会话、任务与审核记录。`, () => {
+                    return rpc("session.unlinkMany", { projectId: B().project.id, all: true }).then((res) => {
+                      state.selectedSessions = [];
+                      closeDrawer();
+                      return reloadBundle().then(renderAll).then(() => toast(`已删除 ${res.removed} 条`));
+                    });
+                  }, true, "删除");
+                }
+              }]
+            }) : null
+          ]
+        }));
         mountPageReact(container, h(SessionsPage, { sessions }));
       }
 
@@ -7267,7 +7272,7 @@ window.__ModuleLoader__.load({
           h("time", null, fmtTime(a.at)), h("span", null, a.summary))));
       }
       function renderActivity(container, headSlot) {
-        headSlot.append(pageHead(tr("page.activity")));
+        mountPageReact(headSlot, h(PageHead, { title: tr("page.activity") }));
         mountPageReact(container, h("div", { className: "dps-card" }, h(ActivityList, { items: B().activity || [] })));
       }
 
@@ -7980,19 +7985,24 @@ window.__ModuleLoader__.load({
         );
       }
       function renderDeploy(container, headSlot) {
-        const refreshBtn = btn("刷新", "dps-btn-sm", (event) => {
-          const b = event.currentTarget;
-          b.classList.add("jd-refreshing");
-          b.disabled = true;
-          jdRestart();
-        }, "refresh");
-        refreshBtn.title = "重新读取服务与流水线状态";
-        refreshBtn.setAttribute("aria-label", "刷新本地部署状态");
-        headSlot.append(pageHead(tr("page.deploy"), tr("page.deployDescription"), [
-          btn(state.bundle ? "返回项目" : "返回项目列表", "dps-btn-sm", closeDeployView, "back"),
-          refreshBtn,
-          btn("设置", "dps-btn-sm", openJdSettings, "plug")
-        ]));
+        mountPageReact(headSlot, h(PageHead, {
+          title: tr("page.deploy"),
+          desc: tr("page.deployDescription"),
+          actions: [
+            h(RButton, { text: state.bundle ? "返回项目" : "返回项目列表", cls: "dps-btn-sm", onClick: closeDeployView, icon: "back" }),
+            h(RButton, {
+              text: "刷新", cls: "dps-btn-sm", icon: "refresh",
+              title: "重新读取服务与流水线状态", ariaLabel: "刷新本地部署状态",
+              onClick: (event) => {
+                const b = event.currentTarget;
+                b.classList.add("jd-refreshing");
+                b.disabled = true;
+                jdRestart();
+              }
+            }),
+            h(RButton, { text: "设置", cls: "dps-btn-sm", onClick: openJdSettings, icon: "plug" })
+          ]
+        }));
         mountPageReact(container, h(DeployPage));
         // 首次进入 / 轮询结束后重新调度；已有定时器时为空操作
         jdSchedule(0);
@@ -8004,6 +8014,7 @@ window.__ModuleLoader__.load({
         closePopMenu();
         for (const root of pageReactRoots) { try { root.unmount(); } catch { /* 已卸载 */ } }
         pageReactRoots.clear();
+        sideRoot = null;
         // 离开本地部署视图（返回 / 切模式 / 开项目 / 卸载）时停止其轮询；回到本视图时由 renderDeploy 重新调度
         if (!state.deployView) jdStop();
         if (!headEl || !mainEl) return;
@@ -8028,15 +8039,15 @@ window.__ModuleLoader__.load({
         section.append(headSlot, main);
         if (showDeploy) {
           // 本地部署页内视图：有项目时沿用原侧栏与布局（不新增页签），无项目时直接铺满内容区
-          if (state.bundle) headEl.append(buildSide());
+          if (state.bundle) mountSideReact(h(ProjectSide));
           renderDeploy(body, headSlot);
         } else if (yx) {
           // 云效模式：侧栏是云效页签 + 账号 / 项目切换器，内容区由云效工作台绘制
           const workbench = ensureYunxiao();
-          headEl.append(buildYxSide());
+          mountSideReact(h(YxSide));
           workbench.render(body, headSlot);
         } else if (state.bundle) {
-          headEl.append(buildSide());
+          mountSideReact(h(ProjectSide));
           renderProjectDetail(body, headSlot);
         } else {
           renderProjectList(body, headSlot);
@@ -8237,7 +8248,6 @@ window.__ModuleLoader__.load({
     const yxHost = {
       root: null,                                  // .dps-root：云效弹窗遮罩挂在这里
       stack: [],                                   // 打开中的云效弹窗（支持叠放：流水线详情 → 运行详情 → 任务日志）
-      pageHead: null,                              // (title, desc, actions) => header.dps-page
       showToast: null,                             // (message, isError)
       openSession: null,                           // (sessionId)：打开宿主会话
       syncSide: null,                              // ()：让侧栏按最新状态重绘（页签选中、未读角标、账号 / 项目名、引擎状态）
@@ -8304,8 +8314,8 @@ window.__ModuleLoader__.load({
         h("div", null, trText(detail || ""))
       );
     }
-    // 与 project 工作台 pageHead() 输出同构（header.dps-page > .dps-page-copy + .dps-page-actions）；
-    // 云效页面自己挂到传入的 headSlot 上，不再走 yxLiftPageHead 搬 DOM。
+    // 与 project 工作台 PageHead 输出同构（header.dps-page > .dps-page-copy + .dps-page-actions）；
+    // 云效页面自己挂到传入的 headSlot 上（统一用 mountYxReact + YxPageHead），不再从页面 DOM 里抬标题。
     function YxPageHead({ title, desc, actions }) {
       const list = (actions || []).filter(Boolean);
       return h("header", { className: "dps-page" },
@@ -8700,19 +8710,6 @@ window.__ModuleLoader__.load({
       });
       dialog.foot.append(btn("取消", "", dialog.close), ok);
       return dialog;
-    }
-
-    // 云效页把标题（h2 + 说明 + 右侧操作）写在内容区顶部的 .yx-title 里：抬到项目工作台的页头，与项目页同一版式
-    function yxLiftPageHead(main, slot) {
-      if (!slot) return;
-      const title = main.querySelector(":scope > .yx-section > .yx-title");
-      if (!title) return;
-      const heading = title.querySelector("h2");
-      const desc = title.querySelector("p");
-      const copy = heading ? heading.parentElement : null;
-      const actions = [...title.childNodes].filter((child) => child !== copy && !(child.nodeType === 3 && !child.textContent.trim()));
-      slot.append(yxHost.pageHead(heading ? heading.textContent : "", desc ? desc.textContent : "", actions));
-      title.remove();
     }
 
     function empty(title, detail) {
@@ -9121,8 +9118,6 @@ window.__ModuleLoader__.load({
         if (state.tab === "tests") renderTests();
         if (state.tab === "packages") renderPackages();
         if (state.tab === "flows") renderFlows();
-        // 页标题（h2 + 说明 + 右侧操作）抬到项目工作台的页头，与项目页同一版式
-        yxLiftPageHead(main, headSlot);
       }
 
       // 设置页（概览）：React 组件读取闭包里的 state / selectedAccount；render() 重建页面时重新挂载。

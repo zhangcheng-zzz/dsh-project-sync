@@ -142,7 +142,11 @@ test("common chrome text goes through the Chinese-source trText dictionary", () 
   assert.ok(client.includes('"新建": "New"'));
   assert.ok(client.includes('"本地部署": "Local deploy"'));
   assert.ok(client.includes("b.append(el(\"span\", \"\", trText(text)))"));
-  assert.ok(client.includes('copy.append(el("h1", "dps-page-title", trText(title)))'));
+  assert.ok(client.includes('h("h1", { className: "dps-page-title" }, trText(title))'));
+  assert.ok(client.includes("function PageHead({ title, desc, actions })"));
+  assert.ok(client.includes("function RowMenuButton({ items, label })"));
+  assert.ok(client.includes("mountPageReact(headSlot, h(PageHead, { title: tr(\"page.overview\") }))"));
+  assert.ok(!client.includes("headSlot.append(pageHead("));
   assert.ok(client.includes('w.append(el("label", "", trText(label)), control)'));
 });
 
@@ -225,8 +229,11 @@ test("doc history view is composed of React components mounted on the right pane
 });
 
 test("yunxiao sidebar tab labels are plain strings translated via trText", () => {
-  assert.ok(client.includes('b.append(icon(item.icon), el("span", "dps-nav-label", trText(item.label)));'));
-  assert.ok(!client.includes('YX_TABS.forEach((item) => {\n          const b = el("button", "dps-nav-item" + (info.tab === item.key ? " active" : ""));\n          b.type = "button";\n          b.append(icon(item.icon), el("span", "dps-nav-label", item.label()));'));
+  assert.ok(client.includes('h("span", { className: "dps-nav-label" }, trText(item.label))'));
+  assert.ok(!client.includes("YX_TABS.forEach((item) => {"));
+  assert.ok(client.includes("function YxSide("));
+  assert.ok(client.includes("function ProjectSide("));
+  assert.ok(client.includes("function Brand("));
 });
 
 test("sessions page body is a React component with controlled selection", () => {
