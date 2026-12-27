@@ -5698,11 +5698,16 @@ window.__ModuleLoader__.load({
       }
 
       // ---- Tab：动态 ----
+      function ActivityList({ items }) {
+        if (!items.length) {
+          return h("div", { className: "dps-activity" }, h("div", { className: "dps-muted" }, "暂无动态"));
+        }
+        return h("div", { className: "dps-activity" }, items.map((a, index) => h("div", { className: "dps-act", key: index },
+          h("time", null, fmtTime(a.at)), h("span", null, a.summary))));
+      }
       function renderActivity(container, headSlot) {
         headSlot.append(pageHead(tr("page.activity")));
-        const card = el("div", "dps-card");
-        card.append(activityList(B().activity || []));
-        container.append(card);
+        mountPageReact(container, h("div", { className: "dps-card" }, h(ActivityList, { items: B().activity || [] })));
       }
 
       // ---- Tab：本地部署（Jenkins + OrbStack 一键启停、流水线状态、选分支运行） ----
