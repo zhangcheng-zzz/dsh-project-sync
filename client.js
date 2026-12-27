@@ -4942,111 +4942,114 @@ window.__ModuleLoader__.load({
       }
 
       // ---- Tab：文档（固定概览文档 + 自由格式、无分类的其他文档） ----
+      function DocRightContent({ doc }) {
+        const historyRef = React.useRef(null);
+        const history = state.docMode === "history";
+        React.useEffect(() => {
+          if (history && historyRef.current) renderDocHistory(historyRef.current, doc);
+        }, [history, doc.id]);
+        if (history) return h("div", { ref: historyRef });
+        return h(DocReadView, { doc });
+      }
+      function DocsPage() {
+        const docs = B().docs || [];
+        const trashDocs = B().trashDocs || [];
+        const docView = state.docView === "trash" ? "trash" : "docs";
+        if (state.docView !== docView) state.docView = docView;
+        const [query, setQuery] = React.useState(() => state.docSearchQ || "");
+        const trashNode = React.useMemo(() => {
+          if (docView !== "trash") return null;
+          const holder = document.createElement("div");
+          holder.style.display = "contents";
+          renderDocsTrash(holder);
+          return holder;
+        }, [docView]);
+        const tabs = [
+          { key: "docs", label: "文档", icon: "file", count: docs.length, title: "文档列表" },
+          { key: "trash", label: "垃圾箱", icon: "trash", count: trashDocs.length, title: "已删除的文档：可恢复或彻底删除" }
+        ];
+        const switchView = (key) => {
+          if (state.docView === key) return;
+          state.docView = key;
+          state.docMode = "read";
+          state.docPart = "business";
+          closePopMenu();
+          rerenderAtTop();
+        };
+        const modeBar = h("div", { className: "dps-doc-modebar" },
+          h("div", { className: "dps-doc-tabs", role: "tablist", "aria-label": "文档视图" },
+            tabs.map((m) => h("button", {
+              key: m.key, type: "button", id: "dps-doc-tab-" + m.key, title: trText(m.title),
+              className: "dps-doc-tab" + (docView === m.key ? " active" : ""),
+              role: "tab", "aria-selected": docView === m.key ? "true" : "false", "aria-controls": "dps-doc-view-pane",
+              onClick: () => switchView(m.key)
+            },
+              iconElement(m.icon),
+              h("span", null, trText(m.label)),
+              h("span", { className: "dps-doc-tab-count" }, String(m.count))
+            ))
+          )
+        );
+        if (docView === "trash") {
+          return h(React.Fragment, null, modeBar, h(DomChunk, { node: trashNode }));
+        }
+        const items = docTree();
+        const q = String(query || "").trim().toLowerCase();
+        const visible = q ? items.filter(({ d }) => String(d.title || "").toLowerCase().includes(q)) : items;
+        const treeChildren = [
+          h("div", { key: "head", className: "dps-tree-head" }, trText(q ? `文档（${docs.length}）· 匹配 ${visible.length}` : `文档（${docs.length}）`))
+        ];
+        if (!items.length) {
+          treeChildren.push(h("div", { key: "empty", className: "dps-muted" }, trText("还没有文档")));
+        } else {
+          treeChildren.push(h("input", {
+            key: "search", type: "search", className: "dps-input dps-doc-search",
+            placeholder: trText("搜索文档标题"), "aria-label": "搜索文档标题",
+            autoComplete: "off", spellCheck: false, value: query,
+            onChange: (event) => { setQuery(event.target.value); state.docSearchQ = event.target.value; },
+            onKeyDown: (event) => {
+              if (event.key !== "Escape" || !query) return;
+              event.preventDefault();
+              event.stopPropagation();
+              setQuery("");
+              state.docSearchQ = "";
+            }
+          }));
+          treeChildren.push(h("div", { key: "items", className: "dps-tree-items" },
+            visible.length
+              ? visible.map(({ d, depth }) => h("button", {
+                key: d.id, type: "button", className: "dps-tree-item" + (d.id === state.docSelectedId ? " active" : ""),
+                style: { paddingLeft: 8 + depth * 14 + "px" },
+                title: d.implContent ? "双文本：业务规则 + 实现链路" : undefined,
+                onClick: () => { state.docSelectedId = d.id; state.docMode = "read"; state.docPart = "business"; rerenderAtTop(); }
+              },
+                depth ? h("span", { className: "dps-tree-caret" }, "└") : null,
+                iconElement(d.isOverview ? "overview" : "file"),
+                h("span", { className: "dps-tree-name" }, d.title),
+                d.isOverview
+                  ? h("span", { className: "dps-badge creating" }, trText("固定"))
+                  : h("span", { className: "dps-tree-code" }, d.code)
+              ))
+              : h("div", { className: "dps-muted dps-tree-empty" }, trText("没有匹配的文档"))
+          ));
+        }
+        const tree = h("aside", { className: "dps-tree-box" }, treeChildren);
+        const doc = B().docs.find((x) => x.id === state.docSelectedId);
+        const right = h("div", { className: "dps-card dps-doc-card" },
+          doc ? h(DocRightContent, { doc }) : h("div", { className: "dps-empty" }, trText("选择一篇文档查看"))
+        );
+        return h(React.Fragment, null, modeBar,
+          h("div", {
+            className: "dps-cols-docs", id: "dps-doc-view-pane", role: "tabpanel", "aria-labelledby": "dps-doc-tab-docs"
+          }, tree, right));
+      }
       function renderDocs(container, headSlot) {
         headSlot.append(pageHead(tr("page.docs"), null, [
           btn("生成", "ai", startDocsInitSession, "sparkles")
         ]));
-        const docs = B().docs || [];
-        const trashDocs = B().trashDocs || [];
-        if (state.docView !== "trash") state.docView = "docs";
-        const modeBar = el("div", "dps-doc-modebar");
-        const tabs = el("div", "dps-doc-tabs");
-        tabs.setAttribute("role", "tablist");
-        tabs.setAttribute("aria-label", "文档视图");
-        [
-          { key: "docs", label: "文档", icon: "file", count: docs.length, title: "文档列表" },
-          { key: "trash", label: "垃圾箱", icon: "trash", count: trashDocs.length, title: "已删除的文档：可恢复或彻底删除" }
-        ].forEach((m) => {
-          const active = state.docView === m.key;
-          const tab = el("button", "dps-doc-tab" + (active ? " active" : ""));
-          tab.type = "button";
-          tab.id = "dps-doc-tab-" + m.key;
-          tab.title = m.title;
-          tab.setAttribute("role", "tab");
-          tab.setAttribute("aria-selected", active ? "true" : "false");
-          tab.setAttribute("aria-controls", "dps-doc-view-pane");
-          tab.append(icon(m.icon), el("span", "", m.label), el("span", "dps-doc-tab-count", String(m.count)));
-          tab.addEventListener("click", () => {
-            if (state.docView === m.key) return;
-            state.docView = m.key;
-            state.docMode = "read";
-            state.docPart = "business";
-            closePopMenu();
-            rerenderAtTop();
-          });
-          tabs.append(tab);
-        });
-        modeBar.append(tabs);
-        container.append(modeBar);
-        if (state.docView === "trash") {
-          renderDocsTrash(container);
-          return;
-        }
-        const cols = el("div", "dps-cols-docs");
-        cols.id = "dps-doc-view-pane";
-        cols.setAttribute("role", "tabpanel");
-        cols.setAttribute("aria-labelledby", "dps-doc-tab-docs");
-        const tree = el("aside", "dps-tree-box");
-        const treeHead = el("div", "dps-tree-head", `文档（${B().docs.length}）`);
-        tree.append(treeHead);
-        const items = docTree();
-        if (!items.length) {
-          tree.append(el("div", "dps-muted", "还没有文档"));
-        } else {
-          const search = inputEl("search", "搜索文档标题", state.docSearchQ);
-          search.classList.add("dps-doc-search");
-          search.setAttribute("aria-label", "搜索文档标题");
-          search.autocomplete = "off";
-          search.spellcheck = false;
-          const itemSlot = el("div", "dps-tree-items");
-          // 标题模糊搜索：忽略大小写与首尾空白，标题包含关键字即匹配；只重绘列表，搜索框焦点不丢
-          const drawTree = () => {
-            const q = String(state.docSearchQ || "").trim().toLowerCase();
-            const visible = q ? items.filter(({ d }) => String(d.title || "").toLowerCase().includes(q)) : items;
-            treeHead.textContent = q ? `文档（${B().docs.length}）· 匹配 ${visible.length}` : `文档（${B().docs.length}）`;
-            itemSlot.textContent = "";
-            if (!visible.length) {
-              itemSlot.append(el("div", "dps-muted dps-tree-empty", "没有匹配的文档"));
-              return;
-            }
-            visible.forEach(({ d, depth }) => {
-              const item = el("button", "dps-tree-item" + (d.id === state.docSelectedId ? " active" : ""));
-              item.type = "button";
-              item.style.paddingLeft = 8 + depth * 14 + "px";
-              if (depth) item.append(el("span", "dps-tree-caret", "└"));
-              item.append(icon(d.isOverview ? "overview" : "file"));
-              item.append(el("span", "dps-tree-name", d.title));
-              if (d.implContent) item.title = "双文本：业务规则 + 实现链路";
-              if (d.isOverview) item.append(badge("固定", "creating"));
-              else item.append(el("span", "dps-tree-code", d.code));
-              item.addEventListener("click", () => { state.docSelectedId = d.id; state.docMode = "read"; state.docPart = "business"; rerenderAtTop(); });
-              itemSlot.append(item);
-            });
-          };
-          search.addEventListener("input", () => { state.docSearchQ = search.value; drawTree(); });
-          search.addEventListener("search", () => { state.docSearchQ = search.value; drawTree(); });
-          search.addEventListener("keydown", (e) => {
-            if (e.key !== "Escape" || !search.value) return;
-            e.preventDefault();
-            e.stopPropagation();
-            search.value = "";
-            state.docSearchQ = "";
-            drawTree();
-          });
-          tree.append(search, itemSlot);
-          drawTree();
-        }
-        cols.append(tree);
-
-        const right = el("div", "dps-card dps-doc-card");
-        const doc = B().docs.find((x) => x.id === state.docSelectedId);
-        if (!doc) right.append(el("div", "dps-empty", "选择一篇文档查看"));
-        else if (state.docMode === "history") renderDocHistory(right, doc);
-        else renderDocRead(right, doc);
-        cols.append(right);
-        container.append(cols);
-        bindXref(container);
+        mountPageReact(container, h(DocsPage));
       }
+
       // 垃圾箱视图：只读查看已删除文档；可恢复回文档列表，或彻底删除（正文与历史版本一并清除）
       function renderDocsTrash(container) {
         const trashDocs = B().trashDocs || [];

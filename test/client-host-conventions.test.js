@@ -253,3 +253,11 @@ test("doc read view is a DocReadView React component", () => {
   assert.ok(client.includes("bindXref(view)"));
   assert.ok(!client.includes("function renderDocRead(right, doc) {\n        const hasImpl"));
 });
+
+test("docs page shell, tree and read integration are React components", () => {
+  assert.ok(client.includes("function DocsPage()"));
+  assert.ok(client.includes("function DocRightContent({ doc })"));
+  assert.ok(client.includes("mountPageReact(container, h(DocsPage))"));
+  assert.ok(client.includes("dps-input dps-doc-search"));
+  assert.ok(client.includes("renderDocsTrash(holder)"));
+});
