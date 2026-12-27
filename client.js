@@ -6957,6 +6957,48 @@ window.__ModuleLoader__.load({
     function yxButton(text, className, handler) {
       return btn(text, yxClass(className), handler);
     }
+    // 云效页面的 React 通用件：与 yxNode/yxButton/statTile/empty 输出同构的 className 与文本（trText）。
+    function YxButton({ text, cls, onClick, disabled, title, ariaLabel }) {
+      return h("button", {
+        type: "button",
+        className: "dps-btn" + (cls ? " " + yxClass(cls) : ""),
+        onClick,
+        disabled: Boolean(disabled),
+        title: title || undefined,
+        "aria-label": ariaLabel || undefined
+      }, h("span", null, trText(text)));
+    }
+    function YxStatTile({ label, value, hint, tone, active, onClick }) {
+      const clickable = typeof onClick === "function";
+      const Tag = clickable ? "button" : "div";
+      const props = {
+        className: "dps-stat" + (tone ? " tone-" + tone : "") + (clickable && active ? " active" : "")
+      };
+      if (clickable) { props.type = "button"; props.onClick = onClick; }
+      return h(Tag, props,
+        h("b", { className: "dps-stat-num" }, trText(String(value === undefined || value === null ? 0 : value))),
+        h("span", { className: "dps-stat-label" }, trText(label || "")),
+        h("span", { className: "dps-stat-sub" }, trText(hint || ""))
+      );
+    }
+    function YxEmpty({ title, detail }) {
+      return h("div", { className: "dps-empty" },
+        h("strong", null, trText(title)),
+        h("div", null, trText(detail || ""))
+      );
+    }
+    // 与 project 工作台 pageHead() 输出同构（header.dps-page > .dps-page-copy + .dps-page-actions）；
+    // 云效页面自己挂到传入的 headSlot 上，不再走 yxLiftPageHead 搬 DOM。
+    function YxPageHead({ title, desc, actions }) {
+      const list = (actions || []).filter(Boolean);
+      return h("header", { className: "dps-page" },
+        h("div", { className: "dps-page-copy" },
+          h("h1", { className: "dps-page-title" }, trText(title)),
+          desc ? h("p", { className: "dps-page-desc" }, trText(desc)) : null
+        ),
+        list.length ? h("div", { className: "dps-page-actions" }, list) : null
+      );
+    }
     function yxField(label, control) { return fieldEl(label, control); }
     function yxInput(type, placeholder, value) {
       if (type === "textarea") {
@@ -7583,6 +7625,19 @@ window.__ModuleLoader__.load({
       var unsubscribeNotifier = null;
       var defectResizeTimer = null;
       var onViewportResize = null;
+      // 云效页面级 React root（main 内容区与 headSlot 页头各一个）；render()/stop() 前统一 unmount。
+      var pageReactRoots = new Set();
+      function mountYxReact(container, element) {
+        var reactRoot = ReactDomClient.createRoot(container);
+        pageReactRoots.add(reactRoot);
+        reactRoot.render(element);
+      }
+      function unmountYxReact() {
+        pageReactRoots.forEach(function (reactRoot) {
+          try { reactRoot.unmount(); } catch (error) { /* 已卸载 */ }
+        });
+        pageReactRoots.clear();
+      }
 
       function selectedAccount() {
         return state.server.accounts.find(function (item) { return item.id === state.server.selectedAccountId; }) || null;
@@ -7668,6 +7723,7 @@ window.__ModuleLoader__.load({
 
       function render() {
         if (!main) return;
+        unmountYxReact();
         main.textContent = "";
         if (headSlot) headSlot.textContent = "";
         if (state.tab === "dashboard") renderDashboard();
@@ -7682,166 +7738,196 @@ window.__ModuleLoader__.load({
         yxLiftPageHead(main, headSlot);
       }
 
-      function renderOverview() {
-        var section = yxNode("section", "yx-section");
-        var title = yxNode("div", "yx-title");
-        var copy = yxNode("div");
-        copy.append(yxNode("h2", "", "设置"), yxNode("p", "", "维护云效账号与当前项目；所有数据保存在一个 JSON 文本文件中。"));
-        title.append(copy, yxButton("新增账号", "primary", function () { openAccountForm(null); }));
-        section.append(title);
-
-        var account = selectedAccount();
-        var project = account && account.selectedProject || null;
-        var workspace = account && account.workspace || null;
-        var notification = account && account.defectNotification || null;
-        var accounts = state.server.accounts;
-        var tokenReady = accounts.filter(function (item) { return item.hasToken; }).length;
-        // 统计条：账号 / 令牌 / 项目 / 工作区 / 通知的配置状态一览，与各列表页同款方格小卡。
-        var strip = yxNode("div", "yx-statstrip");
-        strip.append(
-          statTile({ label: "云效账号", value: accounts.length, hint: account ? "当前 " + account.name : "尚未选择账号" }),
-          statTile({ label: "令牌已配置", tone: !accounts.length ? "" : tokenReady === accounts.length ? "ok" : "fail", value: tokenReady, hint: accounts.length ? "共 " + accounts.length + " 个账号" : "新增账号后填写令牌" }),
-          statTile({ label: "当前项目", tone: project ? "ok" : "", value: project ? "已选择" : "未选择", hint: project ? project.name : "在下方选择项目" }),
-          statTile({ label: "DSH 工作区", tone: workspace ? "ok" : "", value: workspace ? "已绑定" : "未绑定", hint: workspace ? (workspace.title || workspace.id) : "绑定后可一键处理缺陷" }),
-          statTile({ label: "缺陷通知", tone: notification && notification.enabled ? "ok" : "", value: notification && notification.enabled ? "已开启" : "未开启", hint: notification && notification.enabled ? "每 " + (notification.intervalMinutes || YX_DEFAULT_INTERVAL) + " 分钟检查" : "在“工作项”页配置", onClick: function () { setTab("defects"); } })
-        );
-        section.append(strip);
-
-        var accountsCard = yxNode("div", "yx-card");
-        var accountsHead = yxNode("div", "yx-card-head");
-        accountsHead.append(yxNode("h3", "", "云效账号"), yxNode("small", "", accounts.length ? accounts.length + " 个 · 点击卡片切换当前账号" : "0 个"));
-        accountsCard.append(accountsHead);
-        if (!accounts.length) accountsCard.append(empty("还没有云效账号", "新增账号后即可读取项目、缺陷和流水线。"));
-        else accountsCard.append(accountGrid(accounts));
-        section.append(accountsCard);
-
-        // 项目选择与工作区绑定：宽容器左右并排，窄容器自动上下排列。
-        var layout = yxNode("div", "yx-settings-layout");
-        var projectCard = yxNode("div", "yx-card");
-        var projectHead = yxNode("div", "yx-card-head");
-        projectHead.append(yxNode("h3", "", "当前项目"), yxButton("从云效刷新", "", loadProjects));
-        projectCard.append(projectHead);
-        if (!account) {
-          projectCard.append(empty("请先选择账号", "项目按账号和组织分别读取。"));
-        } else {
-          var row = yxNode("div", "yx-project-row");
-          var select = yxNode("select", "yx-select");
-          var placeholder = yxNode("option", "", state.projects.length ? "选择一个项目" : "点击右侧按钮读取项目");
-          placeholder.value = "";
-          select.append(placeholder);
-          state.projects.forEach(function (item) {
-            var option = yxNode("option", "", item.name);
-            option.value = item.id;
-            if (project && project.id === item.id) option.selected = true;
-            select.append(option);
-          });
-          row.append(select, yxButton("设为当前项目", "primary", function () {
-            var chosen = state.projects.find(function (item) { return item.id === select.value; });
-            if (!chosen) return yxToast("请选择项目", true);
-            setBusy(projectCard, true);
-            yxRpc("project.select", { accountId: account.id, project: chosen })
-              .then(loadState)
-              .then(function () { return notifier ? notifier.refresh() : null; })
-              .then(function () { notificationAssigneesScope = ""; yxToast("已切换到“" + chosen.name + "”"); render(); })
-              .catch(function (error) { yxToast(error.message, true); })
-              .finally(function () { setBusy(projectCard, false); });
-          }));
-          projectCard.append(row);
-          var current = yxNode("div", "yx-current");
-          if (project) current.append(yxNode("span", "", "当前："), yxNode("strong", "", project.name), yxNode("span", "", "  ·  " + project.id));
-          else current.textContent = "尚未选择项目。选择后，缺陷与流水线页面会自动使用该项目上下文。";
-          projectCard.append(current);
-        }
-        layout.append(projectCard);
-        renderWorkspaceBinding(layout, account);
-        section.append(layout);
-        main.append(section);
-      }
-
-      // 账号方格卡片：令牌状态着左轨，当前账号带品牌色描边；整卡点击切换，按钮区域不冒泡。
-      function accountGrid(accounts) {
-        var wrap = yxNode("div", "yx-record-list yx-tile-grid");
-        accounts.forEach(function (account) {
-          var active = account.id === state.server.selectedAccountId;
-          var card = yxNode("article", "yx-record yx-record-clickable yx-tile-card yx-account" + (active ? " active" : "") + (account.hasToken ? " tone-ok" : " tone-fail"));
-          card.addEventListener("click", function (event) {
+      // 设置页（概览）：React 组件读取闭包里的 state / selectedAccount；render() 重建页面时重新挂载。
+      function YxAccountCard({ account }) {
+        const active = account.id === state.server.selectedAccountId;
+        return h("article", {
+          className: "yx-record yx-record-clickable yx-tile-card yx-account" + (active ? " active" : "") + (account.hasToken ? " tone-ok" : " tone-fail"),
+          onClick: function (event) {
             if (event.target.closest("button")) return;
             if (!active) chooseAccount(account.id);
-          });
-          var head = yxNode("div", "yx-record-head");
-          var badges = yxNode("div", "yx-actions");
-          badges.append(yxNode("span", "yx-badge " + (account.hasToken ? "ok" : "fail"), account.hasToken ? "令牌已配置" : "缺少令牌"));
-          if (active) badges.append(yxNode("span", "yx-badge", "当前账号"));
-          head.append(badges);
-          var top = yxNode("div", "yx-account-top");
-          var avatar = yxNode("div", "yx-avatar", (account.name || "云").slice(0, 1));
-          var grow = yxNode("div", "yx-grow");
-          grow.append(yxNode("strong", "", account.name), yxNode("small", "", account.organizationId));
-          top.append(avatar, grow);
-          var foot = yxNode("div", "yx-record-foot");
-          var current = yxNode("span", "yx-muted", account.selectedProject ? "项目 " + account.selectedProject.name : "未选择项目");
-          current.title = account.selectedProject ? account.selectedProject.name + " · " + account.selectedProject.id : "";
-          var actions = yxNode("div", "yx-actions");
-          if (!active) actions.append(yxButton("设为当前", "yx-btn-sm", function () { chooseAccount(account.id); }));
-          actions.append(
-            yxButton("编辑", "yx-btn-sm", function () { openAccountForm(account); }),
-            yxButton("删除", "yx-btn-sm danger", function () { removeAccount(account); })
-          );
-          foot.append(current, actions);
-          card.append(head, top, foot);
-          wrap.append(card);
-        });
-        return wrap;
+          }
+        },
+          h("div", { className: "yx-record-head" },
+            h("div", { className: "yx-actions" },
+              h("span", { className: "dps-badge " + (account.hasToken ? "ok" : "fail") }, trText(account.hasToken ? "令牌已配置" : "缺少令牌")),
+              active ? h("span", { className: "dps-badge" }, trText("当前账号")) : null
+            )
+          ),
+          h("div", { className: "yx-account-top" },
+            h("div", { className: "yx-avatar" }, (account.name || "云").slice(0, 1)),
+            h("div", { className: "yx-grow" },
+              h("strong", null, account.name),
+              h("small", null, account.organizationId)
+            )
+          ),
+          h("div", { className: "yx-record-foot" },
+            h("span", {
+              className: "dps-muted",
+              title: account.selectedProject ? account.selectedProject.name + " · " + account.selectedProject.id : ""
+            }, trText(account.selectedProject ? "项目 " + account.selectedProject.name : "未选择项目")),
+            h("div", { className: "yx-actions" },
+              !active ? h(YxButton, { text: "设为当前", cls: "yx-btn-sm", onClick: function () { chooseAccount(account.id); } }) : null,
+              h(YxButton, { text: "编辑", cls: "yx-btn-sm", onClick: function () { openAccountForm(account); } }),
+              h(YxButton, { text: "删除", cls: "yx-btn-sm danger", onClick: function () { removeAccount(account); } })
+            )
+          )
+        );
       }
-
-      // DSH 工作区绑定：按账号+项目保存；绑定后缺陷列表可一键处理到该工作区的会话。
-      function renderWorkspaceBinding(container, account) {
-        var project = account && account.selectedProject || null;
-        var workspace = account && account.workspace || null;
-        var card = yxNode("div", "yx-card");
-        var head = yxNode("div", "yx-card-head");
-        head.append(yxNode("h3", "", "DSH 工作区绑定"), yxNode("span", "yx-badge " + (workspace ? "ok" : ""), workspace ? "已绑定" : "未绑定"));
-        card.append(head);
+      function YxAccountGrid({ accounts }) {
+        return h("div", { className: "yx-record-list yx-tile-grid" },
+          accounts.map(function (account) { return h(YxAccountCard, { key: account.id, account: account }); })
+        );
+      }
+      function YxProjectCard({ account, project }) {
+        const selectRef = React.useRef(null);
+        return h("div", { className: "dps-card" },
+          h("div", { className: "dps-card-head" },
+            h("h3", null, trText("当前项目")),
+            h(YxButton, { text: "从云效刷新", onClick: loadProjects })
+          ),
+          !account
+            ? h(YxEmpty, { title: "请先选择账号", detail: "项目按账号和组织分别读取。" })
+            : h(React.Fragment, null,
+                h("div", { className: "yx-project-row" },
+                  h("select", { className: "dps-select", ref: selectRef, defaultValue: project ? project.id : "" },
+                    h("option", { value: "" }, trText(state.projects.length ? "选择一个项目" : "点击右侧按钮读取项目")),
+                    state.projects.map(function (item) {
+                      return h("option", { key: item.id, value: item.id }, item.name);
+                    })
+                  ),
+                  h(YxButton, {
+                    text: "设为当前项目", cls: "primary",
+                    onClick: function () {
+                      const chosen = state.projects.find(function (item) { return item.id === selectRef.current.value; });
+                      if (!chosen) return yxToast("请选择项目", true);
+                      setBusy(main, true);
+                      yxRpc("project.select", { accountId: account.id, project: chosen })
+                        .then(loadState)
+                        .then(function () { return notifier ? notifier.refresh() : null; })
+                        .then(function () { notificationAssigneesScope = ""; yxToast("已切换到“" + chosen.name + "”"); render(); })
+                        .catch(function (error) { yxToast(error.message, true); })
+                        .finally(function () { setBusy(main, false); });
+                    }
+                  })
+                ),
+                h("div", { className: "yx-current" },
+                  project
+                    ? h(React.Fragment, null,
+                        h("span", null, trText("当前：")),
+                        h("strong", null, project.name),
+                        h("span", null, "  ·  " + project.id)
+                      )
+                    : trText("尚未选择项目。选择后，缺陷与流水线页面会自动使用该项目上下文。")
+                )
+              )
+        );
+      }
+      function YxWorkspaceBindingCard({ account }) {
+        const selectRef = React.useRef(null);
+        const project = account && account.selectedProject || null;
+        const workspace = account && account.workspace || null;
+        const head = h("div", { className: "dps-card-head" },
+          h("h3", null, trText("DSH 工作区绑定")),
+          h("span", { className: "dps-badge " + (workspace ? "ok" : "") }, trText(workspace ? "已绑定" : "未绑定"))
+        );
         if (!account || !project) {
-          card.append(empty(!account ? "请先选择账号" : "请先选择项目", "工作区绑定按账号和项目分别保存。"));
-          container.append(card);
-          return;
+          return h("div", { className: "dps-card" }, head,
+            h(YxEmpty, { title: !account ? "请先选择账号" : "请先选择项目", detail: "工作区绑定按账号和项目分别保存。" })
+          );
         }
-        var row = yxNode("div", "yx-project-row");
-        var select = yxNode("select", "yx-select");
-        select.setAttribute("aria-label", "选择要绑定的 DSH 工作区");
-        var placeholder = yxNode("option", "", state.workspaces.length ? (workspace ? "重新选择工作区" : "选择要绑定的 DSH 工作区") : "尚未读取工作区列表");
-        placeholder.value = "";
-        select.append(placeholder);
-        state.workspaces.forEach(function (item) {
-          var option = yxNode("option", "", item.title || item.id);
-          option.value = item.id;
-          if (workspace && workspace.id === item.id) option.selected = true;
-          select.append(option);
-        });
-        var actions = yxNode("div", "yx-actions");
-        var refresh = yxNode("button", "yx-icon-btn", "↻");
-        refresh.type = "button";
-        refresh.setAttribute("aria-label", "刷新工作区列表");
-        refresh.title = "刷新工作区列表";
-        refresh.addEventListener("click", function () { loadWorkspaces(); });
-        actions.append(refresh, yxButton(workspace ? "保存绑定" : "绑定工作区", "primary", function () {
-          if (!select.value) return yxToast("请选择要绑定的 DSH 工作区", true);
-          saveWorkspaceBinding(select.value, "已绑定 DSH 工作区");
-        }));
-        if (workspace) actions.append(yxButton("解除绑定", "danger", function () { saveWorkspaceBinding("", "已解除工作区绑定"); }));
-        row.append(select, actions);
-        card.append(row);
-        var current = yxNode("div", "yx-current");
-        if (workspace) {
-          current.append(yxNode("span", "", "已绑定："), yxNode("strong", "", workspace.title || workspace.id), yxNode("span", "", workspace.path ? "  ·  " + workspace.path : ""));
-        } else if (state.workspacesError) {
-          current.textContent = "工作区列表读取失败：" + state.workspacesError;
-        } else {
-          current.textContent = "未绑定。绑定后可在缺陷列表或详情点击“草稿”“处理”，把缺陷转为该工作区新会话的草稿，或直接发送。";
+        return h("div", { className: "dps-card" }, head,
+          h("div", { className: "yx-project-row" },
+            h("select", {
+              className: "dps-select", ref: selectRef, "aria-label": "选择要绑定的 DSH 工作区",
+              defaultValue: workspace ? workspace.id : ""
+            },
+              h("option", { value: "" }, trText(state.workspaces.length ? (workspace ? "重新选择工作区" : "选择要绑定的 DSH 工作区") : "尚未读取工作区列表")),
+              state.workspaces.map(function (item) {
+                return h("option", { key: item.id, value: item.id }, item.title || item.id);
+              })
+            ),
+            h("div", { className: "yx-actions" },
+              h("button", {
+                type: "button", className: "dps-icon-btn", "aria-label": "刷新工作区列表", title: "刷新工作区列表",
+                onClick: function () { loadWorkspaces(); }
+              }, "↻"),
+              h(YxButton, {
+                text: workspace ? "保存绑定" : "绑定工作区", cls: "primary",
+                onClick: function () {
+                  if (!selectRef.current.value) return yxToast("请选择要绑定的 DSH 工作区", true);
+                  saveWorkspaceBinding(selectRef.current.value, "已绑定 DSH 工作区");
+                }
+              }),
+              workspace ? h(YxButton, {
+                text: "解除绑定", cls: "danger",
+                onClick: function () { saveWorkspaceBinding("", "已解除工作区绑定"); }
+              }) : null
+            )
+          ),
+          h("div", { className: "yx-current" },
+            workspace
+              ? h(React.Fragment, null,
+                  h("span", null, trText("已绑定：")),
+                  h("strong", null, workspace.title || workspace.id),
+                  h("span", null, workspace.path ? "  ·  " + workspace.path : "")
+                )
+              : state.workspacesError
+                ? trText("工作区列表读取失败：") + state.workspacesError
+                : trText("未绑定。绑定后可在缺陷列表或详情点击“草稿”“处理”，把缺陷转为该工作区新会话的草稿，或直接发送。")
+          )
+        );
+      }
+      function YxOverviewPage() {
+        const account = selectedAccount();
+        const project = account && account.selectedProject || null;
+        const workspace = account && account.workspace || null;
+        const notification = account && account.defectNotification || null;
+        const accounts = state.server.accounts || [];
+        const tokenReady = accounts.filter(function (item) { return item.hasToken; }).length;
+        return h("section", { className: "yx-section" },
+          h("div", { className: "dps-stats yx-stats" },
+            h(YxStatTile, { label: "云效账号", value: accounts.length, hint: account ? "当前 " + account.name : "尚未选择账号" }),
+            h(YxStatTile, {
+              label: "令牌已配置", tone: !accounts.length ? "" : tokenReady === accounts.length ? "ok" : "fail", value: tokenReady,
+              hint: accounts.length ? "共 " + accounts.length + " 个账号" : "新增账号后填写令牌"
+            }),
+            h(YxStatTile, { label: "当前项目", tone: project ? "ok" : "", value: project ? "已选择" : "未选择", hint: project ? project.name : "在下方选择项目" }),
+            h(YxStatTile, {
+              label: "DSH 工作区", tone: workspace ? "ok" : "", value: workspace ? "已绑定" : "未绑定",
+              hint: workspace ? (workspace.title || workspace.id) : "绑定后可一键处理缺陷"
+            }),
+            h(YxStatTile, {
+              label: "缺陷通知", tone: notification && notification.enabled ? "ok" : "",
+              value: notification && notification.enabled ? "已开启" : "未开启",
+              hint: notification && notification.enabled ? "每 " + (notification.intervalMinutes || YX_DEFAULT_INTERVAL) + " 分钟检查" : "在“工作项”页配置",
+              onClick: function () { setTab("defects"); }
+            })
+          ),
+          h("div", { className: "dps-card" },
+            h("div", { className: "dps-card-head" },
+              h("h3", null, trText("云效账号")),
+              h("small", null, accounts.length ? trText(accounts.length + " 个 · 点击卡片切换当前账号") : "0 个")
+            ),
+            !accounts.length
+              ? h(YxEmpty, { title: "还没有云效账号", detail: "新增账号后即可读取项目、缺陷和流水线。" })
+              : h(YxAccountGrid, { accounts: accounts })
+          ),
+          h("div", { className: "yx-settings-layout" },
+            h(YxProjectCard, { account: account, project: project }),
+            h(YxWorkspaceBindingCard, { account: account })
+          )
+        );
+      }
+      function renderOverview() {
+        mountYxReact(main, h(YxOverviewPage));
+        if (headSlot) {
+          mountYxReact(headSlot, h(YxPageHead, {
+            title: "设置",
+            desc: "维护云效账号与当前项目；所有数据保存在一个 JSON 文本文件中。",
+            actions: [h(YxButton, { key: "add", text: "新增账号", cls: "primary", onClick: function () { openAccountForm(null); } })]
+          }));
         }
-        card.append(current);
-        container.append(card);
       }
 
       function saveWorkspaceBinding(workspaceId, successText) {
@@ -10548,6 +10634,7 @@ window.__ModuleLoader__.load({
       function stop() {
         if (unsubscribeNotifier) unsubscribeNotifier();
         unsubscribeNotifier = null;
+        unmountYxReact();
         if (onViewportResize) window.removeEventListener("resize", onViewportResize);
         onViewportResize = null;
         if (defectResizeTimer) { clearTimeout(defectResizeTimer); defectResizeTimer = null; }

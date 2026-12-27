@@ -290,3 +290,17 @@ test("local deploy page is a DeployPage React component", () => {
   assert.ok(!client.includes("function jdBuildToolbar()"));
   assert.ok(!client.includes("function jdEmptyState("));
 });
+
+test("yunxiao settings page is a React YxOverviewPage", () => {
+  assert.ok(client.includes("function YxOverviewPage()"));
+  assert.ok(client.includes("function YxAccountGrid({ accounts })"));
+  assert.ok(client.includes("function YxAccountCard({ account })"));
+  assert.ok(client.includes("function YxProjectCard({ account, project })"));
+  assert.ok(client.includes("function YxWorkspaceBindingCard({ account })"));
+  assert.ok(client.includes("mountYxReact(main, h(YxOverviewPage))"));
+  assert.ok(client.includes("function YxButton({ text, cls, onClick, disabled, title, ariaLabel })"));
+  assert.ok(client.includes("function YxPageHead({ title, desc, actions })"));
+  assert.ok(!client.includes("function accountGrid(accounts)"));
+  assert.ok(!client.includes("function renderWorkspaceBinding(container, account)"));
+  assert.ok(client.includes("unmountYxReact();"));
+});
