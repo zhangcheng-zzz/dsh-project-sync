@@ -4395,20 +4395,28 @@ window.__ModuleLoader__.load({
           .finally(() => reviewStartLocks.delete(task.id));
       }
       // 选一个任务作为审核对象（任务结束后也可审核）
+      function PickTaskForReviewBody({ title, tasks, onPick }) {
+        return h(React.Fragment, null,
+          h("h3", null, title),
+          tasks.map((t, index) => {
+            const st = taskDisplayStatus(t);
+            return h("button", {
+              key: t.id ?? index, type: "button", className: "dps-btn",
+              style: { justifyContent: "flex-start", marginBottom: "4px" },
+              onClick: () => { closeDrawer(); onPick(t); }
+            },
+              h("span", null, `${t.code}  ${t.title}`),
+              h("span", { className: "dps-badge " + (st.key || ""), title: st.title || undefined }, st.label),
+              h("span", { className: "dps-muted" }, (t.progress || 0) + "%")
+            );
+          }),
+          h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭"))
+        );
+      }
       function pickTaskForReview(title, cb) {
         const list = B().tasks.filter((t) => t.status !== "cancelled" && !t.splitPending && !taskActiveReview(t));
         if (!list.length) { toast("没有可发起审核的任务", true); return; }
-        openDrawer((d) => {
-          d.append(el("h3", "", title));
-          list.forEach((t) => {
-            const row = btn(`${t.code}  ${t.title}`, "dps-btn", () => { closeDrawer(); cb(t); });
-            row.style.justifyContent = "flex-start";
-            row.style.marginBottom = "4px";
-            row.append(taskStatusBadge(t), el("span", "dps-muted", (t.progress || 0) + "%"));
-            d.append(row);
-          });
-          d.append(btn("关闭", "", closeDrawer));
-        });
+        openDrawer((body) => mountDrawerReact(body, h(PickTaskForReviewBody, { title, tasks: list, onPick: cb })));
       }
 
       // ---- Tab：审核（先落库 → agent 分析 → 自动联动；验收 / 打回 / 忽略意见由人裁决） ----
@@ -5060,46 +5068,54 @@ window.__ModuleLoader__.load({
           });
         }, true, "停止");
       }
+      function JdSettingsBody({ cfg }) {
+        const [url, setUrl] = React.useState(() => cfg.url || JD_DEFAULT_URL);
+        const [username, setUsername] = React.useState(() => cfg.username || "");
+        const [token, setToken] = React.useState("");
+        const [busy, setBusy] = React.useState(false);
+        const [error, setError] = React.useState("");
+        const save = () => {
+          if (busy) return;
+          setError("");
+          const payload = { url: url.trim(), username: username.trim() };
+          if (token.trim()) payload.apiToken = token.trim();
+          setBusy(true);
+          jrpc("config.save", payload).then((saved) => {
+            if (jd.status) jd.status.config = saved;
+            closeDrawer();
+            toast("已保存并连接成功");
+            jdRestart();
+          }).catch((err) => setError(jdErrMsg(err))).finally(() => setBusy(false));
+        };
+        return h(React.Fragment, null,
+          h("h3", null, "Jenkins 连接设置"),
+          h("div", { className: "jd-dialog-desc" }, "填写 Jenkins 地址与访问凭据；凭据只保存在本机，不会回显。"),
+          h("div", { className: "dps-form" },
+            h("div", { className: "dps-field" },
+              h("label", null, "Jenkins 地址"),
+              h("input", { className: "dps-input", type: "text", placeholder: "http://127.0.0.1:8091", autoComplete: "off", value: url, onChange: (e) => setUrl(e.target.value) })
+            ),
+            h("div", { className: "dps-field" },
+              h("label", null, "用户名"),
+              h("input", { className: "dps-input", type: "text", placeholder: "Jenkins 用户名", autoComplete: "username", value: username, onChange: (e) => setUsername(e.target.value) })
+            ),
+            h("div", { className: "dps-field" },
+              h("label", null, "API Token"),
+              h("input", { className: "dps-input", type: "password", placeholder: cfg.hasToken ? "已保存，留空保持不变" : "Jenkins API Token", autoComplete: "new-password", value: token, onChange: (e) => setToken(e.target.value) })
+            ),
+            cfg.hasToken ? h("div", { className: "jd-field-note" }, "API Token 已保存；需要更换时再填写。") : null
+          ),
+          h("div", { className: "jd-dialog-error" }, error),
+          h("div", { className: "dps-dialog-actions dps-dialog-foot" },
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
+            h("button", { type: "button", className: "dps-btn primary" + (busy ? " dps-loading" : ""), disabled: busy, onClick: save },
+              iconElement("check"), h("span", null, "测试连接并保存"))
+          )
+        );
+      }
       function openJdSettings() {
         const cfg = (jd.status && jd.status.config) || {};
-        openDrawer((d) => {
-          d.append(el("h3", "", "Jenkins 连接设置"));
-          d.append(el("div", "jd-dialog-desc", "填写 Jenkins 地址与访问凭据；凭据只保存在本机，不会回显。"));
-          const form = el("div", "dps-form");
-          const urlIn = inputEl("text", "http://127.0.0.1:8091", cfg.url || JD_DEFAULT_URL);
-          urlIn.autocomplete = "off";
-          const userIn = inputEl("text", "Jenkins 用户名", cfg.username || "");
-          userIn.autocomplete = "username";
-          const tokenIn = inputEl("password", cfg.hasToken ? "已保存，留空保持不变" : "Jenkins API Token", "");
-          tokenIn.autocomplete = "new-password";
-          form.append(fieldEl("Jenkins 地址", urlIn), fieldEl("用户名", userIn), fieldEl("API Token", tokenIn));
-          if (cfg.hasToken) form.append(el("div", "jd-field-note", "API Token 已保存；需要更换时再填写。"));
-          d.append(form);
-          const err = el("div", "jd-dialog-error");
-          d.append(err);
-          const foot = el("div", "dps-dialog-actions dps-dialog-foot");
-          foot.append(btn("取消", "", closeDrawer));
-          const save = btn("测试连接并保存", "primary", () => {
-            err.textContent = "";
-            const payload = { url: urlIn.value.trim(), username: userIn.value.trim() };
-            if (tokenIn.value.trim()) payload.apiToken = tokenIn.value.trim();
-            save.disabled = true;
-            save.classList.add("dps-loading");
-            jrpc("config.save", payload).then((saved) => {
-              if (jd.status) jd.status.config = saved;
-              closeDrawer();
-              toast("已保存并连接成功");
-              jdRestart();
-            }).catch((error) => {
-              err.textContent = jdErrMsg(error);
-            }).finally(() => {
-              save.disabled = false;
-              save.classList.remove("dps-loading");
-            });
-          }, "check");
-          foot.append(save);
-          d.append(foot);
-        });
+        openDrawer((body) => mountDrawerReact(body, h(JdSettingsBody, { cfg })));
       }
       function jdStatusBadge(status) {
         const tone = JD_STATUS_TONE[status] || "muted";

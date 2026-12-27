@@ -118,3 +118,11 @@ test("session manual/created modals and the doc picker body are React components
   assert.ok(client.includes("mountDrawerReact(body, h(DocPickerModalBody"));
   assert.ok(!client.includes("const picked = () => boxes.filter((x) => x.cb.checked).map((x) => x.doc);"));
 });
+
+test("pickTaskForReview and JdSettings bodies are React components", () => {
+  assert.ok(client.includes("function PickTaskForReviewBody("));
+  assert.ok(client.includes("function JdSettingsBody("));
+  assert.ok(client.includes("mountDrawerReact(body, h(PickTaskForReviewBody"));
+  assert.ok(client.includes("mountDrawerReact(body, h(JdSettingsBody"));
+  assert.ok(!client.includes('const urlIn = inputEl("text", "http://127.0.0.1:8091"'));
+});
