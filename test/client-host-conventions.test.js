@@ -245,3 +245,11 @@ test("reviews page, left list and detail card are React components", () => {
   assert.ok(!client.includes("function reviewDetail(rv, reviews)"));
   assert.ok(!client.includes("h(DomChunk, { node: reviewDetail(selected, reviews) })"));
 });
+
+test("doc read view is a DocReadView React component", () => {
+  assert.ok(client.includes("function DocReadView({ doc })"));
+  assert.ok(client.includes("mountPageReact(right, h(DocReadView, { doc }))"));
+  assert.ok(client.includes('setHeads([...view.querySelectorAll("h2")])'));
+  assert.ok(client.includes("bindXref(view)"));
+  assert.ok(!client.includes("function renderDocRead(right, doc) {\n        const hasImpl"));
+});

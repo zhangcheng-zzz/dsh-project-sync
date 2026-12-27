@@ -34,6 +34,7 @@
 | 项目列表 | `ProjectListBody` | `renderProjectList` → `mountPageReact` |
 | 概览 | `OverviewPage` / `OverviewCard` / `RButton` / `DocPreview` / `TaskAttentionBadges` | `renderOverviewV5` → `mountPageReact` |
 | 动态 | `ActivityList` | `renderActivity` → `mountPageReact` |
+| 文档正文阅读 | `DocReadView` | `renderDocRead(right, doc)` → `mountPageReact(right, ...)`；H1 去重/收集 H2 目录/bindXref 在 useLayoutEffect；`docPartTabs`/`docPickerButton`/`docTocButton` 暂经 DomChunk |
 | 文档历史版本 | `DocHistoryBody` / `DocRevisionItem` | `renderDocHistory` 取数后 `mountPageReact(right, ...)` |
 | 会话 | `SessionsPage` | `renderSessions` → `mountPageReact`；选择集/全选/半选/批量按钮/更多菜单/引用（`openXrefCode`） |
 
@@ -50,7 +51,7 @@
 
 ## 尚未迁移 / 已知缺口
 
-- **文档**：`renderDocs` 的文档树、正文阅读（`renderDocRead` + `docPartTabs`/`docPickerButton`/`docTocButton`）、垃圾箱视图仍为命令式 DOM（历史版本已 React）。
+- **文档**：`renderDocs` 的文档树、垃圾箱视图仍为命令式 DOM（正文阅读 `DocReadView` 与历史版本已 React；`docPartTabs`/`docPickerButton`/`docTocButton` 仍为 DOM 小件，经 DomChunk 嵌入）。
 - **任务页**：`renderTasksV5` 与 `taskRowActions` 等仍为命令式 DOM。
 - **本地部署页**：`renderDeploy` 及 `jdRunRow`/`jdBuildToolbar` 等仍为命令式 DOM（相关弹窗已 React）。
 - **云效工作台**：`createYunxiaoWorkbench` 内全部页面（dashboard/overview/defects/pipelines/code/tests/packages/flows/runs/inbox/legacyCanvas…）仍为命令式 DOM；云效弹窗 `yxModal` 也是独立命令式实现。

@@ -5258,29 +5258,23 @@ window.__ModuleLoader__.load({
             .then(() => { toast("已保存"); return reloadBundle().then(renderAll); })
         });
       }
-      function renderDocRead(right, doc) {
+      function DocReadView({ doc }) {
         const hasImpl = Boolean(doc.implContent);
         if (!hasImpl) state.docPart = "business";
         const showingImpl = hasImpl && state.docPart === "impl";
         const bodyText = showingImpl ? doc.implContent : doc.content;
-        const view = el("div", "dps-doc-view dps-doc-paper");
-        view.innerHTML = bodyText ? mdToHtml(bodyText, { hints: true }) : "";
-        // 正文首个一级标题与文档标题相同 → 不重复显示（标题已在头部）
-        const firstH1 = view.firstElementChild;
-        if (firstH1 && firstH1.tagName === "H1" && firstH1.textContent.trim() === String(doc.title).trim()) firstH1.remove();
-        const heads = [...view.querySelectorAll("h2")];
-
-        const head = el("div", "dps-doc-head");
-        const copy = el("div", "dps-doc-copy");
-        const eyebrow = el("div", "dps-doc-eyebrow");
-        eyebrow.append(el("span", "dps-code-chip", doc.code), badge(L.doc[doc.status], doc.status), el("span", "", `更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`));
-        copy.append(el("h2", "dps-doc-title", doc.title), eyebrow);
-        if (hasImpl) copy.append(docPartTabs(doc));
-        const acts = el("div", "dps-actions-cell dps-doc-acts");
-        if (B().docs.length) acts.append(docPickerButton(doc));
-        if (heads.length) acts.append(docTocButton(heads));
-        // 带 ✦ 的按钮 = 跳到 agent 文档会话改正文；改标题 / 状态走 ⋯ 里的「基本信息」，两者不再用近义词区分
-        acts.append(btn(doc.content || doc.implContent ? "修改" : "撰写", "ai dps-btn-sm", () => pickDocsForSession(doc), "sparkles"));
+        const [heads, setHeads] = React.useState([]);
+        const viewRef = React.useRef(null);
+        React.useLayoutEffect(() => {
+          const view = viewRef.current;
+          if (!view) return;
+          // 正文首个一级标题与文档标题相同 → 不重复显示（标题已在头部）
+          const firstH1 = view.firstElementChild;
+          if (firstH1 && firstH1.tagName === "H1" && firstH1.textContent.trim() === String(doc.title).trim()) firstH1.remove();
+          setHeads([...view.querySelectorAll("h2")]);
+          bindXref(view);
+        }, [bodyText, doc.title]);
+        const copyCmd = () => {};
         const menu = [
           { label: "基本信息", icon: "edit", onClick: () => docInfoForm(doc) },
           { label: "历史版本", icon: "history", onClick: () => { state.docMode = "history"; rerenderAtTop(); } }
@@ -5301,17 +5295,55 @@ window.__ModuleLoader__.load({
             }
           });
         }
-        acts.append(rowMenuBtn(menu, "更多操作"));
-        head.append(copy, acts);
-        right.append(head, view);
+        const actions = [];
+        if (B().docs.length) actions.push(h(DomChunk, { key: "picker", node: docPickerButton(doc) }));
+        if (heads.length) actions.push(h(DomChunk, { key: "toc", node: docTocButton(heads) }));
+        actions.push(h(RButton, {
+          key: "edit", text: doc.content || doc.implContent ? "修改" : "撰写", cls: "ai dps-btn-sm", icon: "sparkles",
+          onClick: () => pickDocsForSession(doc)
+        }));
+        actions.push(h("button", {
+          key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
+          onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, menu); }
+        }, iconElement("more")));
+        const eyebrow = h("div", { className: "dps-doc-eyebrow" },
+          h("span", { className: "dps-code-chip" }, doc.code),
+          h("span", { className: "dps-badge " + doc.status }, trText(L.doc[doc.status] || doc.status)),
+          h("span", null, trText(`更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`))
+        );
+        const copy = h("div", { className: "dps-doc-copy" },
+          h("h2", { className: "dps-doc-title" }, doc.title),
+          eyebrow,
+          hasImpl ? h(DomChunk, { node: docPartTabs(doc) }) : null
+        );
+        const head = h("div", { className: "dps-doc-head" },
+          copy,
+          h("div", { className: "dps-actions-cell dps-doc-acts" }, actions)
+        );
+        let view;
         if (!doc.content && !doc.implContent) {
-          view.append(emptyState("还没有正文", "", [
-            btn("撰写", "ai", () => pickDocsForSession(doc), "sparkles")
-          ]));
+          view = h("div", { ref: viewRef, className: "dps-doc-view dps-doc-paper" },
+            h("div", { className: "dps-empty" },
+              h("strong", null, trText("还没有正文")),
+              h("div", null, ""),
+              h("div", { className: "dps-empty-cta" },
+                h("button", { type: "button", className: "dps-btn ai", onClick: () => pickDocsForSession(doc) },
+                  iconElement("sparkles"), h("span", null, trText("撰写"))))));
         } else if (!bodyText) {
-          view.append(el("div", "dps-muted dps-doc-ro-empty", "暂无内容"));
+          view = h("div", { ref: viewRef, className: "dps-doc-view dps-doc-paper" },
+            h("div", { className: "dps-muted dps-doc-ro-empty" }, trText("暂无内容")));
+        } else {
+          view = h("div", {
+            ref: viewRef, className: "dps-doc-view dps-doc-paper",
+            dangerouslySetInnerHTML: { __html: mdToHtml(bodyText, { hints: true }) }
+          });
         }
+        return h(React.Fragment, null, head, view);
       }
+      function renderDocRead(right, doc) {
+        mountPageReact(right, h(DocReadView, { doc }));
+      }
+
       function DocRevisionItem({ doc, rev }) {
         const [open, setOpen] = React.useState(false);
         const revContent = rev.content || "";
