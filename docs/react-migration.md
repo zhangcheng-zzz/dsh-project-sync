@@ -45,7 +45,7 @@
 | 云效编排 · 运行记录子页 | `YxRunsPage` / `YxRunCard` | `YxFlowsPage` 按 `sub === "runs"` 直接渲染；引擎状态卡（徽标/title、扫描异常、状态下拉、刷新、立即扫描）、空态、运行卡（状态徽标、serial+subject、规则/模式/结论/MR 链接、时间与耗时、详情、批准），详情/裁决仍走 `openRunDetail`/`confirmRun` |
 | 云效编排 · 规则/待确认子页 | `YxPoliciesPage` / `YxPolicyCard`、`YxInboxPage` | `YxFlowsPage` 按 `sub` 直接渲染；规则编辑抽屉/模板/试运行/删除确认仍走 `openPolicyDrawer`/`testPolicyMatches`/`yxConfirm`，裁决走 `confirmRun` |
 | 云效编排页（外壳） | `YxFlowsPage` | `renderFlows` → `mountYxReact(main, ...)` + `YxPageHead`；5 个统计块（启用规则/运行中/待确认/今日完成/需处理）跳子页签；规则/待确认/运行记录/旧版画布四个子页均已 React（YxPoliciesPage/YxInboxPage/YxRunsPage/YxLegacyCanvasPage），旧版画布连线在 useEffect 中绘制 |
-| 云效缺陷页（外壳 + 统计 + 筛选 + 卡片） | `YxDefectsPage` / `YxDefectFilterControl` / `YxDefectTable` / `YxDefectCard` / `PersonBadge` / `DefectChip` | `renderDefects` → `mountYxReact(main, ...)` + `YxPageHead`；5 个统计块可点选状态筛选、受控状态下拉/负责人下拉（含清空按钮）、分页、缓存提示；缺陷卡片 React（行内状态下拉受控、状态选项异步加载、保存后按 `item.statusId/statusName` 回填，卡片色轨/标签/草稿/处理/详情）；异步选项合并经 `defectOptionListeners` 通知缺陷页与卡片重绘；右侧 `renderDefectNotification` 通知卡暂经 DomChunk 嵌入 |
+| 云效缺陷页（外壳 + 统计 + 筛选 + 卡片 + 通知卡） | `YxDefectsPage` / `YxDefectFilterControl` / `YxDefectTable` / `YxDefectCard` / `PersonBadge` / `DefectChip` / `YxDefectNotificationCard` | `renderDefects` → `mountYxReact(main, ...)` + `YxPageHead`；5 个统计块可点选状态筛选、受控状态下拉/负责人下拉（含清空按钮）、分页、缓存提示；缺陷卡片 React（行内状态下拉受控、状态选项异步加载、保存后按 `item.statusId/statusName` 回填，卡片色轨/标签/草稿/处理/详情）；异步选项合并经 `defectOptionListeners` 通知缺陷页与卡片重绘；右侧 `YxDefectNotificationCard` 通知配置卡已 React（开关/负责人/查询间隔/刷新检查、保存后 render 重挂载） |
 | 云效流水线/代码页 | `YxPipelinesPage` / `YxPipelineGrid` / `YxPipelineCard`、`YxCodePage` / `YxRepoGrid` / `YxRepoCard` / `YxField` | `renderPipelines`/`renderCode` → `mountYxReact(main, ...)` + `YxPageHead`；统计条、关键词筛选（受控输入/回车查询/清空）、分页、卡片、缓存提示；卡内按钮仍调用既有 `openPipeline`/`openRunPipeline`/`openRepoDetail` |
 | 云效测试/制品页 | `YxTestsPage` / `YxPlanGrid` / `YxPlanCard`、`YxPackagesPage` / `YxPackageGrid` / `YxPackageCard` / `YxPager` / `YxRequirementCard` | `renderTests`/`renderPackages` → `mountYxReact(main, ...)` + `YxPageHead`；统计条、加载/错误/缓存提示、空态、卡片、上下分页器 |
 | 云效概览（dashboard） | `YxDashboardPage` / `YxFlowGrid` / `YxFlowCard` | `createYunxiaoWorkbench.renderDashboard` → `mountYxReact(main, ...)` + `YxPageHead`；6 个统计块跳页签、待处理缺陷卡用 `YxDefectTable`、流程编排卡 |
@@ -63,15 +63,12 @@
 - `L.task/doc/specCat/review/reviewType/conformance/sev/cat/exp` 改为按 locale 惰性取值的 getter（全站调用点不动）。
 - 切换语言只重绘已挂载的工作台（`mountedWorkspaces`）；`localeId` 跟踪 active locale，模板规则只在非 `zh*` locale 下生效。
 
-## 尚未迁移 / 已知缺口
+## 迁移状态 / 已知缺口
 
-- **文档 / 审核小件**：`docPartTabs`、`docPickerButton`、`docTocButton`、`trashPickerButton`、`reviewPickerButton` 已迁为 React 组件（`DocPartTabs`/`DocPickerButton`/`DocTocButton`/`TrashPickerButton`/`ReviewPickerButton`），弹层菜单用 `event.currentTarget` 作锚点。
-- **任务页**：主行、子任务行、行操作、任务抽屉主按钮、子任务总览与看板均已是 React；原 `buildSubtask*V5` DOM 构建器已删除。
-- **本地部署页**：页面已 React；`jd` 轮询/取数与 `jdShortUrl`/`jdJobUrl` 等纯函数保留，旧 `jdEmptyState`/`jdSkeleton`/`jdRunRow`/`jdRenderResults`/`jdBuildToolbar`/`jdRefreshResults`/`jdResetFilters` 已删除。
-- **云效工作台**：设置页（overview）与概览仪表盘（dashboard）已迁为 React；概览的待处理缺陷卡用 `YxDefectTable`，流程编排卡片为 `YxFlowGrid`/`YxFlowCard`；页头经 `YxPageHead` 单独挂到 `headSlot`。测试页、制品页、流水线页与代码页已迁为 React（`YxTestsPage`/`YxPlanGrid`/`YxPlanCard`、`YxPackagesPage`/`YxPackageGrid`/`YxPackageCard`、`YxPipelinesPage`/`YxPipelineGrid`/`YxPipelineCard`、`YxCodePage`/`YxRepoGrid`/`YxRepoCard`，共用 `YxPager`/`YxField`/`YxRequirementCard`）；流水线详情/运行与仓库详情弹窗仍走旧命令式 `yxModal` 函数；缺陷页外壳/统计条/受控筛选/分页已迁为 React（`YxDefectsPage` / `YxDefectFilterControl`），缺陷卡片 `defectTable` 与右侧通知配置卡 `renderDefectNotification` 暂经 `DomChunk` 嵌入；`mergeDefectOptions` 改为调用 `defectReactRefresh` 触发 React 重绘（不再直接改筛选下拉 DOM）；编排页外壳（统计条 + 子页签）已迁为 React（`YxFlowsPage`）；规则子页（`YxPoliciesPage`/`YxPolicyCard`：模板/新建、规则卡、启用开关、试运行、编辑、上下移、删除确认）与待确认子页（`YxInboxPage`：分析卡、批准/转人工/忽略、打开会话）已 React；运行记录子页（`YxRunsPage`/`YxRunCard`：引擎状态卡、状态筛选、刷新/立即扫描、运行卡片/批准/详情）已 React；旧版画布子页（`YxLegacyCanvasPage`/`YxFlowCanvas`/`YxFlowNode`：流程选择器、只读提示、节点/端口/`svg.yx-flow-edges`）已 React，连线仍由挂载后 `useEffect` 的 `drawFlowEdges()` 绘制；四个子页全部 React；画布连线在 `useEffect` 中由 `drawFlowEdges()` 绘制（挂载后尺寸可用）；顺带修复运行记录/待确认空态把 DOM 节点当文本传的 `[object HTMLDivElement]` 缺陷。云效弹窗 `yxModal` 的外壳（overlay / .dps-dialog / 标题 / 关闭按钮 / 焦点与 aria）已由 React `YxDialogShell` 渲染（每个弹窗一个 createRoot，overlay 即 root 容器）；调用方拿到的 body / foot 仍是同步创建的真实 DOM 节点（经 display:contents 占位嵌入 React 树），`dialog.box` 为 React 提交后可读取的 getter；`yxCloseSide` / `yxCloseAll` 通过 WeakMap 里的 closeDialog 关闭；弹窗正文仍由调用方命令式填充。
-- 云效页面级 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact` / `unmountYxReact`）管理，`render()` 与 `stop()` 前统一 unmount；React 页不再走 `yxLiftPageHead`（标题不放进 `main` 内的 `.yx-title`）。
-- 目前仅剩的 `DomChunk` 用法：云效缺陷页右侧的 `renderDefectNotification` 通知配置卡；`rowMenuBtn` 等仍返回 DOM 节点用于弹层菜单、项目列表等（`taskRowActions` 只返回动作描述数组，由 `TaskRowActions` 渲染）。
-- i18n 仍非“全量”：不少 JSX 内 hard-code 中文、模板字符串/拼接文案未提取成词条。词典/规则未命中的文案保持中文。
+- **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`（正文仍由调用方命令式填充）。
+- **`DomChunk`**：客户端已无实际 `h(DomChunk, ...)` 调用（仅保留辅助函数定义与 `PopMenuNodes` 等弹层旧节点容器）；项目工作台页面 root 由 `pageReactRoots` 管理，云效页面 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact`/`unmountYxReact`）管理，`render()`/`stop()` 前统一 unmount；React 页不走 `yxLiftPageHead`。
+- **仍返回 DOM 节点的构建器**：`rowMenuBtn`、`btn`、`el`、`yxNode`、`empty`、`personBadge`/`defectChip`（部分位置）等通用工具仍被弹窗正文、命令式子部件等调用；弹层菜单的旧节点通过 `PopMenuNodes` 嵌入 React 菜单。
+- **i18n 仍非“全量”**：不少 JSX 内 hard-code 中文、模板字符串/拼接文案未提取成词条。词典/规则未命中的文案保持中文。
 
 ## 约定与注意
 
@@ -85,6 +82,6 @@
 
 ## 后续优先级建议
 
-1. 把云效 `renderDefectNotification` 通知配置卡迁为 React，彻底去掉 `DomChunk`；
-2. 把 `rowMenuBtn` 等仍返回 DOM 节点的小构建器替换为 React 元素（项目列表/文档/审核菜单等）；
-3. 逐页把 JSX 内中文与模板字符串补进 `LOCALE_DICTS` / `TR_TEXT_RULES`，或继续用中文原文 key 的方式批量补。
+1. 清理 `rowMenuBtn` 等仍返回 DOM 节点的构建器（项目列表/文档/审核菜单等）与已无引用的 `DomChunk` 辅助函数；
+2. 逐页把 JSX 内中文与模板字符串补进 `LOCALE_DICTS` / `TR_TEXT_RULES`，或继续用中文原文 key 的方式批量补；
+3. 视需要把云效 `yxModal` 的正文内容（缺陷详情、流水线/运行详情、规则抽屉等）进一步迁为 React（外壳已是 React）。

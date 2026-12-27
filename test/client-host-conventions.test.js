@@ -347,7 +347,10 @@ test("yunxiao defects page is React with YxDefectTable and notification side", (
   assert.ok(client.includes("function YxDefectsPage()"));
   assert.ok(client.includes("function YxDefectFilterControl("));
   assert.ok(client.includes("h(YxDefectTable, { items: items })"));
-  assert.ok(client.includes("h(DomChunk, { node: noticeNode })"));
+  assert.ok(client.includes("h(YxDefectNotificationCard, { account: account })"));
+  assert.ok(client.includes("function YxDefectNotificationCard({ account })"));
+  assert.ok(!client.includes("function renderDefectNotification("));
+  assert.ok(!client.includes("h(DomChunk, { node: noticeNode })"));
   assert.ok(client.includes("mountYxReact(main, h(YxDefectsPage))"));
   assert.ok(client.includes("defectOptionListeners"));
   assert.ok(client.includes("function mergeDefectOptions(items, statuses, members)"));
@@ -467,4 +470,13 @@ test("task drawer main button and subtask board/overview are React", () => {
   assert.ok(!client.includes("h(DomChunk, { key: \"main\", node: mainBtn })"));
   assert.ok(!client.includes("function buildSubtaskBoardV5("));
   assert.ok(!client.includes("function buildSubtaskOverviewV5("));
+});
+
+test("yunxiao defect notification card is React", () => {
+  assert.ok(client.includes("function YxDefectNotificationCard({ account })"));
+  assert.ok(client.includes("h(YxDefectNotificationCard, { account: account })"));
+  assert.ok(client.includes("defect.notification.settings.update"));
+  assert.ok(client.includes("notifier.loadAssignees()"));
+  assert.ok(!client.includes("function renderDefectNotification("));
+  assert.ok(!client.includes("h(DomChunk"));
 });

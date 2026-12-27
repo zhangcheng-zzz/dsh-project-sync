@@ -8045,111 +8045,130 @@ window.__ModuleLoader__.load({
         }).catch(function (error) { yxToast(error.message, true); }).finally(function () { setBusy(main, false); });
       }
 
-      function renderDefectNotification(section, account) {
-        var project = account && account.selectedProject || null;
-        var settings = Object.assign(defaultDefectNotification(), account && account.defectNotification || {});
-        var noticeState = notifier ? notifier.snapshot() : { assignees: [], unreadCount: 0, lastCheckedAt: "", lastError: "" };
-        var card = yxNode("div", "yx-card");
-        var head = yxNode("div", "yx-card-head");
-        var headTitle = yxNode("div", "yx-card-title");
-        var refreshCheck = yxNode("button", "yx-icon-btn", "↻");
-        refreshCheck.type = "button";
-        refreshCheck.setAttribute("aria-label", "刷新缺陷检查");
-        refreshCheck.title = "立即刷新一次缺陷检查";
-        headTitle.append(yxNode("h3", "", "缺陷通知"), refreshCheck);
-        head.append(headTitle, yxNode("span", "yx-badge " + (settings.enabled ? "ok" : ""), settings.enabled ? "已开启" : "未开启"));
-        card.append(head);
-        if (!account || !project) {
-          card.append(empty(!account ? "请先选择账号" : "请先选择项目", "通知配置按账号和项目分别保存。"));
-          section.append(card);
-          return;
-        }
-        if (settings.enabled) {
-          var scoped = notifier && noticeState.accountId === account.id && noticeState.projectId === project.id;
-          var stats = [];
-          if (scoped && noticeState.lastCheckedAt) {
-            stats.push("当前 " + noticeState.lastResultCount + " 条未处理", "更新时间 " + formatDate(noticeState.lastCheckedAt));
-            if (noticeState.lastError) stats.push("检查失败：" + noticeState.lastError);
-          } else {
-            stats.push(scoped && noticeState.lastError ? "检查失败：" + noticeState.lastError : "尚未检查，可点击标题旁按钮刷新");
+      // 云效「缺陷通知」配置卡：React 组件（原 renderDefectNotification）。开关/负责人/间隔保存后
+      // loadState → notifier.refresh → render() 重挂载；负责人选项来自 notifier 快照并以当前设置补齐。
+      function YxDefectNotificationCard({ account }) {
+        const project = account && account.selectedProject || null;
+        const settings = Object.assign(defaultDefectNotification(), account && account.defectNotification || {});
+        const noticeState = notifier ? notifier.snapshot() : { assignees: [], unreadCount: 0, lastCheckedAt: "", lastError: "" };
+        const [busy, setBusy] = React.useState(false);
+        const [refreshing, setRefreshing] = React.useState(false);
+        const [enabled, setEnabled] = React.useState(Boolean(settings.enabled));
+        const [assigneeId, setAssigneeId] = React.useState(settings.assignedToId || "");
+        const [intervalMinutes, setIntervalMinutes] = React.useState(String(settings.intervalMinutes));
+        React.useEffect(function () {
+          if (!account || !project || !notifier) return;
+          const scope = account.id + ":" + project.id;
+          if (notificationAssigneesScope !== scope) {
+            notificationAssigneesScope = scope;
+            Promise.resolve().then(function () { return notifier.loadAssignees(); });
           }
-          card.append(yxNode("div", "yx-notify-stats", stats.join(" · ")));
-        }
-
-        var toggle = yxInput("checkbox");
-        toggle.checked = Boolean(settings.enabled);
-        toggle.setAttribute("aria-label", "开启缺陷通知");
-        var toggleWrap = yxNode("label", "yx-notify-toggle");
-        var toggleCopy = yxNode("span");
-        toggleCopy.append(yxNode("strong", "", "系统原生通知"), yxNode("div", "yx-muted", "有新增缺陷时显示系统提醒（Windows Toast / macOS 通知中心）"));
-        toggleWrap.append(toggleCopy, toggle);
-
-        var assignee = yxNode("select", "yx-select");
-        assignee.setAttribute("aria-label", "缺陷通知负责人");
-        var emptyAssignee = yxNode("option", "", "不选择负责人");
-        emptyAssignee.value = "";
-        assignee.append(emptyAssignee);
-        var assignees = noticeState.accountId === account.id && noticeState.projectId === project.id ? noticeState.assignees : [];
-        if (settings.assignedToId && !assignees.some(function (item) { return item.id === settings.assignedToId; })) {
-          assignees = [{ id: settings.assignedToId, name: settings.assignedToName || settings.assignedToId }].concat(assignees);
-        }
-        assignees.forEach(function (item) { var option = yxNode("option", "", item.name); option.value = item.id; assignee.append(option); });
-        assignee.value = settings.assignedToId || "";
-
-        var interval = yxNode("select", "yx-select");
-        interval.setAttribute("aria-label", "缺陷通知查询间隔");
-        [1, 5, 10, 15, 30, 60].forEach(function (minutes) {
-          var option = yxNode("option", "", minutes + " 分钟");
-          option.value = String(minutes);
-          interval.append(option);
-        });
-        if (!Array.from(interval.options).some(function (item) { return item.value === String(settings.intervalMinutes); })) {
-          var custom = yxNode("option", "", settings.intervalMinutes + " 分钟");
-          custom.value = String(settings.intervalMinutes);
-          interval.append(custom);
-        }
-        interval.value = String(settings.intervalMinutes);
+        }, [account && account.id, project && project.id]);
 
         function saveNotification(next) {
-          setBusy(card, true);
+          setBusy(true);
           yxRpc("defect.notification.settings.update", rpcArgs(Object.assign({}, settings, next))).then(loadState).then(function () {
             return notifier ? notifier.refresh() : null;
           }).then(function () {
             render();
             yxToast(next.enabled === true ? "缺陷通知已开启" : next.enabled === false ? "缺陷通知已关闭" : "缺陷通知设置已更新");
           }).catch(function (error) {
-            toggle.checked = Boolean(settings.enabled);
+            setEnabled(Boolean(settings.enabled));
             yxToast(error.message, true);
-          }).finally(function () { setBusy(card, false); });
+          }).finally(function () { setBusy(false); });
         }
 
-        toggle.addEventListener("change", function () {
-          if (!toggle.checked) { saveNotification({ enabled: false }); return; }
-          saveNotification({ enabled: true });
-        });
-        assignee.addEventListener("change", function () {
-          var option = assignee.options[assignee.selectedIndex];
-          saveNotification({ assignedToId: assignee.value, assignedToName: assignee.value && option ? option.textContent : "" });
-        });
-        interval.addEventListener("change", function () { saveNotification({ intervalMinutes: Number(interval.value) }); });
-
-        var grid = yxNode("div", "yx-notify-grid");
-        grid.append(yxField("负责人（不选择则不限制）", assignee), yxField("查询间隔", interval));
-        card.append(toggleWrap, grid);
-        refreshCheck.disabled = !settings.enabled || !notifier;
-        refreshCheck.addEventListener("click", function () {
-          if (!notifier) return;
-          refreshCheck.disabled = true;
-          Promise.resolve(notifier.refresh()).catch(function (error) { yxToast(error.message, true); })
-            .finally(function () { refreshCheck.disabled = false; });
-        });
-        section.append(card);
-
-        var scope = account.id + ":" + project.id;
-        if (notifier && notificationAssigneesScope !== scope) {
-          notificationAssigneesScope = scope;
-          Promise.resolve().then(function () { return notifier.loadAssignees(); });
+        const refreshCheck = h("button", {
+          type: "button", className: "dps-icon-btn", "aria-label": "刷新缺陷检查", title: "立即刷新一次缺陷检查",
+          disabled: !settings.enabled || !notifier || refreshing,
+          onClick: function () {
+            if (!notifier || refreshing) return;
+            setRefreshing(true);
+            Promise.resolve(notifier.refresh()).catch(function (error) { yxToast(error.message, true); })
+              .finally(function () { setRefreshing(false); });
+          }
+        }, "↻");
+        const head = h("div", { className: "dps-card-head" },
+          h("div", { className: "yx-card-title" },
+            h("h3", null, trText("缺陷通知")),
+            refreshCheck
+          ),
+          h("span", { className: "dps-badge" + (settings.enabled ? " ok" : "") }, trText(settings.enabled ? "已开启" : "未开启"))
+        );
+        if (!account || !project) {
+          return h("div", { className: "dps-card" + (busy ? " dps-loading" : "") }, head,
+            h(YxEmpty, { title: !account ? "请先选择账号" : "请先选择项目", detail: "通知配置按账号和项目分别保存。" })
+          );
         }
+
+        let statsText = null;
+        if (settings.enabled) {
+          const scoped = notifier && noticeState.accountId === account.id && noticeState.projectId === project.id;
+          const stats = [];
+          if (scoped && noticeState.lastCheckedAt) {
+            stats.push("当前 " + noticeState.lastResultCount + " 条未处理", "更新时间 " + formatDate(noticeState.lastCheckedAt));
+            if (noticeState.lastError) stats.push("检查失败：" + noticeState.lastError);
+          } else {
+            stats.push(scoped && noticeState.lastError ? "检查失败：" + noticeState.lastError : "尚未检查，可点击标题旁按钮刷新");
+          }
+          statsText = stats.join(" · ");
+        }
+
+        const toggleWrap = h("label", { className: "yx-notify-toggle" },
+          h("span", null,
+            h("strong", null, trText("系统原生通知")),
+            h("div", { className: "dps-muted" }, trText("有新增缺陷时显示系统提醒（Windows Toast / macOS 通知中心）"))
+          ),
+          h("input", {
+            type: "checkbox", checked: enabled, "aria-label": "开启缺陷通知",
+            onChange: function (event) {
+              const next = event.target.checked;
+              setEnabled(next);
+              saveNotification({ enabled: next });
+            }
+          })
+        );
+
+        let assignees = noticeState.accountId === account.id && noticeState.projectId === project.id ? noticeState.assignees : [];
+        if (settings.assignedToId && !assignees.some(function (item) { return item.id === settings.assignedToId; })) {
+          assignees = [{ id: settings.assignedToId, name: settings.assignedToName || settings.assignedToId }].concat(assignees);
+        }
+        const assigneeOptions = [h("option", { key: "", value: "" }, trText("不选择负责人"))]
+          .concat(assignees.map(function (item) { return h("option", { key: item.id, value: item.id }, trText(item.name)); }));
+        const intervalOptions = [1, 5, 10, 15, 30, 60].map(function (minutes) {
+          return h("option", { key: String(minutes), value: String(minutes) }, trText(minutes + " 分钟"));
+        });
+        if (![1, 5, 10, 15, 30, 60].some(function (minutes) { return String(minutes) === String(settings.intervalMinutes); })) {
+          intervalOptions.push(h("option", { key: "custom", value: String(settings.intervalMinutes) }, trText(settings.intervalMinutes + " 分钟")));
+        }
+        const grid = h("div", { className: "yx-notify-grid" },
+          h(YxField, { label: "负责人（不选择则不限制）" },
+            h("select", {
+              className: "dps-select", "aria-label": "缺陷通知负责人", value: assigneeId,
+              onChange: function (event) {
+                const id = event.target.value;
+                const option = event.target.options[event.target.selectedIndex];
+                setAssigneeId(id);
+                saveNotification({ assignedToId: id, assignedToName: id && option ? option.textContent : "" });
+              }
+            }, assigneeOptions)
+          ),
+          h(YxField, { label: "查询间隔" },
+            h("select", {
+              className: "dps-select", "aria-label": "缺陷通知查询间隔", value: intervalMinutes,
+              onChange: function (event) {
+                setIntervalMinutes(event.target.value);
+                saveNotification({ intervalMinutes: Number(event.target.value) });
+              }
+            }, intervalOptions)
+          )
+        );
+        return h("div", { className: "dps-card" + (busy ? " dps-loading" : "") },
+          head,
+          statsText !== null ? h("div", { className: "yx-notify-stats" }, trText(statsText)) : null,
+          toggleWrap,
+          grid
+        );
       }
 
       function openAccountForm(account) {
@@ -8226,7 +8245,7 @@ window.__ModuleLoader__.load({
       }
 
       // 云效「缺陷」页：统计条（可点选状态筛选）+ 受控筛选下拉 + 分页；缺陷卡片（YxDefectTable/YxDefectCard，
-      // 含行内状态下拉/草稿/处理）已 React；右侧缺陷通知配置卡暂经 DomChunk 嵌入，保留既有命令式交互。
+      // 含行内状态下拉/草稿/处理）与右侧缺陷通知配置卡均为 React。
       function YxDefectFilterControl({ value, ariaLabel, clearLabel, onChange, children }) {
         return h("div", { className: "yx-filter-control" },
           h("select", {
@@ -8250,13 +8269,6 @@ window.__ModuleLoader__.load({
           defectOptionListeners.add(refresh);
           return function () { defectOptionListeners.delete(refresh); };
         }, []);
-        var noticeNode = React.useMemo(function () {
-          if (!account) return null;
-          var holder = document.createElement("div");
-          holder.style.display = "contents";
-          renderDefectNotification(holder, account);
-          return holder;
-        }, [account && account.id, account && account.selectedProject && account.selectedProject.id]);
         if (!account || !project) return h(YxRequirementCard, { account: account, project: project });
 
         var activeStatus = state.defectFilters.statusName || "";
@@ -8356,7 +8368,7 @@ window.__ModuleLoader__.load({
               )
             ),
             // 双栏布局：列表在左，缺陷通知配置在右（宽容器并排，窄容器回落到下方）。
-            h("div", { className: "yx-defects-side" }, h(DomChunk, { node: noticeNode }))
+            h("div", { className: "yx-defects-side" }, h(YxDefectNotificationCard, { account: account }))
           )
         );
       }
@@ -9339,7 +9351,7 @@ window.__ModuleLoader__.load({
         return refresh;
       }
 
-      // 概览（dashboard）：统计条 + 待处理缺陷卡（defectTable 暂经 DomChunk 嵌入）+ 流程编排卡。
+      // 概览（dashboard）：统计条 + 待处理缺陷卡（YxDefectTable）+ 流程编排卡。
       function YxFlowCard({ flow }) {
         var lastRun = flow.runs && flow.runs[0];
         var runKind = !lastRun ? "" : lastRun.status === "成功" ? "ok" : lastRun.status === "失败" ? "fail" : "run";
