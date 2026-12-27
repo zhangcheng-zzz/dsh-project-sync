@@ -5500,7 +5500,7 @@ window.__ModuleLoader__.load({
             h("div", { className: "dps-rv-title" }, rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : trText("当前工作区未提交代码（不关联任务）")),
             h("div", { className: "dps-rv-meta" }, trText(`${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`))
           ))),
-          h(DomChunk, { node: reviewDetail(selected, reviews) })
+          h(ReviewDetailCard, { key: selected.id, rv: selected, reviews })
         );
       }
       function renderReviews(container, headSlot) {
@@ -5544,173 +5544,195 @@ window.__ModuleLoader__.load({
         });
         return picker;
       }
-      function reviewDetail(rv, reviews) {
-        const task = B().tasks.find((t) => t.id === rv.taskId);
-        const card = cardEl(
-          `${rv.code} · ${L.reviewType[rv.type] || rv.type}`,
-          `对象 ${rv.taskCode ? `${rv.taskCode}「${rv.taskTitle || ""}」` : "当前工作区未提交代码（不关联任务）"} · 发起 ${fmtTime(rv.startedAt)}${rv.finishedAt ? " · 完成 " + fmtTime(rv.finishedAt) : ""} · 发起方 ${rv.createdBy === "agent" ? "agent" : "人"}`,
-          [reviewPickerButton(rv, reviews)]
+      function FindingRow({ rv, finding: f }) {
+        const stateLabel = ({ open: "待处理", fixed: "已修复", ignored: "已忽略", applied: "已沉淀" })[f.state || "open"] || f.state;
+        return h("div", { className: "dps-handoff" },
+          h("div", { className: "dps-handoff-head" },
+            h("span", { className: "dps-badge sev-" + (f.severity || "minor") }, trText(L.sev[f.severity] || f.severity)),
+            h("span", { className: "dps-badge" }, trText(L.cat[f.category] || f.category)),
+            f.file ? h("span", { className: "dps-code" }, f.file + (f.line ? ":" + f.line : "")) : null,
+            h("span", null, trText(stateLabel)),
+            h("span", { className: "dps-spacer" }),
+            (!f.state || f.state === "open") ? h(RButton, {
+              text: "忽略", cls: "dps-btn-sm",
+              onClick: () => decide(rv, "ignore", { findingId: f.id })
+            }) : null
+          ),
+          h("div", null,
+            h("div", { className: "dps-f-title" }, f.title),
+            f.detail ? h("div", { className: "dps-f-detail" }, f.detail) : null,
+            f.suggestion ? h("div", { className: "dps-f-sug" }, trText("建议：") + f.suggestion) : null
+          )
         );
-        const st = el("div", "dps-meta-line");
-        st.append(badge(rv.stale ? "已过期" : (L.review[rv.status] || rv.status), rv.stale ? "stale" : rv.status));
-        if (rv.conformance) st.append(el("span", "", "符合度"), badge(L.conformance[rv.conformance] || rv.conformance, rv.conformance === "yes" ? "st-done" : rv.conformance === "no" ? "rejected" : "draft"));
-        if (["requested", "running"].includes(rv.status) && !rv.stale) st.append(el("span", "dps-muted", "等待 agent 分析"));
-        card.append(st);
-
-        // 变更集快照（Host 侧只读 git：HEAD / 文件 / +/- / diff 哈希）
+      }
+      function ReviewDetailCard({ rv, reviews }) {
+        const task = B().tasks.find((t) => t.id === rv.taskId);
         const cs = rv.changeSet || {};
-        const box = el("div", "dps-box");
-        const hd = el("div", "dps-handoff-head");
-        hd.append(el("b", "", "变更集快照"));
-        if (cs.available) hd.append(el("span", "dps-code", "HEAD " + cs.head), el("span", "dps-code", "diff " + cs.diffHash), el("span", "", cs.stat || ""));
-        else hd.append(el("span", "dps-muted", cs.error || "不可用"));
-        box.append(hd);
-        if (cs.available && (cs.files || []).length) {
-          const fl = el("div", "dps-files");
-          cs.files.forEach((f) => {
-            const s = el("span", "dps-file", `${f.status} ${f.path} `);
-            s.append(el("b", "", "+" + f.add), el("i", "", " −" + f.del));
-            fl.append(s);
-          });
-          box.append(fl);
-        }
-        card.append(box);
-
+        const findings = rv.findings || [];
         const copyCmd = () => {
           const text = `/pm review ${rv.code}`;
           if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast("已复制：" + text)).catch(() => toast(text));
           else toast(text);
         };
+        const desc = `对象 ${rv.taskCode ? `${rv.taskCode}「${rv.taskTitle || ""}」` : "当前工作区未提交代码（不关联任务）"} · 发起 ${fmtTime(rv.startedAt)}${rv.finishedAt ? " · 完成 " + fmtTime(rv.finishedAt) : ""} · 发起方 ${rv.createdBy === "agent" ? "agent" : "人"}`;
+        const out = [];
+        out.push(h("div", { key: "head", className: "dps-card-head" },
+          h("h3", null, `${rv.code} · ${L.reviewType[rv.type] || rv.type}`),
+          h("small", null, trText(desc)),
+          h("div", { className: "dps-actions-cell" }, h(DomChunk, { node: reviewPickerButton(rv, reviews) }))
+        ));
+        const meta = [];
+        meta.push(h("span", { key: "status", className: "dps-badge " + (rv.stale ? "stale" : rv.status) },
+          trText(rv.stale ? "已过期" : (L.review[rv.status] || rv.status))));
+        if (rv.conformance) {
+          meta.push(h("span", { key: "conformance-label" }, trText("符合度")));
+          meta.push(h("span", {
+            key: "conformance",
+            className: "dps-badge " + (rv.conformance === "yes" ? "st-done" : rv.conformance === "no" ? "rejected" : "draft")
+          }, trText(L.conformance[rv.conformance] || rv.conformance)));
+        }
         if (["requested", "running"].includes(rv.status) && !rv.stale) {
-          const rvActs = el("div", "dps-dialog-actions");
-          rvActs.style.justifyContent = "flex-start";
-          rvActs.style.marginTop = "10px";
+          meta.push(h("span", { key: "waiting", className: "dps-muted" }, trText("等待 agent 分析")));
+        }
+        out.push(h("div", { key: "meta", className: "dps-meta-line" }, meta));
+        const csHead = [h("b", { key: "label" }, trText("变更集快照"))];
+        if (cs.available) {
+          csHead.push(h("span", { key: "head-hash", className: "dps-code" }, "HEAD " + cs.head));
+          csHead.push(h("span", { key: "diff-hash", className: "dps-code" }, "diff " + cs.diffHash));
+          csHead.push(h("span", { key: "stat" }, cs.stat || ""));
+        } else {
+          csHead.push(h("span", { key: "unavailable", className: "dps-muted" }, cs.error || trText("不可用")));
+        }
+        const csChildren = [h("div", { key: "head", className: "dps-handoff-head" }, csHead)];
+        if (cs.available && (cs.files || []).length) {
+          csChildren.push(h("div", { key: "files", className: "dps-files" }, cs.files.map((f, i) => h("span", {
+            key: i, className: "dps-file"
+          }, `${f.status} ${f.path} `, h("b", null, "+" + f.add), h("i", null, " −" + f.del)))));
+        }
+        out.push(h("div", { key: "changeset", className: "dps-box" }, csChildren));
+        if (["requested", "running"].includes(rv.status) && !rv.stale) {
           const existingSessionIds = reviewLinkedSessionIds(rv);
-          const copyItem = { label: "复制指令", icon: "copy", onClick: copyCmd };
+          const acts = [];
           if (existingSessionIds.length) {
-            // 已发起过审核会话：只提供打开已有会话，避免重复新建
-            const openAi = btn("打开会话", "ai", () => {
-              if (!openHostSession(existingSessionIds[0], {}, () => toast("无法自动打开审核会话，请在左侧工作区列表点击该会话", true))) {
-                toast("无法自动打开审核会话，请在左侧工作区列表点击该会话", true);
+            acts.push(h(RButton, {
+              key: "open", text: "打开会话", cls: "ai", icon: "sparkles",
+              onClick: () => {
+                if (!openHostSession(existingSessionIds[0], {}, () => toast("无法自动打开审核会话，请在左侧工作区列表点击该会话", true))) {
+                  toast("无法自动打开审核会话，请在左侧工作区列表点击该会话", true);
+                }
               }
-            }, "sparkles");
-            rvActs.append(openAi, rowMenuBtn([copyItem], "更多操作"));
+            }));
           } else {
-            const goAi = btn("发起审核", "ai", () => startSession({ kind: rv.type === "sessions" ? "review-sessions" : "review", reviewCode: rv.code, taskCode: rv.taskCode || "", sessionIds: rv.sessionIds || [], toast: `正在新建审核会话（${rv.code}）…` }), "sparkles");
-            rvActs.append(goAi, rowMenuBtn([copyItem], "更多操作"));
+            acts.push(h(RButton, {
+              key: "start", text: "发起审核", cls: "ai", icon: "sparkles",
+              onClick: () => startSession({
+                kind: rv.type === "sessions" ? "review-sessions" : "review", reviewCode: rv.code,
+                taskCode: rv.taskCode || "", sessionIds: rv.sessionIds || [],
+                toast: `正在新建审核会话（${rv.code}）…`
+              })
+            }));
           }
-          card.append(rvActs);
-          return card;
+          acts.push(h("button", {
+            key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
+            onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, [{ label: "复制指令", icon: "copy", onClick: copyCmd }]); }
+          }, iconElement("more")));
+          out.push(h("div", { key: "processing-actions", className: "dps-dialog-actions", style: { justifyContent: "flex-start", marginTop: "10px" } }, acts));
+          return h("div", { className: "dps-card" }, out);
         }
-
         if (rv.summary) {
-          const s = el("div", "dps-callout " + (rv.status === "passed" ? "ok" : "warn"));
-          s.style.marginTop = "10px";
-          const verdictTitle = rv.status === "passed" ? "审核通过" : "审核不通过";
-          s.append(el("b", "", verdictTitle));
-          s.append(el("div", "", rv.summary));
-          card.append(s);
+          out.push(h("div", { key: "summary", className: "dps-callout " + (rv.status === "passed" ? "ok" : "warn"), style: { marginTop: "10px" } },
+            h("b", null, trText(rv.status === "passed" ? "审核通过" : "审核不通过")),
+            h("div", null, rv.summary)
+          ));
         }
-        // 五维审核结果
-        const findings = rv.findings || [];
-        card.append(el("div", "dps-sub", "五维审核结果"));
-        DIMS.forEach(([dim, label]) => {
+        out.push(h("div", { key: "dims-title", className: "dps-sub" }, trText("五维审核结果")));
+        DIMS.forEach(([dim, label], dimIndex) => {
           const fs = findings.filter((f) => dimOf(f.category) === dim);
-          const row = el("div", "dps-finding" + (fs.length ? " has" : ""));
-          const body = el("div");
-          body.append(el("div", "dps-f-title", label));
-          fs.forEach((f) => body.append(findingRow(rv, f)));
-          if (!fs.length) body.append(el("div", "dps-f-detail", "未发现问题"));
-          row.append(el("span", "dps-finding-count", fs.length ? String(fs.length) : "✓"), body);
-          card.append(row);
+          const bodyChildren = [h("div", { key: "title", className: "dps-f-title" }, trText(label))];
+          fs.forEach((f, index) => bodyChildren.push(h(FindingRow, { key: index, rv, finding: f })));
+          if (!fs.length) bodyChildren.push(h("div", { key: "none", className: "dps-f-detail" }, trText("未发现问题")));
+          out.push(h("div", { key: "dim-" + dimIndex, className: "dps-finding" + (fs.length ? " has" : "") },
+            h("span", { className: "dps-finding-count" }, fs.length ? String(fs.length) : "✓"),
+            h("div", null, bodyChildren)
+          ));
         });
-        // 会话要求逐条核对（按会话审核）
         if ((rv.expectations || []).length) {
-          card.append(el("div", "dps-sub", "会话要求逐条核对"));
-          const wrap = el("div", "dps-table-wrap");
-          const table = el("table", "dps-table dps-table-static");
-          const thead = el("thead");
-          const hr = el("tr");
-          ["要求", "来源", "状态", "证据 / 说明"].forEach((x) => hr.append(el("th", "", x)));
-          thead.append(hr);
-          table.append(thead);
-          const tbody = el("tbody");
-          rv.expectations.forEach((e) => {
-            const tr = el("tr");
-            tr.append(el("td", "", e.text));
-            const src = e.source || {};
-            const s = B().sessions.find((x) => x.sessionId === src.sessionId);
-            tr.append(el("td", "", s ? `${s.title} · ${src.role === "assistant" ? "助手" : "用户"}` : (src.sessionId || "-")));
-            const stTd = el("td");
-            stTd.append(badge(L.exp[e.status] || e.status, e.status === "met" ? "st-done" : e.status === "unmet" ? "rejected" : "draft"));
-            tr.append(stTd, el("td", "", e.evidence || "-"));
-            tbody.append(tr);
-          });
-          table.append(tbody);
-          wrap.append(table);
-          card.append(wrap);
+          out.push(h("div", { key: "exp-title", className: "dps-sub" }, trText("会话要求逐条核对")));
+          out.push(h("div", { key: "exp-table", className: "dps-table-wrap" },
+            h("table", { className: "dps-table dps-table-static" },
+              h("thead", null, h("tr", null,
+                h("th", null, trText("要求")), h("th", null, trText("来源")),
+                h("th", null, trText("状态")), h("th", null, trText("证据 / 说明")))),
+              h("tbody", null, rv.expectations.map((e, i) => {
+                const src = e.source || {};
+                const s = B().sessions.find((x) => x.sessionId === src.sessionId);
+                return h("tr", { key: i },
+                  h("td", null, e.text),
+                  h("td", null, s ? `${s.title} · ${src.role === "assistant" ? "助手" : "用户"}` : (src.sessionId || "-")),
+                  h("td", null, h("span", {
+                    className: "dps-badge " + (e.status === "met" ? "st-done" : e.status === "unmet" ? "rejected" : "draft")
+                  }, trText(L.exp[e.status] || e.status))),
+                  h("td", null, e.evidence || "-")
+                );
+              }))
+            )
+          ));
         }
-        // 规范沉淀建议
         if ((rv.specSuggestions || []).length) {
-          card.append(el("div", "dps-sub", "规范建议"));
+          out.push(h("div", { key: "spec-title", className: "dps-sub" }, trText("规范建议")));
           rv.specSuggestions.forEach((sg, i) => {
-            const row = el("div", "dps-box");
-            const h = el("div", "dps-handoff-head");
-            h.append(el("b", "", sg.title), badge(L.specCat[sg.category] || sg.category));
-            h.append(el("span", "dps-spacer"));
-            h.append(sg.applied ? badge("已采纳", "st-done") : btn("采纳", "dps-btn-sm accept", () => decide(rv, "apply_spec", { suggestionIndex: i }), "check"));
-            row.append(h, el("div", "dps-handoff-body", sg.content));
-            card.append(row);
+            out.push(h("div", { key: "sg-" + i, className: "dps-box" },
+              h("div", { className: "dps-handoff-head" },
+                h("b", null, sg.title),
+                h("span", { className: "dps-badge" }, trText(L.specCat[sg.category] || sg.category)),
+                h("span", { className: "dps-spacer" }),
+                sg.applied
+                  ? h("span", { className: "dps-badge st-done" }, trText("已采纳"))
+                  : h(RButton, { text: "采纳", cls: "dps-btn-sm accept", icon: "check", onClick: () => decide(rv, "apply_spec", { suggestionIndex: i }) })
+              ),
+              h("div", { className: "dps-handoff-body" }, sg.content)
+            ));
           });
         }
-        // 裁决记录
         if ((rv.decisions || []).length) {
-          card.append(el("div", "dps-sub", "裁决记录"));
-          rv.decisions.forEach((x) => {
-            const r = el("div", "dps-handoff-head");
-            r.append(el("b", "", x.by), el("span", "", fmtTime(x.at)), el("span", "", ({ accept: "验收通过", reject: "打回", ignore: "忽略意见", apply_spec: "采纳规范建议", close: "关闭" }[x.action] || x.action) + (x.note ? "：" + x.note : "")));
-            card.append(r);
-          });
+          out.push(h("div", { key: "dec-title", className: "dps-sub" }, trText("裁决记录")));
+          rv.decisions.forEach((x, i) => out.push(h("div", { key: "dec-" + i, className: "dps-handoff-head" },
+            h("b", null, x.by),
+            h("span", null, fmtTime(x.at)),
+            h("span", null, ({ accept: "验收通过", reject: "打回", ignore: "忽略意见", apply_spec: "采纳规范建议", close: "关闭" }[x.action] || x.action) + (x.note ? "：" + x.note : ""))
+          )));
         }
-        // 人的动作：验收通过 / 打回（仅关联任务）；未关联任务可重新审核当前改动；关闭与复制指令收进 ⋯ 菜单
-        const actions = el("div", "dps-dialog-actions");
-        actions.style.marginTop = "14px";
+        const actionChildren = [];
         if (!task && ["passed", "failed", "changes_requested"].includes(rv.status)) {
-          actions.append(btn("重审", "primary", () => confirmWorkspaceReview(), "review"));
+          actionChildren.push(h(RButton, { key: "rereview", text: "重审", cls: "primary", icon: "review", onClick: () => confirmWorkspaceReview() }));
         }
         if (rv.status === "passed" && task && task.status === "review") {
-          actions.append(btn("通过", "accept", () => decide(rv, "accept"), "check"));
+          actionChildren.push(h(RButton, { key: "accept", text: "通过", cls: "accept", icon: "check", onClick: () => decide(rv, "accept") }));
         }
         if (rv.status === "passed" && task) {
-          actions.append(btn("打回", "danger", () => formModal({
-            title: `打回 ${task.code}`,
-            submitLabel: "打回",
-            submitCls: "danger-solid",
-            fields: [{ key: "note", label: "打回意见", type: "textarea" }],
-            onSubmit: (v) => rpc("review.decide", { id: rv.id, action: "reject", note: v.note }).then((res) => { toast("已打回"); state.selectedReviewId = rv.id; return reloadBundle().then(renderAll).then(() => afterTaskMutation(res)); })
-          })));
+          actionChildren.push(h(RButton, {
+            key: "reject", text: "打回", cls: "danger",
+            onClick: () => formModal({
+              title: `打回 ${task.code}`,
+              submitLabel: "打回",
+              submitCls: "danger-solid",
+              fields: [{ key: "note", label: "打回意见", type: "textarea" }],
+              onSubmit: (v) => rpc("review.decide", { id: rv.id, action: "reject", note: v.note }).then((res) => {
+                toast("已打回");
+                state.selectedReviewId = rv.id;
+                return reloadBundle().then(renderAll).then(() => afterTaskMutation(res));
+              })
+            })
+          }));
         }
         const more = [{ label: "复制指令", icon: "copy", onClick: copyCmd }];
         if (rv.status !== "closed") more.push({ label: "关闭", icon: "check", onClick: () => decide(rv, "close") });
-        actions.append(rowMenuBtn(more, "更多操作"));
-        card.append(actions);
-        return card;
-      }
-      function findingRow(rv, f) {
-        const row = el("div", "dps-handoff");
-        const hd = el("div", "dps-handoff-head");
-        hd.append(badge(L.sev[f.severity] || f.severity, "sev-" + (f.severity || "minor")), badge(L.cat[f.category] || f.category));
-        if (f.file) hd.append(el("span", "dps-code", f.file + (f.line ? ":" + f.line : "")));
-        hd.append(el("span", "", ({ open: "待处理", fixed: "已修复", ignored: "已忽略", applied: "已沉淀" })[f.state || "open"] || f.state));
-        hd.append(el("span", "dps-spacer"));
-        if (!f.state || f.state === "open") hd.append(btn("忽略", "dps-btn-sm", () => decide(rv, "ignore", { findingId: f.id })));
-        row.append(hd);
-        const body = el("div");
-        body.append(el("div", "dps-f-title", f.title));
-        if (f.detail) body.append(el("div", "dps-f-detail", f.detail));
-        if (f.suggestion) body.append(el("div", "dps-f-sug", "建议：" + f.suggestion));
-        row.append(body);
-        return row;
+        actionChildren.push(h("button", {
+          key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
+          onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, more); }
+        }, iconElement("more")));
+        out.push(h("div", { key: "actions", className: "dps-dialog-actions", style: { marginTop: "14px" } }, actionChildren));
+        return h("div", { className: "dps-card" }, out);
       }
       function decide(rv, action, extra) {
         rpc("review.decide", Object.assign({ id: rv.id, action }, extra || {}))

@@ -52,7 +52,6 @@
 
 - **文档**：`renderDocs` 的文档树、正文阅读（`renderDocRead` + `docPartTabs`/`docPickerButton`/`docTocButton`）、垃圾箱视图仍为命令式 DOM（历史版本已 React）。
 - **任务页**：`renderTasksV5` 与 `taskRowActions` 等仍为命令式 DOM。
-- **审核页详情**：`reviewDetail` / `findingRow` 仍为命令式 DOM（页面外壳与左侧列表已 React，详情暂经 `DomChunk` 嵌入）。
 - **本地部署页**：`renderDeploy` 及 `jdRunRow`/`jdBuildToolbar` 等仍为命令式 DOM（相关弹窗已 React）。
 - **云效工作台**：`createYunxiaoWorkbench` 内全部页面（dashboard/overview/defects/pipelines/code/tests/packages/flows/runs/inbox/legacyCanvas…）仍为命令式 DOM；云效弹窗 `yxModal` 也是独立命令式实现。
 - `TaskDrawerBody` 的主按钮仍通过 `DomChunk` 嵌入 `btn()` 生成的 DOM；`taskRowActions`/`rowMenuBtn` 等仍返回 DOM 节点。

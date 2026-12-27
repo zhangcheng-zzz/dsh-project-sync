@@ -236,8 +236,12 @@ test("sessions page body is a React component with controlled selection", () => 
   assert.ok(!client.includes('const boxes = [];\n        const reviewSelBtn'));
 });
 
-test("reviews page shell + left list are React; the detail stays a DomChunk embed for now", () => {
+test("reviews page, left list and detail card are React components", () => {
   assert.ok(client.includes("function ReviewsPage({ reviews })"));
   assert.ok(client.includes("mountPageReact(container, h(ReviewsPage, { reviews }))"));
-  assert.ok(client.includes("h(DomChunk, { node: reviewDetail(selected, reviews) })"));
+  assert.ok(client.includes("function ReviewDetailCard({ rv, reviews })"));
+  assert.ok(client.includes("function FindingRow({ rv, finding: f })"));
+  assert.ok(client.includes("h(ReviewDetailCard, { key: selected.id, rv: selected, reviews })"));
+  assert.ok(!client.includes("function reviewDetail(rv, reviews)"));
+  assert.ok(!client.includes("h(DomChunk, { node: reviewDetail(selected, reviews) })"));
 });
