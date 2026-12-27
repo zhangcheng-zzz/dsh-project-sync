@@ -196,3 +196,13 @@ test("activity page uses the ActivityList React component inside a page root", (
   assert.ok(client.includes("function ActivityList({ items })"));
   assert.ok(client.includes("mountPageReact(container, h(\"div\", { className: \"dps-card\" }, h(ActivityList"));
 });
+
+test("overview page is a React component composed of cards, stats and flow steps", () => {
+  assert.ok(client.includes("function OverviewPage("));
+  assert.ok(client.includes("function OverviewCard("));
+  assert.ok(client.includes("function DocPreview("));
+  assert.ok(client.includes("function TaskAttentionBadges("));
+  assert.ok(client.includes("function RButton("));
+  assert.ok(client.includes("mountPageReact(container, h(OverviewPage))"));
+  assert.ok(client.includes("dangerouslySetInnerHTML: { __html: mdToHtml(content, { hints: true }) }"));
+});

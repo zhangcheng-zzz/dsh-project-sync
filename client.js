@@ -3524,10 +3524,38 @@ window.__ModuleLoader__.load({
       }
 
       // ---- Tab：概览（项目概况 / 主流程进度 / 主任务与子任务汇总 / 最近动态） ----
-      function renderOverviewV5(container, headSlot) {
-        headSlot.append(pageHead(tr("page.overview")));
-        // 卡片头的导航式入口统一为 ghost 链接，与操作按钮区分开
-        const ghost = (label, fn) => btn(label, "ghost dps-btn-sm", fn, null, "arrow");
+      function TaskAttentionBadges({ task }) {
+        if (!(task.result && task.result.formatted)) return null;
+        if (task.status === "done" || task.status === "cancelled") return null;
+        const pending = taskResultPending(task);
+        return h(React.Fragment, null,
+          pending.pendingChoices.length ? h("span", { className: "dps-badge st-review" }, trText(`待你选择 ${pending.pendingChoices.length}`)) : null,
+          pending.pendingRequests.length ? h("span", { className: "dps-badge st-review" }, trText(`待你提供 ${pending.pendingRequests.length}`)) : null);
+      }
+      function RButton({ text, cls, onClick, icon, trailIcon }) {
+        return h("button", { type: "button", className: "dps-btn" + (cls ? " " + cls : ""), onClick },
+          icon ? iconElement(icon) : null,
+          text ? h("span", null, trText(text)) : null,
+          trailIcon ? iconElement(trailIcon) : null);
+      }
+      function OverviewCard({ title, actions, children }) {
+        return h("div", { className: "dps-card" },
+          h("div", { className: "dps-card-head" },
+            h("h3", null, trText(title)),
+            actions && actions.length ? h("div", { className: "dps-actions-cell" }, actions) : null),
+          ...(children || []));
+      }
+      function DocPreview({ content }) {
+        const ref = React.useRef(null);
+        React.useEffect(() => {
+          if (ref.current) bindXref(ref.current);
+        }, [content]);
+        return h("div", {
+          ref, className: "dps-doc-view dps-doc-paper dps-doc-preview",
+          dangerouslySetInnerHTML: { __html: mdToHtml(content, { hints: true }) }
+        });
+      }
+      function OverviewPage() {
         const summary = B().summary || { readyTasks: [], blockedTasks: [], openReviews: [] };
         const stage = B().stage || { steps: [] };
         const docs = B().docs || [];
@@ -3536,109 +3564,101 @@ window.__ModuleLoader__.load({
         const mainTasks = tasks.filter((t) => !t.parentTaskId);
         const activeMainTasks = mainTasks.filter((t) => t.status !== "cancelled");
         const activeSubtasks = taskActiveSubtasksV5();
-
-        const stats = el("div", "dps-stats");
-        const stat = (num, label, sub, tab, alert) => {
-          const s = el("button", "dps-stat" + (alert ? " alert" : ""));
-          s.type = "button";
-          s.append(el("b", "dps-stat-num", String(num)), el("span", "dps-stat-label", label));
-          if (sub) s.append(el("span", "dps-stat-sub", sub));
-          s.addEventListener("click", () => goTab(tab));
-          return s;
-        };
-        stats.append(
-          stat(docs.length, "文档", `概览 ${overview ? 1 : 0} · 其他 ${docs.length - (overview ? 1 : 0)}`, "docs"),
-          stat(mainTasks.length, "主任务", `子任务 ${activeSubtasks.length} · 已完成 ${activeMainTasks.filter((t) => t.status === "done").length}`, "tasks"),
-          stat(summary.readyTasks.length, "可开工", `被阻塞 ${(summary.blockedTasks || []).length}`, "tasks"),
-          stat(summary.openReviews.length, "未关闭审核", summary.openReviews.length ? "进行中" : "暂无", "reviews", summary.openReviews.length > 0),
-          stat((B().sessions || []).length, "会话纪要", "", "sessions"),
-          stat(activeSubtasks.filter((t) => ["todo", "doing", "review"].includes(t.status)).length, "子任务推进", `共 ${activeSubtasks.length} · 已完成 ${activeSubtasks.filter((t) => t.status === "done").length}`, "tasks")
-        );
-        container.append(stats);
-
+        const out = [];
+        const stats = [
+          [docs.length, "文档", `概览 ${overview ? 1 : 0} · 其他 ${docs.length - (overview ? 1 : 0)}`, "docs"],
+          [mainTasks.length, "主任务", `子任务 ${activeSubtasks.length} · 已完成 ${activeMainTasks.filter((t) => t.status === "done").length}`, "tasks"],
+          [summary.readyTasks.length, "可开工", `被阻塞 ${(summary.blockedTasks || []).length}`, "tasks"],
+          [summary.openReviews.length, "未关闭审核", summary.openReviews.length ? "进行中" : "暂无", "reviews", summary.openReviews.length > 0],
+          [(B().sessions || []).length, "会话纪要", "", "sessions"],
+          [activeSubtasks.filter((t) => ["todo", "doing", "review"].includes(t.status)).length, "子任务推进", `共 ${activeSubtasks.length} · 已完成 ${activeSubtasks.filter((t) => t.status === "done").length}`, "tasks"]
+        ];
+        out.push(h("div", { key: "stats", className: "dps-stats" }, stats.map(([num, label, sub, tab, alert], index) => h("button", {
+          key: index, type: "button", className: "dps-stat" + (alert ? " alert" : ""), onClick: () => goTab(tab)
+        },
+          h("b", { className: "dps-stat-num" }, String(num)),
+          h("span", { className: "dps-stat-label" }, trText(label)),
+          sub ? h("span", { className: "dps-stat-sub" }, trText(sub)) : null
+        ))));
         const steps = stage.steps || [];
         if (steps.length) {
-          const flowCard = cardEl("主流程");
-          flowCard.style.marginTop = "12px";
-          const list = el("ol", "dps-flow-steps");
-          steps.forEach((s, i) => {
-            const li = el("li", "dps-flow-step " + (s.done ? "done" : (stage.current === s.key ? "current" : "")));
-            const b = el("button", "dps-flow-btn");
-            b.type = "button";
-            b.title = s.done ? "已完成" : "";
-            const node = el("span", "dps-flow-node");
-            if (s.done) node.append(icon("check")); else node.textContent = String(i + 1);
-            b.append(node, el("span", "dps-flow-label", s.label));
-            if (s.count) b.append(el("span", "dps-flow-count" + (s.alert ? " alert" : ""), String(s.count)));
-            b.addEventListener("click", () => goTab(s.tab));
-            li.append(b);
-            list.append(li);
-          });
-          flowCard.append(list);
-          if (stage.nextStep) {
-            // 只报下一步是哪一步；入口就是上方高亮的当前步骤，不再另放一个重复的「处理」按钮
-            const next = el("div", "dps-flow-next");
-            const picked = stage.current ? /^下一步「(.+?)」/.exec(stage.nextStep) : null;
-            next.append(el("span", "dps-flow-next-text", picked ? "下一步「" + picked[1] + "」" : "主流程已全部完成"));
-            flowCard.append(next);
-          }
-          container.append(flowCard);
+          out.push(h("div", { key: "flow", className: "dps-card", style: { marginTop: "12px" } },
+            h("div", { className: "dps-card-head" }, h("h3", null, trText("主流程"))),
+            h("ol", { className: "dps-flow-steps" }, steps.map((s, index) => h("li", {
+              key: index, className: "dps-flow-step " + (s.done ? "done" : (stage.current === s.key ? "current" : ""))
+            }, h("button", {
+              type: "button", className: "dps-flow-btn", title: s.done ? trText("已完成") : undefined,
+              onClick: () => goTab(s.tab)
+            },
+              h("span", { className: "dps-flow-node" }, s.done ? iconElement("check") : String(index + 1)),
+              h("span", { className: "dps-flow-label" }, trText(s.label)),
+              s.count ? h("span", { className: "dps-flow-count" + (s.alert ? " alert" : "") }, String(s.count)) : null
+            )))),
+            stage.nextStep ? h("div", { className: "dps-flow-next" },
+              h("span", { className: "dps-flow-next-text" }, (() => {
+                const picked = stage.current ? /^下一步「(.+?)」/.exec(stage.nextStep) : null;
+                return trText(picked ? "下一步「" + picked[1] + "」" : "主流程已全部完成");
+              })())
+            ) : null
+          ));
         }
-
-        const cols = el("div", "dps-cols");
-        const left = el("div", "dps-col");
-        const right = el("div", "dps-col");
-
-        const docCard = cardEl("概览文档", "", [
-          overview ? btn(overview.content ? "修改" : "撰写", "ai dps-btn-sm", () => pickDocsForSession(overview), "sparkles") : null,
-          rowMenuBtn([{ label: "生成整套文档", icon: "sparkles", onClick: startDocsInitSession }], "更多操作"),
-          ghost("全部", () => goTab("docs"))
-        ]);
-        if (overview && overview.content) {
-          const view = el("div", "dps-doc-view dps-doc-paper dps-doc-preview");
-          view.innerHTML = mdToHtml(overview.content, { hints: true });
-          bindXref(view);
-          docCard.append(view);
-        } else {
-          docCard.append(el("div", "dps-muted", "还没有概览内容"));
-        }
-        left.append(docCard);
-
-        const taskCard = cardEl("主任务", "", [ghost("全部", () => goTab("tasks"))]);
+        const docActions = [
+          overview ? h(RButton, { key: "edit", text: overview.content ? "修改" : "撰写", cls: "ai dps-btn-sm", onClick: () => pickDocsForSession(overview), icon: "sparkles" }) : null,
+          h("button", {
+            key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: trText("更多操作"), "aria-label": trText("更多操作"),
+            onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, [{ label: "生成整套文档", icon: "sparkles", onClick: startDocsInitSession }]); }
+          }, iconElement("more")),
+          h(RButton, { key: "all", text: "全部", cls: "ghost dps-btn-sm", onClick: () => goTab("docs"), trailIcon: "arrow" })
+        ].filter(Boolean);
+        const docChildren = overview && overview.content
+          ? [h(DocPreview, { key: "preview", content: overview.content })]
+          : [h("div", { key: "empty", className: "dps-muted" }, trText("还没有概览内容"))];
+        const docCard = h(OverviewCard, { key: "doc", title: "概览文档", actions: docActions, children: docChildren });
+        const taskChildren = [];
         if (!activeMainTasks.length) {
-          taskCard.append(el("div", "dps-muted", "还没有任务"));
+          taskChildren.push(h("div", { key: "empty", className: "dps-muted" }, trText("还没有任务")));
         } else {
-          const list = el("div", "dps-list");
-          activeMainTasks.slice(0, 8).forEach((t) => {
-            const row = el("button", "dps-list-row");
-            row.type = "button";
-            const main = el("div", "dps-list-main");
-            main.append(el("span", "dps-code", t.code), el("span", "dps-list-title", t.title), taskStatusBadge(t));
-            taskAttentionBadges(t).forEach((b) => main.append(b));
-            const side = el("div", "dps-list-side");
+          taskChildren.push(h("div", { key: "list", className: "dps-list" }, activeMainTasks.slice(0, 8).map((t) => {
             const kids = taskKidsV5(t.id);
-            if (kids.length) {
-              const sum = summarizeTasksV5(kids);
-              side.append(el("span", "dps-muted", `子任务 ${sum.done}/${sum.total} · ${sum.progress}%`));
-            }
-            side.append(icon("arrow"));
-            row.append(main, side);
-            row.addEventListener("click", () => openTaskDrawerV5(t.id));
-            list.append(row);
-          });
-          taskCard.append(list);
-          if (activeMainTasks.length > 8) taskCard.append(ghost(`查看全部 ${activeMainTasks.length} 个`, () => goTab("tasks")));
+            const sum = kids.length ? summarizeTasksV5(kids) : null;
+            return h("button", {
+              key: t.id, type: "button", className: "dps-list-row", onClick: () => openTaskDrawerV5(t.id)
+            },
+              h("div", { className: "dps-list-main" },
+                h("span", { className: "dps-code" }, t.code),
+                h("span", { className: "dps-list-title" }, t.title),
+                h(TaskStatusBadge, { task: t }),
+                h(TaskAttentionBadges, { task: t })
+              ),
+              h("div", { className: "dps-list-side" },
+                sum ? h("span", { className: "dps-muted" }, trText(`子任务 ${sum.done}/${sum.total} · ${sum.progress}%`)) : null,
+                iconElement("arrow")
+              )
+            );
+          })));
+          if (activeMainTasks.length > 8) {
+            taskChildren.push(h(RButton, { key: "all", text: `查看全部 ${activeMainTasks.length} 个`, cls: "ghost dps-btn-sm", onClick: () => goTab("tasks"), trailIcon: "arrow" }));
+          }
         }
-        left.append(taskCard);
-
-        const actCard = cardEl("最近动态", "", [ghost("全部", () => goTab("activity"))]);
-        actCard.append(activityList((B().activity || []).slice(0, 8)));
-        right.append(actCard);
-
-        cols.append(left, right);
-        container.append(cols);
+        const taskCard = h(OverviewCard, {
+          key: "tasks", title: "主任务",
+          actions: [h(RButton, { key: "all", text: "全部", cls: "ghost dps-btn-sm", onClick: () => goTab("tasks"), trailIcon: "arrow" })],
+          children: taskChildren
+        });
+        const actCard = h(OverviewCard, {
+          key: "activity", title: "最近动态",
+          actions: [h(RButton, { key: "all", text: "全部", cls: "ghost dps-btn-sm", onClick: () => goTab("activity"), trailIcon: "arrow" })],
+          children: [h(ActivityList, { key: "list", items: (B().activity || []).slice(0, 8) })]
+        });
+        out.push(h("div", { key: "cols", className: "dps-cols" },
+          h("div", { className: "dps-col" }, docCard, taskCard),
+          h("div", { className: "dps-col" }, actCard)));
+        return h(React.Fragment, null, out);
       }
-
+      function renderOverviewV5(container, headSlot) {
+        headSlot.append(pageHead(tr("page.overview")));
+        mountPageReact(container, h(OverviewPage));
+      }
 
       // ---- Tab：任务（v0.5） ----
       const taskKidsV5 = (id) => B().tasks.filter((t) => t.parentTaskId === id && t.status !== "cancelled");
