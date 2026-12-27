@@ -488,3 +488,14 @@ test("popup menu review meta is React elements; DomChunk helpers removed", () =>
   assert.ok(client.includes("for (const node of (pick.meta || [])) metaChildren.push(node);"));
   assert.ok(client.includes('h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) }'));
 });
+
+test("i18n batch covers deployment, yunxiao and flow texts with dynamic rules", () => {
+  for (const pair of ['"上一页": "Previous"', '"本机环境": "Local environment"', '"部署流水线": "Deployment pipelines"', '"缺陷详情": "Defect details"', '"刷新缺陷检查": "Refresh defect check"', '"查看全部": "View all"', '"运行记录": "Run history"']) {
+    assert.ok(client.includes(pair), pair);
+  }
+  assert.ok(client.includes("Page $1 of $2 · $3 total"));
+  assert.ok(client.includes("Latest check from defect notifications · $1 total"));
+  assert.ok(client.includes('[/^更新 (.+)$/, "Updated $1"]'));
+  assert.ok(client.includes('[/^共 (\\d+) 个账号$/, "$1 account(s) in total"]'));
+  assert.ok(client.includes('[/^已切换到“(.+)”$/, "Switched to “$1”"]'));
+});

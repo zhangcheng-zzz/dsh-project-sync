@@ -57,8 +57,8 @@
 
 ### i18n
 
-- `LOCALE_DICTS`：中英对照 528 个 key（业务状态词、常用按钮、状态词表、辅助函数文案、云效/本地部署常见词……）。
-- `trText(text)`：先查 `ctx.locale` 精确词典；落不到且 locale 非中文时按 `TR_TEXT_RULES`（58 条正则模板）翻译动态字符串。
+- `LOCALE_DICTS`：中英对照 874 个 key（业务状态词、常用按钮、状态词表、辅助函数文案、云效/本地部署常见词……；第 47 轮批量补入 346 个中文原文→英文 key）。
+- `trText(text)`：先查 `ctx.locale` 精确词典；落不到且 locale 非中文时按 `TR_TEXT_RULES`（85 条正则模板）翻译动态字符串（含分页、账号/项目计数、缺陷统计、运行摘要、更新于等）。
 - 接入点：`btn` / `pageHead` / `emptyState` / `fieldEl` 的文本参数、`el()` / `yxNode()` 的 `textContent`、`toast()`。
 - `L.task/doc/specCat/review/reviewType/conformance/sev/cat/exp` 改为按 locale 惰性取值的 getter（全站调用点不动）。
 - 切换语言只重绘已挂载的工作台（`mountedWorkspaces`）；`localeId` 跟踪 active locale，模板规则只在非 `zh*` locale 下生效。
@@ -68,7 +68,7 @@
 - **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`（正文仍由调用方命令式填充）。
 - **`DomChunk`**：`DomChunk` 与 `PopMenuNodes` 辅助组件已删除，客户端不再用占位容器嵌旧 DOM；项目工作台页面 root 由 `pageReactRoots` 管理，云效页面 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact`/`unmountYxReact`）管理，`render()`/`stop()` 前统一 unmount；React 页不走 `yxLiftPageHead`。
 - **仍返回 DOM 节点的构建器**：`rowMenuBtn`、`btn`、`el`、`yxNode`、`empty`、`personBadge`/`defectChip`（部分位置）等通用工具仍用于页头/侧栏/弹窗正文等命令式区域；弹层菜单项不再嵌旧 DOM。
-- **i18n 仍非“全量”**：不少 JSX 内 hard-code 中文、模板字符串/拼接文案未提取成词条。词典/规则未命中的文案保持中文。
+- **i18n 仍非“全量”**：词典/规则已覆盖大部分静态与常见动态文案（静态扫描缺口 635→298），但仍有 JSX/命令式代码中 hard-code 中文与拼接文案未入词条；部署页部分标签已补 trText，云效数据值（状态名、优先级值等）若不在词典仍显示中文。
 
 ## 约定与注意
 
