@@ -7271,6 +7271,22 @@ window.__ModuleLoader__.load({
       wrap.title = "负责人 " + (text || "未分配");
       return wrap;
     }
+    // React 侧与 defectChip()/personBadge() 同构的输出（缺陷卡片与后续 React 列表复用）。
+    function DefectChip({ text, tone }) {
+      return h("span", { className: "yx-chip" + (tone ? " " + tone : "") }, trText(text));
+    }
+    function PersonBadge({ name }) {
+      const text = String(name || "").trim();
+      let hue = 0;
+      for (let index = 0; index < text.length; index += 1) hue = (hue * 31 + text.charCodeAt(index)) % 360;
+      return h("span", { className: "yx-person", title: "负责人 " + (text || "未分配") },
+        h("span", {
+          className: "yx-person-avatar",
+          style: { background: text ? "hsl(" + hue + " 52% 50%)" : "#98a4b5" }
+        }, trText(text ? text.slice(0, 1) : "无")),
+        h("span", { className: "yx-person-name" }, trText(text || "未分配"))
+      );
+    }
 
 
     // 云效自己的 RPC 路由（与项目工作台的 /api/d-project-sync/rpc 分开：这边 body 上限 40MB，剪贴板图片要带 base64）
@@ -7701,8 +7717,11 @@ window.__ModuleLoader__.load({
       var main = null;
       var headSlot = null;
       var started = false;
-      // 缺陷页筛选控件已由 React 受控渲染：异步选项合并后调用它触发页面重绘（原先直接改下拉 DOM）。
-      var defectReactRefresh = null;
+      // 缺陷页筛选控件与缺陷卡片行内状态下拉均由 React 渲染：异步选项合并后通知所有已挂载监听者重绘（原先直接改下拉 DOM）。
+      var defectOptionListeners = new Set();
+      function notifyDefectOptionsChanged() {
+        defectOptionListeners.forEach(function (fn) { try { fn(); } catch (error) { /* 组件已卸载 */ } });
+      }
       var defectLoadRevision = 0;
       var defectFilterOptionsScope = "";
       var defectFilterOptionsLoading = false;
@@ -8206,8 +8225,8 @@ window.__ModuleLoader__.load({
         return true;
       }
 
-      // 云效「缺陷」页：统计条（可点选状态筛选）+ 受控筛选下拉 + 分页；缺陷卡片（defectTable，含行内状态下拉/草稿/处理）
-      // 与右侧缺陷通知配置卡暂经 DomChunk 嵌入，保留既有命令式交互。
+      // 云效「缺陷」页：统计条（可点选状态筛选）+ 受控筛选下拉 + 分页；缺陷卡片（YxDefectTable/YxDefectCard，
+      // 含行内状态下拉/草稿/处理）已 React；右侧缺陷通知配置卡暂经 DomChunk 嵌入，保留既有命令式交互。
       function YxDefectFilterControl({ value, ariaLabel, clearLabel, onChange, children }) {
         return h("div", { className: "yx-filter-control" },
           h("select", {
@@ -8228,13 +8247,9 @@ window.__ModuleLoader__.load({
         // mergeDefectOptions 合并异步选项后通知页面重绘（原实现直接改筛选下拉的 DOM）。
         React.useEffect(function () {
           var refresh = function () { setTick(function (n) { return n + 1; }); };
-          defectReactRefresh = refresh;
-          return function () { if (defectReactRefresh === refresh) defectReactRefresh = null; };
+          defectOptionListeners.add(refresh);
+          return function () { defectOptionListeners.delete(refresh); };
         }, []);
-        var tableNode = React.useMemo(function () {
-          if (!account || !project || !items.length) return null;
-          return defectTable(items);
-        }, [items, account && account.id, project && project.id]);
         var noticeNode = React.useMemo(function () {
           if (!account) return null;
           var holder = document.createElement("div");
@@ -8335,7 +8350,7 @@ window.__ModuleLoader__.load({
                 ),
                 state.defects.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.defects.cachedAt) + " 的缓存。")) : null,
                 items.length
-                  ? h(DomChunk, { node: tableNode })
+                  ? h(YxDefectTable, { items: items })
                   : h(YxEmpty, { title: "暂无缺陷", detail: "可调整筛选条件后重新查询。" }),
                 h(YxPager, { pageData: state.defects, onPage: onDefectPage })
               )
@@ -8367,60 +8382,6 @@ window.__ModuleLoader__.load({
       }
 
       // 行尾按钮组：待确认/再次打开才有“草稿/处理”（处理即原“立即处理”），处理紧挨“详情”左侧。
-      function fillDefectRowActions(actions, item) {
-        actions.textContent = "";
-        if (defectHandleAllowed(item.statusName)) {
-          // 草稿 / 处理会跳到 agent 会话：用项目工作台的 ai 按钮层级
-          actions.append(yxButton("草稿", "yx-btn-sm ai", function () { runHandleDefect(item, "draft"); }));
-          actions.append(yxButton("处理", "yx-btn-sm ai", function () { runHandleDefect(item, "immediate"); }));
-        }
-        actions.append(yxButton("详情", "yx-btn-sm", function () { openDefect(item); }));
-      }
-
-      // 列表为方格卡片网格：标题（最多两行）、可选缩略图、负责人/状态下拉与标签、操作按钮。
-      function defectTable(items) {
-        var wrap = yxNode("div", "yx-record-list yx-defect-grid");
-        items.forEach(function (item) {
-          var row = yxNode("article", "yx-record yx-defect-row yx-defect-card");
-          applyDefectRecordTone(row, item.statusName);
-          var statusSelect = yxNode("select", "yx-select yx-inline-status");
-          statusSelect.setAttribute("aria-label", "修改 " + (item.serialNumber || "缺陷") + " 状态");
-          fillListStatusSelect(statusSelect, item);
-          statusSelect.addEventListener("pointerdown", function () { loadListStatuses(item, statusSelect); });
-          statusSelect.addEventListener("focus", function () { loadListStatuses(item, statusSelect); });
-          statusSelect.addEventListener("change", function () {
-            var statusName = selectedOptionText(statusSelect);
-            applyDefectStatusTone(statusSelect, statusName);
-            applyDefectRecordTone(row, statusName);
-            saveListStatus(item, statusSelect, row);
-          });
-          var titleText = (item.serialNumber ? item.serialNumber + " " : "") + (item.subject || "未命名缺陷");
-          var title = yxNode("button", "yx-link yx-defect-row-title");
-          title.type = "button";
-          title.title = titleText;
-          title.append(yxNode("span", "yx-defect-row-serial", item.serialNumber || "缺陷"), yxNode("span", "yx-defect-row-subject", item.subject || "未命名缺陷"));
-          title.addEventListener("click", function () { openDefect(item); });
-          var assignee = personBadge(item.assignedToName);
-          var time = yxNode("span", "yx-defect-row-time", shortDateTime(item.gmtCreate || item.gmtModified));
-          time.title = "创建 " + formatDate(item.gmtCreate || item.gmtModified);
-          var meta = yxNode("div", "yx-defect-row-meta");
-          var actions = yxNode("div", "yx-actions");
-          fillDefectRowActions(actions, item);
-          meta.append(assignee, statusSelect);
-          // 优先级/严重度按档位着色，迭代与创建人仅在存在时展示，避免空标签。
-          var priority = String(item.priority || "").trim();
-          if (priority) meta.append(defectChip("优先级 " + priority, defectChipTone(priority)));
-          var severity = String(item.severity || "").trim();
-          if (severity) meta.append(defectChip(severity, defectChipTone(severity)));
-          var sprint = String(item.sprintName || "").trim();
-          if (sprint) meta.append(defectChip(sprint));
-          meta.append(time, actions);
-          row.append(title, meta);
-          wrap.append(row);
-        });
-        return wrap;
-      }
-
       function mergeDefectOptions(items, statuses, members) {
         var statusMap = new Map(state.defectStatusOptions.map(function (item) { return [item.id, item]; }));
         var assigneeMap = new Map(state.defectAssigneeOptions.map(function (item) { return [item.id, item]; }));
@@ -8432,59 +8393,95 @@ window.__ModuleLoader__.load({
         (Array.isArray(members) ? members : []).forEach(function (item) { if (item.id && item.name) assigneeMap.set(item.id, item); });
         state.defectStatusOptions = Array.from(statusMap.values());
         state.defectAssigneeOptions = Array.from(assigneeMap.values());
-        if (typeof defectReactRefresh === "function") {
-          try { defectReactRefresh(); } catch (error) { /* 缺陷页未挂载或已卸载 */ }
-        }
+        notifyDefectOptionsChanged();
       }
 
-      function fillListStatusSelect(select, item) {
-        var statuses = state.defectStatuses[item.id] || [];
-        if (!statuses.length && item.statusId) statuses = [{ id: item.statusId, name: item.statusName || "当前状态" }];
-        select.textContent = "";
-        statuses.forEach(function (status) { var option = yxNode("option", "", status.name); option.value = status.id; select.append(option); });
-        if (!statuses.length) { var emptyOption = yxNode("option", "", item.statusName || "未知状态"); emptyOption.value = item.statusId || ""; select.append(emptyOption); }
-        select.value = item.statusId || "";
-        applyDefectStatusTone(select, item.statusName);
-        select.disabled = Boolean(state.defectStatusSaving[item.id]);
-      }
-
-      function loadListStatuses(item, select) {
+      // 云效缺陷卡片：原 defectTable 的 React 版（标题、负责人、行内状态下拉、标签、时间、草稿/处理/详情）。
+      function loadDefectStatuses(item) {
         if (state.defectStatuses[item.id] || state.defectStatusLoading[item.id]) return;
         state.defectStatusLoading[item.id] = true;
         yxRpc("defect.statuses", rpcArgs({ defectId: item.id })).then(function (statuses) {
           state.defectStatuses[item.id] = statuses || [];
           mergeDefectOptions([], statuses);
-          fillListStatusSelect(select, item);
         }).catch(function (error) { yxToast(error.message, true); }).finally(function () {
           delete state.defectStatusLoading[item.id];
-          select.disabled = Boolean(state.defectStatusSaving[item.id]);
+          notifyDefectOptionsChanged();
         });
       }
-
-      function saveListStatus(item, select, card) {
-        var statusId = select.value;
+      function saveDefectStatus(item, statusId) {
         if (!statusId || statusId === item.statusId || state.defectStatusSaving[item.id]) return;
-        var previousStatusId = item.statusId;
         state.defectStatusSaving[item.id] = true;
-        select.disabled = true;
         yxRpc("defect.status.update", rpcArgs({ defectId: item.id, statusId: statusId })).then(function (updated) {
           Object.assign(item, updated);
-          applyDefectRecordTone(card, updated.statusName);
           mergeDefectOptions([updated], state.defectStatuses[item.id]);
-          fillListStatusSelect(select, item);
-          var rowActions = card.querySelector(".yx-defect-row-meta .yx-actions");
-          if (rowActions) fillDefectRowActions(rowActions, item);
+          notifyDefectOptionsChanged();
           yxToast("缺陷状态已更新");
           reloadDefectsSoon();
         }).catch(function (error) {
-          select.value = previousStatusId || "";
-          applyDefectStatusTone(select, item.statusName);
-          applyDefectRecordTone(card, item.statusName);
           yxToast(error.message, true);
         }).finally(function () {
           delete state.defectStatusSaving[item.id];
-          select.disabled = false;
+          notifyDefectOptionsChanged();
         });
+      }
+      function YxDefectCard({ item }) {
+        const statusKind = defectStatusKind(item.statusName);
+        const saving = Boolean(state.defectStatusSaving[item.id]);
+        let statuses = state.defectStatuses[item.id] || [];
+        if (!statuses.length && item.statusId) statuses = [{ id: item.statusId, name: item.statusName || "当前状态" }];
+        const options = statuses.length
+          ? statuses.map(function (status) { return h("option", { key: status.id, value: status.id }, trText(status.name)); })
+          : [h("option", { key: "current", value: item.statusId || "" }, trText(item.statusName || "未知状态"))];
+        const titleText = (item.serialNumber ? item.serialNumber + " " : "") + (item.subject || "未命名缺陷");
+        const priority = String(item.priority || "").trim();
+        const severity = String(item.severity || "").trim();
+        const sprint = String(item.sprintName || "").trim();
+        const canHandle = defectHandleAllowed(item.statusName);
+        return h("article", {
+          className: "yx-record yx-defect-row yx-defect-card" + (statusKind ? " yx-record-status-" + statusKind : "")
+        },
+          h("button", {
+            type: "button", className: "yx-link yx-defect-row-title", title: titleText,
+            onClick: function () { openDefect(item); }
+          },
+            h("span", { className: "yx-defect-row-serial" }, trText(item.serialNumber || "缺陷")),
+            h("span", { className: "yx-defect-row-subject" }, trText(item.subject || "未命名缺陷"))
+          ),
+          h("div", { className: "yx-defect-row-meta" },
+            h(PersonBadge, { name: item.assignedToName }),
+            h("select", {
+              className: "dps-select yx-inline-status" + (statusKind ? " yx-status-" + statusKind : ""),
+              "aria-label": "修改 " + (item.serialNumber || "缺陷") + " 状态",
+              value: item.statusId || "", disabled: saving,
+              onPointerDown: function () { loadDefectStatuses(item); },
+              onFocus: function () { loadDefectStatuses(item); },
+              onChange: function (event) { saveDefectStatus(item, event.target.value); }
+            }, options),
+            priority ? h(DefectChip, { key: "priority", text: "优先级 " + priority, tone: defectChipTone(priority) }) : null,
+            severity ? h(DefectChip, { key: "severity", text: severity, tone: defectChipTone(severity) }) : null,
+            sprint ? h(DefectChip, { key: "sprint", text: sprint }) : null,
+            h("span", {
+              className: "yx-defect-row-time",
+              title: "创建 " + formatDate(item.gmtCreate || item.gmtModified)
+            }, trText(shortDateTime(item.gmtCreate || item.gmtModified))),
+            h("div", { className: "yx-actions" },
+              canHandle ? h(YxButton, { key: "draft", text: "草稿", cls: "dps-btn-sm ai", onClick: function () { runHandleDefect(item, "draft"); } }) : null,
+              canHandle ? h(YxButton, { key: "handle", text: "处理", cls: "dps-btn-sm ai", onClick: function () { runHandleDefect(item, "immediate"); } }) : null,
+              h(YxButton, { key: "detail", text: "详情", cls: "dps-btn-sm", onClick: function () { openDefect(item); } })
+            )
+          )
+        );
+      }
+      function YxDefectTable({ items }) {
+        const [, setTick] = React.useState(0);
+        React.useEffect(function () {
+          const refresh = function () { setTick(function (n) { return n + 1; }); };
+          defectOptionListeners.add(refresh);
+          return function () { defectOptionListeners.delete(refresh); };
+        }, []);
+        return h("div", { className: "yx-record-list yx-defect-grid" },
+          (items || []).map(function (item) { return h(YxDefectCard, { key: item.id, item: item }); })
+        );
       }
 
       function pager(pageData, onPage) {
@@ -9393,7 +9390,7 @@ window.__ModuleLoader__.load({
         var policiesEnabled = state.policies.items.filter(function (item) { return item.enabled; }).length;
         var binding = account && account.workspace || null;
         var previewDefects = pending.length
-          ? h(DomChunk, { node: defectTable(pending.slice(0, YX_PREVIEW_LIMIT)) })
+          ? h(YxDefectTable, { items: pending.slice(0, YX_PREVIEW_LIMIT) })
           : null;
         return h("section", { className: "yx-section" },
           // 统计条：与各列表页同款固定宽度方格小卡，点击直达对应页签。

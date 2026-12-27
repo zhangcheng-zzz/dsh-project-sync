@@ -310,7 +310,7 @@ test("yunxiao dashboard page is a React YxDashboardPage", () => {
   assert.ok(client.includes("function YxFlowGrid({ items })"));
   assert.ok(client.includes("function YxFlowCard({ flow })"));
   assert.ok(client.includes("mountYxReact(main, h(YxDashboardPage))"));
-  assert.ok(client.includes("h(DomChunk, { node: defectTable(pending.slice(0, YX_PREVIEW_LIMIT)) })"));
+  assert.ok(client.includes("h(YxDefectTable, { items: pending.slice(0, YX_PREVIEW_LIMIT) })"));
   assert.ok(!client.includes("function flowGrid(items)"));
 });
 
@@ -343,13 +343,19 @@ test("yunxiao pipelines and code pages are React", () => {
   assert.ok(!client.includes("function repoGrid(items)"));
 });
 
-test("yunxiao defects page is React with DomChunk table and notification side", () => {
+test("yunxiao defects page is React with YxDefectTable and notification side", () => {
   assert.ok(client.includes("function YxDefectsPage()"));
   assert.ok(client.includes("function YxDefectFilterControl("));
-  assert.ok(client.includes("h(DomChunk, { node: tableNode })"));
+  assert.ok(client.includes("h(YxDefectTable, { items: items })"));
   assert.ok(client.includes("h(DomChunk, { node: noticeNode })"));
   assert.ok(client.includes("mountYxReact(main, h(YxDefectsPage))"));
-  assert.ok(client.includes("defectReactRefresh"));
+  assert.ok(client.includes("defectOptionListeners"));
+  assert.ok(client.includes("function mergeDefectOptions(items, statuses, members)"));
+  assert.ok(client.includes("function YxDefectTable({ items })"));
+  assert.ok(client.includes("function YxDefectCard({ item })"));
+  assert.ok(client.includes("function PersonBadge({ name })"));
+  assert.ok(client.includes("function DefectChip({ text, tone })"));
+  assert.ok(!client.includes("function defectTable(items)"));
   assert.ok(!client.includes("function fillStatusFilterOptions(select)"));
   assert.ok(!client.includes("defectStatusFilterControl"));
 });
