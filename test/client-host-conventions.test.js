@@ -190,6 +190,7 @@ test("project list body is rendered by a React page root managed per renderAll p
   assert.ok(client.includes("const pageReactRoots = new Set();"));
   assert.ok(client.includes("mountPageReact(container, h(ProjectListBody))"));
   assert.ok(client.includes("for (const root of pageReactRoots) { try { root.unmount();"));
+  assert.ok(client.includes("for (const pageRoot of pageReactRoots) { try { pageRoot.unmount();"));
 });
 
 test("activity page uses the ActivityList React component inside a page root", () => {

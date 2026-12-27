@@ -6862,6 +6862,9 @@ window.__ModuleLoader__.load({
         drawer = null;
         if (drawerModel.open) setDrawerModel({ open: false, seq: ++drawerSeq, build: null, restore: null });
         drawerReturnFocus = null;
+        // 工作台卸载时也要释放页面级 React root（renderAll 开始时才会清，这里兜底）。
+        for (const pageRoot of pageReactRoots) { try { pageRoot.unmount(); } catch { /* 已卸载 */ } }
+        pageReactRoots.clear();
       }
 
       const api = { mount, dispose, rerender: renderAll };
