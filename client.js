@@ -5312,55 +5312,55 @@ window.__ModuleLoader__.load({
           view.append(el("div", "dps-muted dps-doc-ro-empty", "暂无内容"));
         }
       }
+      function DocRevisionItem({ doc, rev }) {
+        const [open, setOpen] = React.useState(false);
+        const revContent = rev.content || "";
+        const preview = revContent.slice(0, 120) + (revContent.length > 120 ? "…" : "")
+          + (rev.implContent ? `\n＋ 实现链路附卷（${rev.implContent.length} 字）` : "");
+        const rollback = () => confirmModal("回滚", `回滚到 r${rev.revision}？当前内容会先自动留档。`, () => {
+          rpc("doc.rollback", { id: doc.id, revision: rev.revision })
+            .then(() => { closeDrawer(); state.docMode = "read"; state.scrollReset = true; return reloadBundle().then(renderAll); })
+            .then(() => toast("已回滚"));
+        });
+        return h("div", { className: "dps-handoff" },
+          h("div", { className: "dps-handoff-head" },
+            h("b", null, "r" + rev.revision),
+            h("span", null, rev.title),
+            h("span", null, fmtTime(rev.at))
+          ),
+          h("div", { className: "dps-handoff-body" }, preview),
+          open ? h(React.Fragment, null,
+            h("div", { className: "dps-doc-view", dangerouslySetInnerHTML: { __html: mdToHtml(revContent) } }),
+            rev.implContent ? h("div", { className: "dps-doc-impl-note" }, "实现链路附卷") : null,
+            rev.implContent ? h("div", { className: "dps-doc-view", dangerouslySetInnerHTML: { __html: mdToHtml(rev.implContent) } }) : null
+          ) : null,
+          h("div", { className: "dps-dialog-actions" },
+            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => setOpen((value) => !value) },
+              h("span", null, open ? "收起" : "展开")),
+            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: rollback },
+              h("span", null, "回滚"))
+          )
+        );
+      }
+      function DocHistoryBody({ doc, data }) {
+        const revisions = data.revisions || [];
+        return h("div", { className: "dps-doc-pad" },
+          h("div", { className: "dps-meta-line" },
+            h("button", {
+              type: "button", className: "dps-btn dps-btn-sm",
+              onClick: () => { state.docMode = "read"; rerenderAtTop(); }
+            }, iconElement("back"), h("span", null, "返回")),
+            h("span", null, trText(`版本历史 · ${revisions.length} 次留档`))
+          ),
+          revisions.length
+            ? revisions.map((rev) => h(DocRevisionItem, { key: rev.revision, doc, rev }))
+            : h("div", { className: "dps-empty" }, "还没有历史版本")
+        );
+      }
       function renderDocHistory(right, doc) {
         rpc("doc.revisions", { id: doc.id }).then((data) => {
-          right.textContent = "";
-          const box = el("div", "dps-doc-pad");
-          const top = el("div", "dps-meta-line");
-          top.append(btn("返回", "dps-btn-sm", () => { state.docMode = "read"; rerenderAtTop(); }, "back"), el("span", "", `版本历史 · ${data.revisions.length} 次留档`));
-          box.append(top);
-          if (!data.revisions.length) box.append(el("div", "dps-empty", "还没有历史版本"));
-          data.revisions.forEach((rev) => {
-            const row = el("div", "dps-handoff");
-            const head = el("div", "dps-handoff-head");
-            head.append(el("b", "", "r" + rev.revision), el("span", "", rev.title), el("span", "", fmtTime(rev.at)));
-            row.append(head);
-            const preview = el("div", "dps-handoff-body");
-            const revContent = rev.content || "";
-            preview.textContent = revContent.slice(0, 120) + (revContent.length > 120 ? "…" : "");
-            if (rev.implContent) preview.textContent += `\n＋ 实现链路附卷（${rev.implContent.length} 字）`;
-            row.append(preview);
-            // 「展开 / 收起」切换同一块全文（首次展开才渲染），不再每点一次就追加一份
-            const full = el("div");
-            full.hidden = true;
-            const toggle = btn("展开", "dps-btn-sm", () => {
-              const opening = full.hidden;
-              if (opening && !full.childNodes.length) {
-                const view = el("div", "dps-doc-view");
-                view.innerHTML = mdToHtml(revContent);
-                full.append(view);
-                if (rev.implContent) {
-                  full.append(el("div", "dps-doc-impl-note", "实现链路附卷"));
-                  const implView = el("div", "dps-doc-view");
-                  implView.innerHTML = mdToHtml(rev.implContent);
-                  full.append(implView);
-                }
-              }
-              full.hidden = !opening;
-              toggle.querySelector("span").textContent = opening ? "收起" : "展开";
-            });
-            const foot = el("div", "dps-dialog-actions");
-            foot.append(toggle, btn("回滚", "dps-btn-sm", () => {
-              confirmModal("回滚", `回滚到 r${rev.revision}？当前内容会先自动留档。`, () => {
-                rpc("doc.rollback", { id: doc.id, revision: rev.revision })
-                  .then(() => { closeDrawer(); state.docMode = "read"; state.scrollReset = true; return reloadBundle().then(renderAll); })
-                  .then(() => toast("已回滚"));
-              });
-            }));
-            row.append(full, foot);
-            box.append(row);
-          });
-          right.append(box);
+          if (!right.isConnected) return;
+          mountPageReact(right, h(DocHistoryBody, { doc, data }));
         }).catch((e) => toast(e.message, true));
       }
 

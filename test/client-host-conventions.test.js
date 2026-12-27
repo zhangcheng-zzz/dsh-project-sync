@@ -213,3 +213,11 @@ test("toast text goes through trText and remaining frequent labels are in the di
   assert.ok(client.includes('"发布评论": "Post comment"'));
   assert.ok(client.includes('"图片预览": "Image preview"'));
 });
+
+test("doc history view is composed of React components mounted on the right pane", () => {
+  assert.ok(client.includes("function DocHistoryBody("));
+  assert.ok(client.includes("function DocRevisionItem("));
+  assert.ok(client.includes("mountPageReact(right, h(DocHistoryBody, { doc, data }))"));
+  assert.ok(client.includes("dangerouslySetInnerHTML: { __html: mdToHtml(revContent) }"));
+  assert.ok(client.includes('if (!right.isConnected) return;'));
+});
