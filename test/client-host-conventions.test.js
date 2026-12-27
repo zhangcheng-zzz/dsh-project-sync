@@ -439,3 +439,12 @@ test("doc and review pickers are React components (no DomChunk left)", () => {
   assert.ok(!client.includes("h(DomChunk, { node: docPartTabs(doc) })"));
   assert.ok(!client.includes("node: reviewPickerButton(rv, reviews)"));
 });
+
+test("task subtask rows and row actions are React components", () => {
+  assert.ok(client.includes("function TaskRowActions({ actions, boxClass })"));
+  assert.ok(client.includes("function TaskSubtaskRow({ task })"));
+  assert.ok(client.includes("h(TaskRowActions, { actions: taskRowActions(task), boxClass: \"dps-st-actions\" })"));
+  assert.ok(client.includes("h(TaskSubtaskRow, { key: k.id, task: k })"));
+  assert.ok(!client.includes("function buildSubtaskRowV5(task)"));
+  assert.ok(!client.includes("function buildSubtaskRowActionsV5(actions, boxClass)"));
+});

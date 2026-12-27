@@ -3945,46 +3945,58 @@ window.__ModuleLoader__.load({
         if (foot) board.append(foot);
         return board;
       }
-      function buildSubtaskRowActionsV5(actions, boxClass) {
-        const box = el("span", boxClass || "dps-st-subactions");
-        if (!actions.length) return box;
+      // 任务行内操作：第一个动作直接显示按钮，其余收进「更多操作」弹层菜单（锚点用 event.currentTarget）。
+      function TaskRowActions({ actions, boxClass }) {
+        const boxCls = boxClass || "dps-st-subactions";
+        if (!actions.length) return h("span", { className: boxCls });
         const [first, ...rest] = actions;
-        box.append(btn(first.label, (first.cls ? first.cls + " " : "") + "dps-btn-sm", (e) => {
-          e.stopPropagation();
-          first.fn();
-        }, first.icon));
-        if (rest.length) box.append(rowMenuBtn(rest.map((a) => ({ label: a.label, icon: a.icon, onClick: a.fn })), "更多操作"));
-        return box;
+        return h("span", { className: boxCls },
+          h(RButton, {
+            text: first.label,
+            cls: (first.cls ? first.cls + " " : "") + "dps-btn-sm",
+            icon: first.icon,
+            onClick: (event) => { event.stopPropagation(); first.fn(); }
+          }),
+          rest.length ? h("button", {
+            type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
+            onClick: (event) => {
+              event.stopPropagation();
+              openPopMenu(event.currentTarget, rest.map((a) => ({ label: a.label, icon: a.icon, onClick: a.fn })));
+            }
+          }, iconElement("more")) : null
+        );
       }
-      function buildSubtaskRowV5(task) {
-        const row = el("li", "dps-st-subrow");
-        row.dataset.subtask = String(task.id);
-        // 整行可点开详情；标题仍是按钮（键盘可达），点击冒泡到行
-        row.addEventListener("click", () => openTaskDrawerV5(task.id));
-        const code = el("span", "dps-st-subcode", task.code);
-        const titleWrap = el("span", "dps-st-subwrap");
-        const titleBtn = el("button", "dps-st-titlebtn dps-st-sub-title", task.title);
-        titleBtn.type = "button";
-        titleWrap.append(titleBtn);
-        if (task.priority === "P0" || task.priority === "P1") titleWrap.append(el("span", "dps-tag", task.priority));
-        (task.tags || []).forEach((tag) => titleWrap.append(el("span", "dps-tag", tag)));
-        if ((task.blockedBy || []).length) titleWrap.append(badge("阻塞：" + task.blockedBy.join("、"), "blocked"));
-        const status = el("span", "dps-st-status");
-        status.append(taskStatusBadge(task));
-        taskAttentionBadges(task).forEach((b) => status.append(b));
+      // 子任务行：整行可点开详情；标题仍是按钮（键盘可达），点击冒泡到行。
+      function TaskSubtaskRow({ task }) {
         const p = task.status === "done" ? 100 : Math.max(0, Math.min(100, Math.round(Number(task.progress) || 0)));
-        const progCell = el("span", "dps-st-progcell");
-        const mini = el("span", "dps-st-miniprog");
-        mini.title = "推进度 " + p + "%";
-        const track = el("span", "dps-st-track");
-        const fill = el("i", "st-" + task.status);
-        fill.style.width = p + "%";
-        track.append(fill);
-        mini.append(track, el("span", "", p + "%"));
-        progCell.append(mini);
-        row.append(code, titleWrap, status, progCell, buildSubtaskRowActionsV5(taskRowActions(task)));
-        return row;
+        const titleChildren = [
+          h("button", { key: "title", type: "button", className: "dps-st-titlebtn dps-st-sub-title" }, trText(task.title)),
+          (task.priority === "P0" || task.priority === "P1") ? h("span", { key: "priority", className: "dps-tag" }, task.priority) : null,
+          ...(task.tags || []).map((tag, i) => h("span", { key: "tag-" + i, className: "dps-tag" }, trText(tag))),
+          (task.blockedBy || []).length ? h("span", { key: "blocked", className: "dps-badge blocked" }, trText("阻塞：" + task.blockedBy.join("、"))) : null
+        ];
+        return h("li", {
+          className: "dps-st-subrow", "data-subtask": String(task.id),
+          onClick: () => openTaskDrawerV5(task.id)
+        },
+          h("span", { className: "dps-st-subcode" }, trText(task.code)),
+          h("span", { className: "dps-st-subwrap" }, ...titleChildren),
+          h("span", { className: "dps-st-status" },
+            h(TaskStatusBadge, { task }),
+            h(TaskAttentionBadges, { task })
+          ),
+          h("span", { className: "dps-st-progcell" },
+            h("span", { className: "dps-st-miniprog", title: "推进度 " + p + "%" },
+              h("span", { className: "dps-st-track" },
+                h("i", { className: "st-" + task.status, style: { width: p + "%" } })
+              ),
+              h("span", null, p + "%")
+            )
+          ),
+          h(TaskRowActions, { actions: taskRowActions(task) })
+        );
       }
+
       // ---- 任务结果卡帮助函数：最新结果 / 人工回答 / 待处理项 ----
       function taskLatestHandoff(task) {
         const list = Array.isArray(task.handoffs) ? task.handoffs : [];
@@ -4794,7 +4806,7 @@ window.__ModuleLoader__.load({
               ? h("ul", {
                 id: `dps-st-sublist-${task.id}`, role: "tabpanel",
                 "aria-labelledby": `dps-st-tab-${task.id}-${active}`, className: "dps-st-sublist"
-              }, visible.map((k) => h(DomChunk, { key: k.id, node: buildSubtaskRowV5(k) })))
+              }, visible.map((k) => h(TaskSubtaskRow, { key: k.id, task: k })))
               : h("div", {
                 id: `dps-st-sublist-${task.id}`, role: "tabpanel",
                 "aria-labelledby": `dps-st-tab-${task.id}-${active}`, className: "dps-st-empty"
@@ -4841,7 +4853,7 @@ window.__ModuleLoader__.load({
             titleCell,
             h("div", { className: "dps-st-status" }, h(TaskStatusBadge, { task }), h(TaskAttentionBadges, { task })),
             h("div", { className: "dps-st-actions" },
-              kids.length ? null : h(DomChunk, { node: buildSubtaskRowActionsV5(taskRowActions(task), "dps-st-actions") })
+              kids.length ? null : h(TaskRowActions, { actions: taskRowActions(task), boxClass: "dps-st-actions" })
             )
           ),
           open ? h("section", {
