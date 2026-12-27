@@ -9965,23 +9965,15 @@ window.__ModuleLoader__.load({
       }
 
       // 云效「编排」页外壳：统计条 + 子页签（规则 / 运行记录 / 待确认 / 旧版画布）React 化；
-      // 四个子页暂沿用原命令式渲染函数，结果装入 display:contents 容器经 DomChunk 嵌入；
-      // 画布连线依赖挂载后的尺寸，放在 useEffect（子组件 effect 之后）里由 drawFlowEdges 绘制。
+      // 四个子页（规则/待确认/运行记录/旧版画布）均为 React 组件；画布连线在挂载后的 useEffect 中绘制。
       function YxFlowsPage() {
         var sub = state.flows.sub || "rules";
         var account = selectedAccount();
         var project = selectedProject();
-        var subNode = React.useMemo(function () {
-          if (!account || !project) return null;
-          if (sub === "rules" || sub === "inbox" || sub === "runs") return null;
-          var holder = document.createElement("div");
-          holder.style.display = "contents";
-          renderLegacyCanvasPage(holder);
-          return holder;
-        }, [sub, account && account.id, project && project.id]);
+        // 画布连线依赖挂载后的尺寸：子节点提交后再由 drawFlowEdges 绘制。
         React.useEffect(function () {
-          if (sub === "canvas" && account && project) drawFlowEdges();
-        }, [sub, subNode]);
+          if (sub === "canvas") drawFlowEdges();
+        }, [sub]);
         if (!account || !project) return h(YxRequirementCard, { account: account, project: project });
         var runsAll = state.runs.items || [];
         var inboxCount = runsAll.filter(function (run) { return run.status === "awaiting-confirm"; }).length;
@@ -10035,7 +10027,7 @@ window.__ModuleLoader__.load({
           sub === "rules" ? h(YxPoliciesPage) : null,
           sub === "inbox" ? h(YxInboxPage) : null,
           sub === "runs" ? h(YxRunsPage) : null,
-          subNode ? h(DomChunk, { node: subNode }) : null
+          sub === "canvas" ? h(YxLegacyCanvasPage) : null
         );
       }
       function renderFlows() {
@@ -10663,69 +10655,63 @@ window.__ModuleLoader__.load({
       }
 
       // 旧画布只读：仅展示历史流程定义；执行已全部收编到规则引擎。
-      function renderLegacyCanvasPage(section) {
+      // 云效「编排 · 旧版画布」子页：只读节点与端口由 React 渲染；连线在挂载后的 useEffect 中由 drawFlowEdges 绘制。
+      function YxFlowNode({ node }) {
+        var type = FLOW_NODE_TYPES[node.tp] || FLOW_NODE_TYPES[Object.keys(FLOW_NODE_TYPES)[0]];
+        return h("div", {
+          className: "yx-flow-node", "data-nid": node.id,
+          style: { left: node.x + "px", top: node.y + "px" }
+        },
+          h("span", { className: "yx-flow-node-glyph", style: { background: type.color } }, trText(type.glyph)),
+          h("div", { className: "yx-flow-node-text" },
+            h("b", null, trText(node.name)),
+            h("span", null, trText(flowNodeSub(node)))
+          ),
+          h("span", { className: "yx-flow-node-state" }),
+          h("button", {
+            type: "button", className: "yx-flow-port", "data-side": "in", "data-nid": node.id,
+            "aria-label": node.name + " 入口"
+          }),
+          h("button", {
+            type: "button", className: "yx-flow-port", "data-side": "out", "data-nid": node.id,
+            "aria-label": node.name + " 出口"
+          })
+        );
+      }
+      function YxFlowCanvas({ flow }) {
+        return h("div", { className: "yx-flow-shell" },
+          h("div", { className: "dps-callout yx-flow-readonly-note" }, trText("旧版画布（只读）：仅展示历史流程定义，节点与连线不可编辑；执行已由规则引擎接管。")),
+          h("div", { className: "yx-flow-canvas", "aria-label": "旧版编排画布（只读）" },
+            h("div", { className: "yx-flow-stage" },
+              h("svg", { className: "yx-flow-edges" }),
+              (flow.nodes || []).map(function (node) { return h(YxFlowNode, { key: node.id, node: node }); })
+            )
+          )
+        );
+      }
+      function YxLegacyCanvasPage() {
         var flow = activeFlow();
-        var actions = yxNode("div", "yx-actions");
-        var selector = yxNode("select", "yx-select");
-        selector.setAttribute("aria-label", "选择旧编排");
-        if (!state.flows.items.length) selector.append(yxNode("option", "", "暂无旧编排"));
-        state.flows.items.forEach(function (item, index) {
-          var option = yxNode("option", "", item.name);
-          option.value = String(index);
-          if (index === state.flows.active) option.selected = true;
-          selector.append(option);
-        });
-        selector.addEventListener("change", function () {
-          state.flows.active = Number(selector.value) || 0;
-          render();
-        });
-        actions.append(selector, yxNode("span", "yx-muted", "只读展示；这些流程的执行已由规则引擎接管，可在 Phase 2 归档删除。"));
-        section.append(actions);
+        var items = state.flows.items || [];
+        var select = h("select", {
+          className: "dps-select", "aria-label": "选择旧编排", defaultValue: String(state.flows.active || 0),
+          onChange: function (event) { state.flows.active = Number(event.target.value) || 0; render(); }
+        },
+          items.length
+            ? items.map(function (item, index) { return h("option", { key: item.id || index, value: String(index) }, trText(item.name)); })
+            : h("option", { value: "" }, trText("暂无旧编排"))
+        );
+        var actions = h("div", { className: "yx-actions" },
+          select,
+          h("span", { className: "dps-muted" }, trText("只读展示；这些流程的执行已由规则引擎接管，可在 Phase 2 归档删除。"))
+        );
         if (!flow) {
-          section.append(yxNode("div", "yx-card", empty("没有旧版画布编排", "")));
-          return;
+          return h(React.Fragment, null, actions,
+            h("div", { className: "dps-card" },
+              h(YxEmpty, { title: "没有旧版画布编排", detail: "" })
+            )
+          );
         }
-        section.append(renderFlowShell(flow));
-      }
-
-      function flowNodeEl(node, selected) {
-        var type = FLOW_NODE_TYPES[node.tp];
-        var element = yxNode("div", "yx-flow-node" + (selected ? " selected" : ""));
-        element.dataset.nid = node.id;
-        element.style.left = node.x + "px";
-        element.style.top = node.y + "px";
-        var glyph = yxNode("span", "yx-flow-node-glyph", type.glyph);
-        glyph.style.background = type.color;
-        var text = yxNode("div", "yx-flow-node-text");
-        text.append(yxNode("b", "", node.name), yxNode("span", "", flowNodeSub(node)));
-        var badge = yxNode("span", "yx-flow-node-state");
-        var inPort = yxNode("button", "yx-flow-port", "");
-        inPort.type = "button";
-        inPort.dataset.side = "in";
-        inPort.dataset.nid = node.id;
-        inPort.setAttribute("aria-label", node.name + " 入口");
-        var outPort = yxNode("button", "yx-flow-port", "");
-        outPort.type = "button";
-        outPort.dataset.side = "out";
-        outPort.dataset.nid = node.id;
-        outPort.setAttribute("aria-label", node.name + " 出口");
-        element.append(glyph, text, badge, inPort, outPort);
-        return element;
-      }
-
-      function renderFlowShell(flow) {
-        var shell = yxNode("div", "yx-flow-shell");
-        shell.append(yxNode("div", "yx-note yx-flow-readonly-note", "旧版画布（只读）：仅展示历史流程定义，节点与连线不可编辑；执行已由规则引擎接管。"));
-        var canvas = yxNode("div", "yx-flow-canvas");
-        canvas.setAttribute("aria-label", "旧版编排画布（只读）");
-        var stage = yxNode("div", "yx-flow-stage");
-        var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("class", "yx-flow-edges");
-        stage.append(svg);
-        flow.nodes.forEach(function (item) { stage.append(flowNodeEl(item, false)); });
-        canvas.append(stage);
-        shell.append(canvas);
-        return shell;
+        return h(React.Fragment, null, actions, h(YxFlowCanvas, { flow: flow }));
       }
 
       function flowStage() { return main.querySelector(".yx-flow-stage"); }

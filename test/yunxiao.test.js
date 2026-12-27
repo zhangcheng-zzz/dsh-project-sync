@@ -1673,7 +1673,7 @@ test("merged client hosts the yunxiao workbench inside the project workbench she
     assert.ok(client.includes(needle), "client should contain " + needle);
   }
   // 页面与弹窗全部搬入
-  for (const fn of ["renderDashboard", "renderOverview", "renderDefects", "renderPipelines", "renderCode", "renderTests", "renderPackages", "renderFlows", "YxPoliciesPage", "YxRunsPage", "YxInboxPage", "renderLegacyCanvasPage", "openDefect", "renderDefectDetail", "openRunPipeline", "openPipelineRun", "openJobLog", "openRepoDetail", "openAccountForm", "openPolicyDrawer", "testPolicyMatches", "openRunDetail", "openImagePreview", "openImageContextMenu", "renderRich", "writeImageToClipboard", "buildHandleText", "createDefectNotifier"]) {
+  for (const fn of ["renderDashboard", "renderOverview", "renderDefects", "renderPipelines", "renderCode", "renderTests", "renderPackages", "renderFlows", "YxPoliciesPage", "YxRunsPage", "YxInboxPage", "YxLegacyCanvasPage", "openDefect", "renderDefectDetail", "openRunPipeline", "openPipelineRun", "openJobLog", "openRepoDetail", "openAccountForm", "openPolicyDrawer", "testPolicyMatches", "openRunDetail", "openImagePreview", "openImageContextMenu", "renderRich", "writeImageToClipboard", "buildHandleText", "createDefectNotifier"]) {
     assert.ok(section.includes("function " + fn + "("), "yunxiao section should define " + fn);
   }
   // 搬运时顺手修掉的原插件问题：仓库卡的 meta 从未 append；分支列表把 append() 的返回值当节点追加；

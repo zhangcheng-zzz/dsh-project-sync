@@ -354,7 +354,7 @@ test("yunxiao defects page is React with DomChunk table and notification side", 
   assert.ok(!client.includes("defectStatusFilterControl"));
 });
 
-test("yunxiao flows shell is React with DomChunk subpages", () => {
+test("yunxiao flows shell and all four subpages are React", () => {
   assert.ok(client.includes("function YxFlowsPage()"));
   assert.ok(client.includes("mountYxReact(main, h(YxFlowsPage))"));
   assert.ok(client.includes("function YxPoliciesPage()"));
@@ -366,7 +366,14 @@ test("yunxiao flows shell is React with DomChunk subpages", () => {
   assert.ok(client.includes("function YxRunCard({ run })"));
   assert.ok(client.includes("sub === \"runs\" ? h(YxRunsPage) : null"));
   assert.ok(!client.includes("function renderRunsPage(section)"));
-  assert.ok(client.includes("renderLegacyCanvasPage(holder)"));
+  assert.ok(client.includes("function YxLegacyCanvasPage()"));
+  assert.ok(client.includes("function YxFlowNode({ node })"));
+  assert.ok(client.includes("function YxFlowCanvas({ flow })"));
+  assert.ok(client.includes('sub === "canvas" ? h(YxLegacyCanvasPage) : null'));
+  assert.ok(!client.includes("function renderLegacyCanvasPage(section)"));
+  assert.ok(!client.includes("function renderFlowShell(flow)"));
+  assert.ok(!client.includes("function flowNodeEl(node, selected)"));
+  assert.ok(!client.includes("DomChunk, { node: subNode }"));
   assert.ok(!client.includes("function renderPoliciesPage(section)"));
   assert.ok(!client.includes("function renderInboxPage(section)"));
   assert.ok(!client.includes("function policyCard(policy, index)"));
@@ -394,4 +401,14 @@ test("yunxiao runs subpage is React", () => {
   assert.ok(client.includes('text: "立即扫描"'));
   assert.ok(client.includes('text: "批准"'));
   assert.ok(!client.includes("function renderRunsPage(section)"));
+});
+
+test("yunxiao legacy canvas subpage is React", () => {
+  assert.ok(client.includes("function YxLegacyCanvasPage()"));
+  assert.ok(client.includes("function YxFlowCanvas({ flow })"));
+  assert.ok(client.includes("function YxFlowNode({ node })"));
+  assert.ok(client.includes('h("svg", { className: "yx-flow-edges" })'));
+  assert.ok(client.includes('sub === "canvas" ? h(YxLegacyCanvasPage) : null'));
+  assert.ok(!client.includes("function renderLegacyCanvasPage(section)"));
+  assert.ok(!client.includes("DomChunk, { node: subNode }"));
 });
