@@ -85,3 +85,12 @@ test("drawer shell renders through its React host while callers keep building bo
   assert.ok(!client.includes("drawer.append(dialog)"));
   assert.ok(!client.includes("drawer.classList.toggle(\"side\""));
 });
+
+test("formModal body is a React component mounted in a tracked child root", () => {
+  assert.ok(client.includes("function FormModalBody("));
+  assert.ok(client.includes("function FormField("));
+  assert.ok(client.includes('host.setAttribute("data-dps-react-root", "")'));
+  assert.ok(client.includes("ReactDomClient.createRoot(host)"));
+  assert.ok(client.includes("MutationObserver(() => syncMeta())"));
+  assert.ok(client.includes("root.unmount()"));
+});

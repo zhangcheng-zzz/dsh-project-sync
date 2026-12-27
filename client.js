@@ -1555,15 +1555,27 @@ window.__ModuleLoader__.load({
           if (!dialog || !body) return;
           body.textContent = "";
           if (typeof model.build === "function") model.build(body);
-          // 底部操作栏移出滚动区，固定在弹窗 / 面板底部（与右上角关闭按钮同理，不随内容滚走）
-          const foot = body.querySelector(":scope > .dps-dialog-foot");
-          if (foot && footHostRef.current) footHostRef.current.append(foot);
-          const heading = body.querySelector("h3");
-          if (heading) {
-            heading.id = "dps-dialog-title";
-            dialog.setAttribute("aria-labelledby", "dps-dialog-title");
-          } else {
-            dialog.setAttribute("aria-label", "对话框");
+          // 底部操作栏移出滚动区，固定在弹窗 / 面板底部（与右上角关闭按钮同理，不随内容滚走）。
+          // 嵌套 React root（如 formModal 的表单）提交后标题 / 脚部节点才出现，所以用 MutationObserver 在 childList 变化时同步元数据。
+          const syncMeta = () => {
+            const foot = body.querySelector(":scope > .dps-dialog-foot");
+            if (foot && footHostRef.current && !footHostRef.current.contains(foot)) footHostRef.current.append(foot);
+            const heading = body.querySelector("h3");
+            if (heading) {
+              if (heading.id !== "dps-dialog-title") heading.id = "dps-dialog-title";
+              if (dialog.getAttribute("aria-labelledby") !== "dps-dialog-title") {
+                dialog.setAttribute("aria-labelledby", "dps-dialog-title");
+                dialog.removeAttribute("aria-label");
+              }
+            } else if (!dialog.getAttribute("aria-labelledby")) {
+              dialog.setAttribute("aria-label", "对话框");
+            }
+          };
+          syncMeta();
+          let observer = null;
+          if (typeof MutationObserver === "function") {
+            observer = new MutationObserver(() => syncMeta());
+            observer.observe(body, { childList: true, subtree: true });
           }
           if (body.classList.contains("wide")) dialog.classList.add("wide");
           if (model.restore && Number.isFinite(model.restore.scrollTop)) body.scrollTop = model.restore.scrollTop;
@@ -1573,7 +1585,13 @@ window.__ModuleLoader__.load({
             const target = dialog.querySelector(`[data-ask-kind="${kind}"][data-ask-key="${key}"]${pressed}`);
             if (target) target.focus({ preventScroll: true });
           }
-          if (!dialog.contains(document.activeElement)) (heading || dialog).focus({ preventScroll: true });
+          if (!dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
+          return () => {
+            if (observer) observer.disconnect();
+            const roots = [...body.querySelectorAll("[data-dps-react-root]")].map((node) => node.__dpsReactRoot).filter(Boolean);
+            // 避免在另一个 React root 的提交过程中同步 unmount（React 18 会告警）。
+            setTimeout(() => { for (const root of roots) { try { root.unmount(); } catch { /* 已卸载 */ } } }, 0);
+          };
         }, [model.seq]);
         return h("div", {
           className: "dps-dialog" + (model.wide ? " wide" : ""),
@@ -1748,60 +1766,88 @@ window.__ModuleLoader__.load({
       }
 
       // 通用表单弹窗：fields: [{key,label,type,options,value,placeholder,span}]
+      // 通用表单弹窗内容：React 组件（作为各调用方共用的表单 dialog）。
+      function FormField({ field: f, value, onChange, listId }) {
+        let control;
+        if (f.type === "textarea") {
+          control = h("textarea", {
+            className: "dps-textarea", spellCheck: false, placeholder: f.placeholder || undefined,
+            value: value ?? "", readOnly: Boolean(f.readonly), onChange: (e) => onChange(e.target.value)
+          });
+        } else if (f.type === "select") {
+          control = h("select", {
+            className: "dps-select", value: String(value ?? ""),
+            onChange: (e) => onChange(e.target.value)
+          }, (f.options || []).map((o, i) => h("option", { key: i + ":" + String(o.value), value: String(o.value) }, o.label)));
+        } else if (f.type === "checkbox") {
+          control = h("input", {
+            type: "checkbox", checked: Boolean(value), readOnly: Boolean(f.readonly),
+            onChange: (e) => onChange(e.target.checked)
+          });
+        } else {
+          control = h("input", {
+            className: "dps-input", type: f.type === "number" || f.type === "date" ? f.type : "text",
+            placeholder: f.placeholder || undefined, value: value ?? "", readOnly: Boolean(f.readonly),
+            ...(listId ? { list: listId } : {}),
+            onChange: (e) => onChange(e.target.value)
+          });
+        }
+        return h("div", { className: "dps-field" },
+          h("label", null, f.label),
+          control,
+          listId && (f.suggestions || []).length ? h("datalist", { id: listId },
+            f.suggestions.map((s, i) => h("option", { key: i, value: s }))) : null
+        );
+      }
+      function FormModalBody({ opt }) {
+        const fields = opt.fields || [];
+        const [values, setValues] = React.useState(() => {
+          const initial = {};
+          for (const f of fields) {
+            initial[f.key] = f.type === "checkbox" ? Boolean(f.value) : f.type === "select" ? String(f.value ?? "") : (f.value ?? "");
+          }
+          return initial;
+        });
+        const [busy, setBusy] = React.useState(false);
+        const setValue = (key, value) => setValues((prev) => ({ ...prev, [key]: value }));
+        const submit = () => {
+          if (busy) return;
+          const next = {};
+          for (const f of fields) {
+            const value = values[f.key];
+            next[f.key] = f.type === "checkbox" ? Boolean(value)
+              : f.type === "number" ? (value === "" || value == null ? null : Number(value))
+              : value;
+          }
+          setBusy(true);
+          Promise.resolve(opt.onSubmit(next))
+            .then(() => { closeDrawer(); })
+            .catch((e) => toast(e instanceof Error ? e.message : String(e), true))
+            .finally(() => setBusy(false));
+        };
+        return h(React.Fragment, null,
+          h("h3", null, opt.title),
+          opt.note ? h("div", { className: "dps-muted" }, opt.note) : null,
+          h("div", { className: "dps-form" }, fields.map((f) => {
+            const listId = f.suggestions && f.suggestions.length ? "dps-list-" + String(opt.title || "").replace(/\s/g, "") + "-" + f.key : null;
+            return h(FormField, { key: f.key, field: f, value: values[f.key], onChange: (v) => setValue(f.key, v), listId });
+          })),
+          h("div", { className: "dps-dialog-actions" },
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
+            h("button", { type: "button", className: "dps-btn " + (opt.submitCls || "primary"), disabled: busy, onClick: submit },
+              h("span", null, opt.submitLabel || "保存"))
+          )
+        );
+      }
       function formModal(opt) {
-        openDrawer((d) => {
-          d.append(el("h3", "", opt.title));
-          if (opt.note) d.append(el("div", "dps-muted", opt.note));
-          const form = el("div", "dps-form");
-          const controls = {};
-          opt.fields.forEach((f) => {
-            let control;
-            if (f.type === "textarea") control = textareaEl(f.placeholder, f.value ?? "");
-            else if (f.type === "select") control = selectEl(f.options || [], f.value);
-            else if (f.type === "checkbox") {
-              control = el("input");
-              control.type = "checkbox";
-              control.checked = Boolean(f.value);
-            } else if (f.type === "number") control = inputEl("number", f.placeholder, f.value ?? "");
-            else if (f.type === "date") control = inputEl("date", "", f.value ?? "");
-            else control = inputEl("text", f.placeholder, f.value ?? "");
-            if (f.readonly) control.readOnly = true;
-            controls[f.key] = control;
-            const field = fieldEl(f.label, control);
-            if (f.suggestions && f.suggestions.length && "list" in control) {
-              const listId = "dps-list-" + opt.title.replace(/\s/g, "") + "-" + f.key;
-              const datalist = el("datalist");
-              datalist.id = listId;
-              f.suggestions.forEach((s) => {
-                const opt2 = el("option");
-                opt2.value = s;
-                datalist.append(opt2);
-              });
-              field.append(datalist);
-              control.setAttribute("list", listId);
-            }
-            if (f.span === "full" || f.type === "textarea") form.append(field);
-            else form.append(field);
-          });
-          d.append(form);
-          const actions = el("div", "dps-dialog-actions");
-          actions.append(btn("取消", "", closeDrawer));
-          const submit = btn(opt.submitLabel || "保存", opt.submitCls || "primary", () => {
-            const values = {};
-            opt.fields.forEach((f) => {
-              const c = controls[f.key];
-              values[f.key] = f.type === "checkbox" ? c.checked
-                : f.type === "number" ? (c.value === "" ? null : Number(c.value))
-                : c.value;
-            });
-            submit.disabled = true;
-            Promise.resolve(opt.onSubmit(values))
-              .then(() => { closeDrawer(); })
-              .catch((e) => toast(e instanceof Error ? e.message : String(e), true))
-              .finally(() => { submit.disabled = false; });
-          });
-          actions.append(submit);
-          d.append(actions);
+        openDrawer((body) => {
+          const host = el("div", "dps-form-modal-host");
+          host.style.display = "contents";
+          host.setAttribute("data-dps-react-root", "");
+          const root = ReactDomClient.createRoot(host);
+          host.__dpsReactRoot = root;
+          body.append(host);
+          root.render(h(FormModalBody, { opt }));
         });
       }
 
