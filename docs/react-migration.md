@@ -21,7 +21,7 @@
 | 审核任务选择 | `PickTaskForReviewBody` | 状态徽标用 `taskDisplayStatus` 重建为 React span |
 | Jenkins 连接设置 | `JdSettingsBody` | 受控输入、错误显示、busy |
 | 运行流水线（加载/失败/表单） | `JdRunLoadingBody` / `JdRunErrorBody` / `JdRunDialogBody` | 分支 select/input、building 禁用、空分支校验 |
-| 任务详情抽屉 | `TaskDrawerBody` + `TaskStatusBadge` | 主按钮仍经 `DomChunk` 嵌入命令式 `btn()` 节点 |
+| 任务详情抽屉 | `TaskDrawerBody` + `TaskStatusBadge` | 主按钮为 React `RButton` 元素（发送仍把 `event.currentTarget` 交给 `sendTaskAnswers` 做发送中禁用）；更多菜单走 `openPopMenu` |
 | 交互式任务结果卡 | `TaskResultCard` / `ResultRawText` / `ResultChoiceItem` / `ResultRequestItem` | 单选/多选/补充输入、草稿 Map、`data-ask-*`、修改回答；仍调用原 `submitTaskAnswer` |
 
 `openDrawer((d) => {` 形式的旧回调在本轮结束时为 0 处；新增内容一律走 `mountDrawerReact(body, element)`，子 root 通过
@@ -33,7 +33,7 @@
 |---|---|---|
 | 项目列表 | `ProjectListBody` | `renderProjectList` → `mountPageReact` |
 | 概览 | `OverviewPage` / `OverviewCard` / `RButton` / `DocPreview` / `TaskAttentionBadges` | `renderOverviewV5` → `mountPageReact` |
-| 任务 | `TasksPage` / `TaskMainItem` / `TaskSubtaskPane` / `TaskSubtaskRow` / `TaskRowActions` | `renderTasksV5` → `mountPageReact`；筛选栏、主行、子任务行、行操作（动作来自 `taskRowActions` 的描述数组）已 React；看板/子任务总览仍经 `DomChunk` 嵌入 |
+| 任务 | `TasksPage` / `TaskMainItem` / `TaskSubtaskPane` / `TaskSubtaskRow` / `TaskRowActions` | `renderTasksV5` → `mountPageReact`；筛选栏、主行、子任务行、行操作（动作来自 `taskRowActions` 的描述数组）已 React；看板（`SubtaskBoard`）与子任务总览（`SubtaskOverview` 及 `SubtaskRing`/`SubtaskStack`/`SubtaskLegend`）已 React |
 | 动态 | `ActivityList` | `renderActivity` → `mountPageReact` |
 | 文档页 | `DocsPage` / `DocRightContent` / `DocReadView` | 模式页签、文档树（搜索 state 过滤）、右侧阅读（`DocReadView`）/历史（`renderDocHistory` 异步挂 ref 容器）；`docPartTabs`/`docPickerButton`/`docTocButton` 已为 React 组件 |
 | 文档垃圾箱 | `DocsTrashView` / `DocTrashCard` / `DocTrashPaper` | 垃圾箱树、选中态、卡片（恢复/彻底删除）、正文与实现链路附卷；`trashPickerButton` 已为 React 组件 |
@@ -66,11 +66,11 @@
 ## 尚未迁移 / 已知缺口
 
 - **文档 / 审核小件**：`docPartTabs`、`docPickerButton`、`docTocButton`、`trashPickerButton`、`reviewPickerButton` 已迁为 React 组件（`DocPartTabs`/`DocPickerButton`/`DocTocButton`/`TrashPickerButton`/`ReviewPickerButton`），弹层菜单用 `event.currentTarget` 作锚点。
-- **任务页剩余小件**：`buildSubtaskBoardV5`（及 `buildSubtaskRingV5`/`buildSubtaskStackV5`/`buildSubtaskLegendV5`）与 `buildSubtaskOverviewV5` 仍为 DOM 构建器（经 DomChunk 嵌入 TasksPage）；`TaskSubtaskRow`/`TaskRowActions` 已是 React。
+- **任务页**：主行、子任务行、行操作、任务抽屉主按钮、子任务总览与看板均已是 React；原 `buildSubtask*V5` DOM 构建器已删除。
 - **本地部署页**：页面已 React；`jd` 轮询/取数与 `jdShortUrl`/`jdJobUrl` 等纯函数保留，旧 `jdEmptyState`/`jdSkeleton`/`jdRunRow`/`jdRenderResults`/`jdBuildToolbar`/`jdRefreshResults`/`jdResetFilters` 已删除。
 - **云效工作台**：设置页（overview）与概览仪表盘（dashboard）已迁为 React；概览的待处理缺陷卡暂用 `DomChunk` 嵌入 `defectTable`，流程编排卡片为 `YxFlowGrid`/`YxFlowCard`；页头经 `YxPageHead` 单独挂到 `headSlot`。测试页、制品页、流水线页与代码页已迁为 React（`YxTestsPage`/`YxPlanGrid`/`YxPlanCard`、`YxPackagesPage`/`YxPackageGrid`/`YxPackageCard`、`YxPipelinesPage`/`YxPipelineGrid`/`YxPipelineCard`、`YxCodePage`/`YxRepoGrid`/`YxRepoCard`，共用 `YxPager`/`YxField`/`YxRequirementCard`）；流水线详情/运行与仓库详情弹窗仍走旧命令式 `yxModal` 函数；缺陷页外壳/统计条/受控筛选/分页已迁为 React（`YxDefectsPage` / `YxDefectFilterControl`），缺陷卡片 `defectTable` 与右侧通知配置卡 `renderDefectNotification` 暂经 `DomChunk` 嵌入；`mergeDefectOptions` 改为调用 `defectReactRefresh` 触发 React 重绘（不再直接改筛选下拉 DOM）；编排页外壳（统计条 + 子页签）已迁为 React（`YxFlowsPage`）；规则子页（`YxPoliciesPage`/`YxPolicyCard`：模板/新建、规则卡、启用开关、试运行、编辑、上下移、删除确认）与待确认子页（`YxInboxPage`：分析卡、批准/转人工/忽略、打开会话）已 React；运行记录子页（`YxRunsPage`/`YxRunCard`：引擎状态卡、状态筛选、刷新/立即扫描、运行卡片/批准/详情）已 React；旧版画布子页（`YxLegacyCanvasPage`/`YxFlowCanvas`/`YxFlowNode`：流程选择器、只读提示、节点/端口/`svg.yx-flow-edges`）已 React，连线仍由挂载后 `useEffect` 的 `drawFlowEdges()` 绘制；四个子页全部 React；画布连线在 `useEffect` 中由 `drawFlowEdges()` 绘制（挂载后尺寸可用）；顺带修复运行记录/待确认空态把 DOM 节点当文本传的 `[object HTMLDivElement]` 缺陷。云效弹窗 `yxModal` 的外壳（overlay / .dps-dialog / 标题 / 关闭按钮 / 焦点与 aria）已由 React `YxDialogShell` 渲染（每个弹窗一个 createRoot，overlay 即 root 容器）；调用方拿到的 body / foot 仍是同步创建的真实 DOM 节点（经 display:contents 占位嵌入 React 树），`dialog.box` 为 React 提交后可读取的 getter；`yxCloseSide` / `yxCloseAll` 通过 WeakMap 里的 closeDialog 关闭；弹窗正文仍由调用方命令式填充。
 - 云效页面级 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact` / `unmountYxReact`）管理，`render()` 与 `stop()` 前统一 unmount；React 页不再走 `yxLiftPageHead`（标题不放进 `main` 内的 `.yx-title`）。
-- `TaskDrawerBody` 的主按钮仍通过 `DomChunk` 嵌入 `btn()` 生成的 DOM；`rowMenuBtn` 等仍返回 DOM 节点（`taskRowActions` 已改为只返回动作描述数组，由 `TaskRowActions` 渲染）。
+- 目前仅剩的 `DomChunk` 用法：云效缺陷页的 `defectTable` 与右侧 `renderDefectNotification` 通知卡（以及概览页的 `defectTable`）；`rowMenuBtn` 等仍返回 DOM 节点用于弹层菜单、项目列表等（`taskRowActions` 只返回动作描述数组，由 `TaskRowActions` 渲染）。
 - i18n 仍非“全量”：不少 JSX 内 hard-code 中文、模板字符串/拼接文案未提取成词条。词典/规则未命中的文案保持中文。
 
 ## 约定与注意
@@ -85,6 +85,6 @@
 
 ## 后续优先级建议
 
-1. 云效工作台各页（dashboard/overview/defects/pipelines/code/tests/packages/flows/runs/inbox/legacyCanvas…）→ 剩余 DOM 小件；
-2. 把 `rowMenuBtn` 等仍返回 DOM 节点的小构建器替换为 React 元素（逐步去掉 `DomChunk` 的 `mainBtn`、任务看板/总览、云效 defectTable/通知卡）；
+1. 把云效 `defectTable` 与 `renderDefectNotification` 迁为 React，彻底去掉 `DomChunk`；
+2. 把 `rowMenuBtn` 等仍返回 DOM 节点的小构建器替换为 React 元素（项目列表/文档/审核菜单等）；
 3. 逐页把 JSX 内中文与模板字符串补进 `LOCALE_DICTS` / `TR_TEXT_RULES`，或继续用中文原文 key 的方式批量补。

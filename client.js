@@ -3865,86 +3865,97 @@ window.__ModuleLoader__.load({
       function subtaskToneV5(status) {
         return status === "done" ? "done" : status === "todo" ? "todo" : status === "review" ? "review" : status === "cancelled" ? "cancelled" : "brand";
       }
-      function buildSubtaskRingV5(percent, tone, label) {
+      // 子任务进度可视化：圆环、状态堆叠条、图例、子任务总览卡与展开后的进度看板（原 buildSubtask*V5 DOM 构建器）。
+      function SubtaskRing({ percent, tone, label }) {
         const p = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
-        const ring = el("div", "dps-st-ring tone-" + (tone || "brand"));
-        ring.style.setProperty("--p", String(p));
-        ring.setAttribute("role", "img");
-        ring.setAttribute("aria-label", label || (p + "%"));
-        const inner = el("span", "dps-st-ring-in");
-        inner.append(el("b", "", String(p)), el("small", "", "%"));
-        ring.append(inner);
-        return ring;
+        return h("div", {
+          className: "dps-st-ring tone-" + (tone || "brand"),
+          style: { "--p": String(p) },
+          role: "img", "aria-label": label || (p + "%")
+        },
+          h("span", { className: "dps-st-ring-in" },
+            h("b", null, String(p)),
+            h("small", null, "%")
+          )
+        );
       }
-      function buildSubtaskStackV5(counts, total, label) {
-        const bar = el("div", "dps-st-stack");
-        bar.setAttribute("role", "img");
+      function SubtaskStack({ counts, total, label }) {
         const keys = SUBTASK_STATUS_ORDER.filter((k) => counts[k] > 0);
-        bar.setAttribute("aria-label", `${label}：${keys.map((k) => `${L.task[k]} ${counts[k]} 项`).join("，") || "暂无子任务"}，共 ${total} 项`);
-        keys.forEach((k) => {
-          const seg = el("i", "dps-st-seg-" + k);
-          seg.style.flex = counts[k] + " 1 0";
-          bar.append(seg);
-        });
-        return bar;
+        const aria = `${label}：${keys.map((k) => `${L.task[k]} ${counts[k]} 项`).join("，") || "暂无子任务"}，共 ${total} 项`;
+        return h("div", { className: "dps-st-stack", role: "img", "aria-label": aria },
+          keys.map((k) => h("i", { key: k, className: "dps-st-seg-" + k, style: { flex: counts[k] + " 1 0" } }))
+        );
       }
-      function buildSubtaskLegendV5(counts) {
-        const legend = el("div", "dps-st-legend");
-        SUBTASK_STATUS_ORDER.filter((k) => counts[k] > 0).forEach((k) => {
-          const item = el("span");
-          item.append(el("i", "dps-st-dot st-" + k), document.createTextNode(L.task[k] || k), el("b", "", String(counts[k])));
-          legend.append(item);
-        });
-        return legend;
+      function SubtaskLegend({ counts }) {
+        return h("div", { className: "dps-st-legend" },
+          SUBTASK_STATUS_ORDER.filter((k) => counts[k] > 0).map((k) =>
+            h("span", { key: k },
+              h("i", { className: "dps-st-dot st-" + k }),
+              L.task[k] || k,
+              h("b", null, String(counts[k]))
+            )
+          )
+        );
       }
-      function buildSubtaskOverviewV5(mainTasks, subtasks) {
+      function SubtaskOverview({ mainTasks, subtasks }) {
         if (!subtasks.length) return null;
         const sum = summarizeTasksV5(subtasks);
         const groupCount = mainTasks.filter((t) => taskKidsV5(t.id).length).length;
-        const card = el("section", "dps-st-overview");
-        card.setAttribute("aria-label", "子任务总览");
-        const lead = el("div", "dps-st-ov-lead");
-        lead.append(buildSubtaskRingV5(sum.progress, subtaskToneV5(sum.status), `全部子任务平均推进 ${sum.progress}%`));
-        const copy = el("div", "dps-st-ov-copy");
-        const title = el("div", "dps-st-ov-title");
-        title.append(document.createTextNode(`${sum.total} 个子任务，收在 `), el("b", "", String(groupCount)), document.createTextNode(" 个主任务下"));
-        copy.append(el("span", "dps-st-eyebrow", "子任务总览"), title);
-        lead.append(copy);
-        const mid = el("div", "dps-st-ov-mid");
-        const line = el("div", "dps-st-ov-line");
-        const left = el("span");
-        left.append(document.createTextNode("平均推进 "), el("b", "", sum.progress + "%"));
-        const right = el("span");
-        right.append(document.createTextNode("已完成 "), el("b", "", String(sum.done)), document.createTextNode(` / ${sum.total}`));
-        line.append(left, right);
-        mid.append(line, buildSubtaskStackV5(sum.counts, sum.total, "全部子任务状态分布"), buildSubtaskLegendV5(sum.counts));
-        card.append(lead, mid);
-        return card;
+        return h("section", { className: "dps-st-overview", "aria-label": "子任务总览" },
+          h("div", { className: "dps-st-ov-lead" },
+            h(SubtaskRing, {
+              percent: sum.progress, tone: subtaskToneV5(sum.status),
+              label: `全部子任务平均推进 ${sum.progress}%`
+            }),
+            h("div", { className: "dps-st-ov-copy" },
+              h("span", { className: "dps-st-eyebrow" }, trText("子任务总览")),
+              h("div", { className: "dps-st-ov-title" },
+                `${sum.total} 个子任务，收在 `,
+                h("b", null, String(groupCount)),
+                " 个主任务下"
+              )
+            )
+          ),
+          h("div", { className: "dps-st-ov-mid" },
+            h("div", { className: "dps-st-ov-line" },
+              h("span", null, "平均推进 ", h("b", null, sum.progress + "%")),
+              h("span", null, "已完成 ", h("b", null, String(sum.done)), ` / ${sum.total}`)
+            ),
+            h(SubtaskStack, { counts: sum.counts, total: sum.total, label: "全部子任务状态分布" }),
+            h(SubtaskLegend, { counts: sum.counts })
+          )
+        );
       }
-      function buildSubtaskBoardV5(task, sum) {
-        const board = el("aside", "dps-st-board");
-        board.setAttribute("aria-label", `${task.code} 子任务进度看板：平均推进 ${sum.progress}%，已完成 ${sum.done}/${sum.total}`);
-        const head = el("div", "dps-st-board-head");
-        const title = el("span", "dps-st-board-title");
-        title.append(icon("activity"), document.createTextNode("进度看板"));
-        head.append(title, el("span", "dps-st-board-scope", `${task.code} · ${sum.total} 项`));
-        const top = el("div", "dps-st-board-top");
-        const copy = el("div", "dps-st-board-copy");
-        const fig = el("span", "dps-st-board-fig");
-        fig.append(document.createTextNode(String(sum.progress)), el("small", "", "%"));
-        const done = el("span", "dps-st-board-done");
-        done.append(el("b", "", String(sum.done)), document.createTextNode(` / ${sum.total} 已完成`));
-        copy.append(el("span", "dps-st-board-kicker", "平均推进"), fig, done);
-        top.append(buildSubtaskRingV5(sum.progress, subtaskToneV5(sum.status), `平均推进 ${sum.progress}%`), copy);
-        const dist = el("div", "dps-st-board-dist");
-        dist.append(el("div", "dps-st-board-dist-label", "状态分布"), buildSubtaskStackV5(sum.counts, sum.total, `${task.code} 子任务状态分布`), buildSubtaskLegendV5(sum.counts));
+      function SubtaskBoard({ task, sum }) {
         let foot = null;
-        if (sum.total && sum.done === sum.total) foot = el("div", "dps-st-board-foot ok", "全部子任务已完成");
-        else if (sum.total && sum.progress === 0 && sum.counts.todo === sum.total) foot = el("div", "dps-st-board-foot", "子任务尚未开始");
-        board.append(head, top, dist);
-        if (foot) board.append(foot);
-        return board;
+        let footCls = "dps-st-board-foot";
+        if (sum.total && sum.done === sum.total) { foot = "全部子任务已完成"; footCls += " ok"; }
+        else if (sum.total && sum.progress === 0 && sum.counts.todo === sum.total) foot = "子任务尚未开始";
+        return h("aside", {
+          className: "dps-st-board",
+          "aria-label": `${task.code} 子任务进度看板：平均推进 ${sum.progress}%，已完成 ${sum.done}/${sum.total}`
+        },
+          h("div", { className: "dps-st-board-head" },
+            h("span", { className: "dps-st-board-title" }, iconElement("activity"), trText("进度看板")),
+            h("span", { className: "dps-st-board-scope" }, `${task.code} · ${sum.total} 项`)
+          ),
+          h("div", { className: "dps-st-board-top" },
+            h(SubtaskRing, { percent: sum.progress, tone: subtaskToneV5(sum.status), label: `平均推进 ${sum.progress}%` }),
+            h("div", { className: "dps-st-board-copy" },
+              h("span", { className: "dps-st-board-kicker" }, trText("平均推进")),
+              h("span", { className: "dps-st-board-fig" }, String(sum.progress), h("small", null, "%")),
+              h("span", { className: "dps-st-board-done" }, h("b", null, String(sum.done)), ` / ${sum.total} 已完成`)
+            )
+          ),
+          h("div", { className: "dps-st-board-dist" },
+            h("div", { className: "dps-st-board-dist-label" }, trText("状态分布")),
+            h(SubtaskStack, { counts: sum.counts, total: sum.total, label: `${task.code} 子任务状态分布` }),
+            h(SubtaskLegend, { counts: sum.counts })
+          ),
+          foot ? h("div", { className: footCls }, trText(foot)) : null
+        );
       }
+
       // 任务行内操作：第一个动作直接显示按钮，其余收进「更多操作」弹层菜单（锚点用 event.currentTarget）。
       function TaskRowActions({ actions, boxClass }) {
         const boxCls = boxClass || "dps-st-subactions";
@@ -4462,8 +4473,9 @@ window.__ModuleLoader__.load({
         const allSent = taskAnswersSent(task);
         const resultState = result.formatted ? result.state : null;
         // 会话类按钮一律带 ✦：表示会跳到 DSH 的 agent 会话
-        const makeContinue = (label) => btn(label || "继续", "ai", () => continueTask(task), "sparkles");
-        const makeSend = () => btn("发送", "primary", (e) => sendTaskAnswers(task, e.currentTarget), "send");
+        // mainBtn 现在是 React 元素（RButton），由 TaskDrawerBody 直接渲染
+        const makeContinue = (label) => h(RButton, { text: label || "继续", cls: "ai", icon: "sparkles", onClick: () => continueTask(task) });
+        const makeSend = () => h(RButton, { text: "发送", cls: "primary", icon: "send", onClick: (event) => sendTaskAnswers(task, event.currentTarget) });
         const reopen = () => mutateTaskV5(task, { status: "todo", progress: 0 }, `${task.code} 已重开`);
         const finish = () => mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`);
         const startReview = () => { closeDrawer(); startTaskReviewV5(task); };
@@ -4500,7 +4512,7 @@ window.__ModuleLoader__.load({
           banner = { tone: "", icon: "play", title: "待开始" };
         }
         // 底部操作：一个主按钮 + ⋯（低频 / 危险操作收进去）；等待用户作答期间不提供审核 / 完成
-        let mainBtn = null;
+        let mainBtn = null; // React 元素
         const more = [];
         const unblocked = !(task.blockedBy || []).length;
         if (!isParent && task.status === "cancelled") {
@@ -4513,10 +4525,10 @@ window.__ModuleLoader__.load({
         } else if (!isParent && (allSent || resultState === "needs_input" || resultState === "blocked")) {
           mainBtn = makeContinue(allSent ? "查看会话" : "继续");
         } else if (!isParent && activeReview) {
-          mainBtn = btn("查看审核", "primary", () => openReviewDetail(activeReview), "review");
+          mainBtn = h(RButton, { text: "查看审核", cls: "primary", icon: "review", onClick: () => openReviewDetail(activeReview) });
         } else if (!isParent && task.status === "todo") {
           if (unblocked) {
-            mainBtn = btn("执行", "ai", () => { closeDrawer(); startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }); }, "sparkles");
+            mainBtn = h(RButton, { text: "执行", cls: "ai", icon: "sparkles", onClick: () => { closeDrawer(); startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }); } });
             more.push({ label: "认领", icon: "check", onClick: () => mutateTaskV5(task, { claim: true }, `${task.code} 已认领`) });
           }
           more.push({ label: "完成", icon: "check", onClick: finish });
@@ -4528,11 +4540,11 @@ window.__ModuleLoader__.load({
           more.push({ label: "完成", icon: "check", onClick: finish });
         } else if (!isParent && task.status === "review") {
           if (passedReview) {
-            mainBtn = btn("完成", "accept", finish, "check");
+            mainBtn = h(RButton, { text: "完成", cls: "accept", icon: "check", onClick: finish });
             more.push({ label: "继续", icon: "play", onClick: () => continueTask(task) });
             more.push({ label: "重审", icon: "review", onClick: startReview });
           } else {
-            mainBtn = btn("审核", "primary", startReview, "review");
+            mainBtn = h(RButton, { text: "审核", cls: "primary", icon: "review", onClick: startReview });
             more.push({ label: "继续", icon: "play", onClick: () => continueTask(task) });
             more.push({ label: "完成", icon: "check", onClick: finish });
           }
@@ -4665,7 +4677,7 @@ window.__ModuleLoader__.load({
           ));
         } else if (mainBtn || more.length) {
           out.push(h("div", { key: "actions", className: "dps-dialog-actions dps-dialog-foot" },
-            mainBtn ? h(DomChunk, { key: "main", node: mainBtn }) : null,
+            mainBtn || null,
             more.length ? h("button", {
               type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
               onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, more); }
@@ -4860,7 +4872,7 @@ window.__ModuleLoader__.load({
             className: "dps-st-panel", id: `dps-st-panel-${task.id}`,
             "aria-label": trText(`${task.code} 子任务与进度看板`)
           },
-            h(DomChunk, { node: buildSubtaskBoardV5(task, sum) }),
+            h(SubtaskBoard, { task, sum }),
             h(TaskSubtaskPane, { task, sum })
           ) : null
         );
@@ -4878,7 +4890,7 @@ window.__ModuleLoader__.load({
         const visible = mainTasks.filter((t) => (!statusFilter || taskDisplayStatus(t).key === statusFilter)
           && (!typeFilter || (typeFilter === "with_subtasks" ? hasKids(t) : !hasKids(t)))
           && (!q || String(t.title).toLowerCase().includes(q) || String(t.code).toLowerCase().includes(q)));
-        const overview = buildSubtaskOverviewV5(mainTasks, taskActiveSubtasksV5());
+        const activeSubtasks = taskActiveSubtasksV5();
         const withSubtasks = mainTasks.filter(hasKids).length;
         const plain = mainTasks.length - withSubtasks;
         const countText = visible.length === mainTasks.length ? `${mainTasks.length} 项` : `${visible.length} / ${mainTasks.length} 项`;
@@ -4907,7 +4919,7 @@ window.__ModuleLoader__.load({
             h("span", { className: "dps-muted" },
               trText(`可开工 ${summary.readyTasks.length} · 被阻塞 ${summary.blockedTasks.length} · 子任务 ${taskActiveSubtasksV5().length}`))
           ),
-          overview ? h("div", { className: "dps-st-ov-slot" }, h(DomChunk, { node: overview })) : null,
+          activeSubtasks.length ? h("div", { className: "dps-st-ov-slot" }, h(SubtaskOverview, { mainTasks, subtasks: activeSubtasks })) : null,
           h("div", { className: "dps-st-list-slot" },
             h("div", { className: "dps-st-listbar" },
               h("h2", null, trText("主任务")),

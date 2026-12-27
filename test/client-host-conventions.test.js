@@ -448,3 +448,17 @@ test("task subtask rows and row actions are React components", () => {
   assert.ok(!client.includes("function buildSubtaskRowV5(task)"));
   assert.ok(!client.includes("function buildSubtaskRowActionsV5(actions, boxClass)"));
 });
+
+test("task drawer main button and subtask board/overview are React", () => {
+  assert.ok(client.includes("function SubtaskBoard({ task, sum })"));
+  assert.ok(client.includes("function SubtaskOverview({ mainTasks, subtasks })"));
+  assert.ok(client.includes("function SubtaskRing({ percent, tone, label })"));
+  assert.ok(client.includes("function SubtaskStack({ counts, total, label })"));
+  assert.ok(client.includes("function SubtaskLegend({ counts })"));
+  assert.ok(client.includes("h(SubtaskBoard, { task, sum })"));
+  assert.ok(client.includes("h(SubtaskOverview, { mainTasks, subtasks: activeSubtasks })"));
+  assert.ok(client.includes('const makeSend = () => h(RButton, { text: "发送"'));
+  assert.ok(!client.includes("h(DomChunk, { key: \"main\", node: mainBtn })"));
+  assert.ok(!client.includes("function buildSubtaskBoardV5("));
+  assert.ok(!client.includes("function buildSubtaskOverviewV5("));
+});
