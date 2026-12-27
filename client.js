@@ -2735,7 +2735,7 @@ window.__ModuleLoader__.load({
         YX_TABS.forEach((item) => {
           const b = el("button", "dps-nav-item" + (info.tab === item.key ? " active" : ""));
           b.type = "button";
-          b.append(icon(item.icon), el("span", "dps-nav-label", item.label()));
+          b.append(icon(item.icon), el("span", "dps-nav-label", trText(item.label)));
           if (item.key === "defects" && info.unread) b.append(el("span", "dps-nav-count alert", String(info.unread)));
           b.addEventListener("click", () => yxWorkbench.setTab(item.key));
           nav.append(b);

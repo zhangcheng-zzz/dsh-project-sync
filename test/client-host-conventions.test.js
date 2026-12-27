@@ -222,3 +222,8 @@ test("doc history view is composed of React components mounted on the right pane
   assert.ok(client.includes("dangerouslySetInnerHTML: { __html: mdToHtml(revContent) }"));
   assert.ok(client.includes('if (!right.isConnected) return;'));
 });
+
+test("yunxiao sidebar tab labels are plain strings translated via trText", () => {
+  assert.ok(client.includes('b.append(icon(item.icon), el("span", "dps-nav-label", trText(item.label)));'));
+  assert.ok(!client.includes('YX_TABS.forEach((item) => {\n          const b = el("button", "dps-nav-item" + (info.tab === item.key ? " active" : ""));\n          b.type = "button";\n          b.append(icon(item.icon), el("span", "dps-nav-label", item.label()));'));
+});
