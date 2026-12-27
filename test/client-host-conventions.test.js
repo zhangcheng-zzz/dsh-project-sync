@@ -164,3 +164,12 @@ test("task detail drawer body is React while the result card stays in a DomChunk
   assert.ok(client.includes(".dps-react-in-drawer>h3{margin:0;padding-right:28px;font-size:15px;font-weight:650}"));
   assert.ok(client.includes(".dps-react-in-drawer>.dps-btn{justify-self:start}"));
 });
+
+test("trText has dynamic-template rules that only apply outside Chinese locales", () => {
+  assert.ok(client.includes("const TR_TEXT_RULES = ["));
+  assert.ok(client.includes("let localeId = null;"));
+  assert.ok(client.includes('!String(localeId).startsWith("zh")'));
+  assert.ok(client.includes("Average progress $1%"));
+  assert.ok(client.includes("Previous handoffs ($1)"));
+  assert.ok(client.includes("let active = scope.locale.getLocale().active;"));
+});

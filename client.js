@@ -562,6 +562,7 @@ window.__ModuleLoader__.load({
       }
     };
     let localeT = null;
+    let localeId = null;
     function tr(key, params) {
       if (localeT) {
         const text = localeT(key, params);
@@ -571,11 +572,78 @@ window.__ModuleLoader__.load({
       if (!params) return template;
       return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match));
     }
+    // 动态拼接文案（模板）的英文翻译规则：仅当 trText 未命中精确词典且当前 locale 非中文时使用。
+    const TR_TEXT_RULES = [
+      [/^项目文档 (.+)（引用，正文由 agent 按需读取）$/, "Project document $1 (reference; the body is read by the agent on demand)"],
+      [/^删除项目「(.+)」？有未完成任务时无法删除。$/, "Delete project \"$1\"? Projects with unfinished tasks cannot be deleted."],
+      [/^项目操作（(.+)）$/, "Project actions ($1)"],
+      [/^在左侧工作区「(.+)」新建会话，粘贴提示词后发送。$/, "Create a new session in workspace \"$1\" on the left, paste the prompt and send."],
+      [/^已选 (\d+) \/ (\d+) 篇$/, "$1 of $2 selected"],
+      [/^开始（(\d+) 篇）$/, "Start ($1)"],
+      [/^正在新建文档会话（(.+)）…$/, "Creating a document session ($1)…"],
+      [/^概览 (\d+) · 其他 (\d+)$/, "Overview $1 · Other $2"],
+      [/^子任务 (\d+) · 已完成 (\d+)$/, "Subtasks $1 · Completed $2"],
+      [/^被阻塞 (\d+)$/, "Blocked $1"],
+      [/^共 (\d+) · 已完成 (\d+)$/, "Total $1 · Completed $2"],
+      [/^子任务 (\d+)\/(\d+) · (\d+)%$/, "Subtasks $1/$2 · $3%"],
+      [/^查看全部 (\d+) 个$/, "View all $1"],
+      [/^全部子任务平均推进 (\d+)%$/, "Average subtask progress $1%"],
+      [/^平均推进 (\d+)%$/, "Average progress $1%"],
+      [/^待你选择 (\d+)$/, "$1 choice(s) for you"],
+      [/^待你提供 (\d+)$/, "$1 input(s) for you"],
+      [/^正在新建审核会话（(.+)）…$/, "Creating a review session ($1)…"],
+      [/^正在新建执行会话继续 (.+)…$/, "Creating an execution session to continue $1…"],
+      [/^已记录，还有 (\d+) 项$/, "Saved; $1 item(s) remaining"],
+      [/^需要你选择（(\d+)）$/, "Your choices ($1)"],
+      [/^需要你提供（(\d+)）$/, "Your input ($1)"],
+      [/^主任务 · (\d+) 个子任务待验收$/, "Main task · $1 subtask(s) awaiting acceptance"],
+      [/^主任务 · (\d+) 个子任务$/, "Main task · $1 subtask(s)"],
+      [/^需要你处理 · (.+)$/, "Needs your attention · $1"],
+      [/^审核中 · (.+)$/, "In review · $1"],
+      [/^正在新建执行会话（(.+)）…$/, "Creating an execution session ($1)…"],
+      [/^平均推进 (\d+)% · (\d+)\/(\d+) 已完成$/, "Average progress $1% · $2/$3 completed"],
+      [/^所属主任务 (.+) · (.+)$/, "Main task $1 · $2"],
+      [/^历史交接（(\d+)）$/, "Previous handoffs ($1)"],
+      [/^子任务（(\d+)）· 平均推进 (\d+)%$/, "Subtasks ($1) · average progress $2%"],
+      [/^删除于 (.+)$/, "Deleted at $1"],
+      [/^垃圾箱 · (\d+) 篇$/, "Trash · $1 document(s)"],
+      [/^已删除 · (.+)$/, "Deleted · $1"],
+      [/^更新 (.+) · v(\d+)$/, "Updated $1 · v$2"],
+      [/^彻底删除「(.+)」？正文与历史版本都无法恢复。$/, "Permanently delete \"$1\"? Its content and version history cannot be recovered."],
+      [/^切换文档 · (\d+) 篇$/, "Switch document · $1"],
+      [/^本文目录（(\d+) 节）$/, "Contents ($1 sections)"],
+      [/^本文目录 · (\d+) 节$/, "Contents · $1 sections"],
+      [/^将「(.+)」移入垃圾箱？之后可恢复。$/, "Move \"$1\" to trash? You can restore it later."],
+      [/^版本历史 · (\d+) 次留档$/, "Version history · $1 snapshots"],
+      [/^回滚到 r(\d+)？当前内容会先自动留档。$/, "Roll back to r$1? Current content will be archived first."],
+      [/^未找到 (.+)$/, "Not found: $1"],
+      [/^切换审核记录 · (\d+) 条$/, "Switch review · $1"],
+      [/^删除本项目全部 (\d+) 条会话纪要？不影响 DSH 会话、任务与审核记录。$/, "Delete all $1 session record(s) of this project? DSH sessions, tasks and reviews are unaffected."],
+      [/^已删除 (\d+) 条$/, "Deleted $1 item(s)"],
+      [/^删除所选的 (\d+) 条会话纪要？不影响 DSH 会话、任务与审核记录。$/, "Delete the $1 selected session record(s)? DSH sessions, tasks and reviews are unaffected."],
+      [/^共 (\d+) 条$/, "Total $1"],
+      [/^审核 \((\d+)\)$/, "Review ($1)"],
+      [/^勾选会话「(.+)」$/, "Select session \"$1\""],
+      [/^删除「(.+)」的会话纪要？不影响 DSH 会话、任务与审核记录。$/, "Delete the session record for \"$1\"? DSH sessions, tasks and reviews are unaffected."],
+      [/^更多操作（(.+)）$/, "More actions ($1)"],
+      [/^打回 (.+)$/, "Send back $1"],
+      [/^文档（(\d+)）$/, "Documents ($1)"],
+      [/^文档（(\d+)）· 匹配 (\d+)$/, "Documents ($1) · $2 matched"],
+      [/^垃圾箱（(\d+)）$/, "Trash ($1)"],
+      [/^已选择：(.+)$/, "Selected: $1"],
+      [/^推进 (\d+)%$/, "Progress $1%"],
+    ];
     // 以中文原文为 key 的简写翻译：只用于确实来自界面的静态文案（btn / pageHead / emptyState / fieldEl）。
     function trText(text) {
       if (typeof text !== "string" || !text) return text;
       const translated = tr(text);
-      return translated === text ? text : translated;
+      if (translated !== text) return translated;
+      if (localeId && !String(localeId).startsWith("zh")) {
+        for (const [pattern, replacement] of TR_TEXT_RULES) {
+          if (pattern.test(text)) return text.replace(pattern, replacement);
+        }
+      }
+      return text;
     }
     const mountedWorkspaces = new Set();
 
@@ -10472,7 +10540,8 @@ window.__ModuleLoader__.load({
           scope.effect(() => scope.locale.register(LOCALE_NS, LOCALE_DICTS), "dsh-project-sync: locale dictionaries");
           scope.effect(() => {
             localeT = scope.locale.bind(LOCALE_NS);
-            return () => { localeT = null; };
+            localeId = scope.locale.getLocale().active;
+            return () => { localeT = null; localeId = null; };
           }, "dsh-project-sync: locale binding");
           scope.effect(() => {
             let active = scope.locale.getLocale().active;
@@ -10481,6 +10550,7 @@ window.__ModuleLoader__.load({
               // 仅字典注册也会触发通知；只有语言真正切换才重绘，避免无谓刷新打断输入
               if (next === active) return;
               active = next;
+              localeId = next;
               for (const workspace of [...mountedWorkspaces]) {
                 try { workspace.rerender(); } catch (error) {
                   console.warn("[dsh-project-sync] locale redraw skipped:", error instanceof Error ? error.message : error);
