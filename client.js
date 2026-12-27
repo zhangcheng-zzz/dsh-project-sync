@@ -55,6 +55,57 @@ window.__ModuleLoader__.load({
         "sidebar.close": "关闭项目工作台",
         "popmenu.pinned": "固定",
         "popmenu.current": "当前",
+        "新建": "新建",
+        "审核": "审核",
+        "设置": "设置",
+        "绑定工作区": "绑定工作区",
+        "本地部署": "本地部署",
+        "云效工作台": "云效工作台",
+        "发送": "发送",
+        "查看审核": "查看审核",
+        "执行": "执行",
+        "完成": "完成",
+        "展开子任务": "展开子任务",
+        "生成": "生成",
+        "恢复": "恢复",
+        "彻底删除": "彻底删除",
+        "撰写": "撰写",
+        "返回": "返回",
+        "展开": "展开",
+        "回滚": "回滚",
+        "审核改动": "审核改动",
+        "打开会话": "打开会话",
+        "发起审核": "发起审核",
+        "采纳": "采纳",
+        "重审": "重审",
+        "通过": "通过",
+        "打回": "打回",
+        "忽略": "忽略",
+        "删除": "删除",
+        "取消选择": "取消选择",
+        "清除筛选": "清除筛选",
+        "刷新": "刷新",
+        "停止环境": "停止环境",
+        "全部停止": "全部停止",
+        "打开 Jenkins": "打开 Jenkins",
+        "配置连接": "配置连接",
+        "重试": "重试",
+        "取消": "取消",
+        "关闭": "关闭",
+        "保存": "保存",
+        "确认": "确认",
+        "全选": "全选",
+        "清空": "清空",
+        "开始": "开始",
+        "复制": "复制",
+        "复制提示词": "复制提示词",
+        "打开": "打开",
+        "还没有项目": "还没有项目",
+        "还没有任务": "还没有任务",
+        "垃圾箱是空的": "垃圾箱是空的",
+        "还没有正文": "还没有正文",
+        "还没有审核记录": "还没有审核记录",
+        "还没有会话记录": "还没有会话记录",
         "status.task.todo": "待开始",
         "status.task.doing": "进行中",
         "status.task.reviewing": "审核中",
@@ -134,6 +185,57 @@ window.__ModuleLoader__.load({
         "sidebar.close": "Close project workbench",
         "popmenu.pinned": "Pinned",
         "popmenu.current": "Current",
+        "新建": "New",
+        "审核": "Review",
+        "设置": "Settings",
+        "绑定工作区": "Bind workspace",
+        "本地部署": "Local deploy",
+        "云效工作台": "Yunxiao workbench",
+        "发送": "Send",
+        "查看审核": "View review",
+        "执行": "Run",
+        "完成": "Complete",
+        "展开子任务": "Expand subtasks",
+        "生成": "Generate",
+        "恢复": "Restore",
+        "彻底删除": "Delete permanently",
+        "撰写": "Write",
+        "返回": "Back",
+        "展开": "Expand",
+        "回滚": "Roll back",
+        "审核改动": "Review changes",
+        "打开会话": "Open session",
+        "发起审核": "Start review",
+        "采纳": "Accept",
+        "重审": "Re-review",
+        "通过": "Pass",
+        "打回": "Send back",
+        "忽略": "Ignore",
+        "删除": "Delete",
+        "取消选择": "Deselect",
+        "清除筛选": "Clear filters",
+        "刷新": "Refresh",
+        "停止环境": "Stop environment",
+        "全部停止": "Stop all",
+        "打开 Jenkins": "Open Jenkins",
+        "配置连接": "Configure connection",
+        "重试": "Retry",
+        "取消": "Cancel",
+        "关闭": "Close",
+        "保存": "Save",
+        "确认": "Confirm",
+        "全选": "Select all",
+        "清空": "Clear",
+        "开始": "Start",
+        "复制": "Copy",
+        "复制提示词": "Copy prompt",
+        "打开": "Open",
+        "还没有项目": "No projects yet",
+        "还没有任务": "No tasks yet",
+        "垃圾箱是空的": "Trash is empty",
+        "还没有正文": "No content yet",
+        "还没有审核记录": "No reviews yet",
+        "还没有会话记录": "No sessions recorded yet",
         "status.task.todo": "Not started",
         "status.task.doing": "In progress",
         "status.task.reviewing": "In review",
@@ -192,6 +294,12 @@ window.__ModuleLoader__.load({
       const template = LOCALE_DICTS.zh[key] || key;
       if (!params) return template;
       return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match));
+    }
+    // 以中文原文为 key 的简写翻译：只用于确实来自界面的静态文案（btn / pageHead / emptyState / fieldEl）。
+    function trText(text) {
+      if (typeof text !== "string" || !text) return text;
+      const translated = tr(text);
+      return translated === text ? text : translated;
     }
     const mountedWorkspaces = new Set();
 
@@ -974,7 +1082,7 @@ window.__ModuleLoader__.load({
       const b = el("button", "dps-btn" + (className ? " " + className : ""));
       b.type = "button";
       if (iconName) b.append(icon(iconName));
-      if (text) b.append(el("span", "", text));
+      if (text) b.append(el("span", "", trText(text)));
       if (trailIconName) b.append(icon(trailIconName));
       if (handler) b.addEventListener("click", handler);
       return b;
@@ -1005,7 +1113,7 @@ window.__ModuleLoader__.load({
     }
     function fieldEl(label, control) {
       const w = el("div", "dps-field");
-      w.append(el("label", "", label), control);
+      w.append(el("label", "", trText(label)), control);
       return w;
     }
     function badge(text, cls) { return el("span", "dps-badge " + (cls || ""), text); }
@@ -1987,8 +2095,8 @@ window.__ModuleLoader__.load({
       function pageHead(title, desc, actions) {
         const head = el("header", "dps-page");
         const copy = el("div", "dps-page-copy");
-        copy.append(el("h1", "dps-page-title", title));
-        if (desc) copy.append(el("p", "dps-page-desc", desc));
+        copy.append(el("h1", "dps-page-title", trText(title)));
+        if (desc) copy.append(el("p", "dps-page-desc", trText(desc)));
         head.append(copy);
         const acts = (actions || []).filter(Boolean);
         if (acts.length) {
@@ -2015,7 +2123,7 @@ window.__ModuleLoader__.load({
       }
       function emptyState(title, text, actions) {
         const box = el("div", "dps-empty");
-        box.append(el("strong", "", title), el("div", "", text));
+        box.append(el("strong", "", trText(title)), el("div", "", trText(text)));
         const acts = (actions || []).filter(Boolean);
         if (acts.length) {
           const cta = el("div", "dps-empty-cta");

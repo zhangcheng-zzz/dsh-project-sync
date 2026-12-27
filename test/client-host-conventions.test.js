@@ -136,3 +136,12 @@ test("JD run-pipeline loading / error / dialog views are React components", () =
   assert.ok(client.includes("function jdStatusBadgeElement("));
   assert.ok(!client.includes("branchControl.value.trim()"));
 });
+
+test("common chrome text goes through the Chinese-source trText dictionary", () => {
+  assert.ok(client.includes("function trText(text)"));
+  assert.ok(client.includes('"新建": "New"'));
+  assert.ok(client.includes('"本地部署": "Local deploy"'));
+  assert.ok(client.includes("b.append(el(\"span\", \"\", trText(text)))"));
+  assert.ok(client.includes('copy.append(el("h1", "dps-page-title", trText(title)))'));
+  assert.ok(client.includes('w.append(el("label", "", trText(label)), control)'));
+});
