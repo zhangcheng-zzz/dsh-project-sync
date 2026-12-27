@@ -51,7 +51,7 @@
 
 ## 尚未迁移 / 已知缺口
 
-- **文档**：`renderDocsTrash` 垃圾箱视图仍为命令式 DOM（经 DomChunk 嵌入）；`docPartTabs`/`docPickerButton`/`docTocButton` 仍为 DOM 小件。
+- **文档**：`renderDocsTrash` 垃圾箱视图仍为命令式 DOM（已迁为 `DocsTrashView`/`DocTrashCard`/`DocTrashPaper`）；`docPartTabs`/`docPickerButton`/`docTocButton`/`trashPickerButton` 仍为 DOM 小件经 DomChunk 嵌入。
 - **任务页**：`renderTasksV5` 与 `taskRowActions` 等仍为命令式 DOM。
 - **本地部署页**：`renderDeploy` 及 `jdRunRow`/`jdBuildToolbar` 等仍为命令式 DOM（相关弹窗已 React）。
 - **云效工作台**：`createYunxiaoWorkbench` 内全部页面（dashboard/overview/defects/pipelines/code/tests/packages/flows/runs/inbox/legacyCanvas…）仍为命令式 DOM；云效弹窗 `yxModal` 也是独立命令式实现。

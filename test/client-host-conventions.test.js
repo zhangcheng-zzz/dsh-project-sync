@@ -259,5 +259,14 @@ test("docs page shell, tree and read integration are React components", () => {
   assert.ok(client.includes("function DocRightContent({ doc })"));
   assert.ok(client.includes("mountPageReact(container, h(DocsPage))"));
   assert.ok(client.includes("dps-input dps-doc-search"));
-  assert.ok(client.includes("renderDocsTrash(holder)"));
+  assert.ok(client.includes("function DocsTrashView()"));
+  assert.ok(client.includes("h(DocsTrashView)"));
+  assert.ok(!client.includes("function renderDocsTrash(container)"));
+});
+
+test("docs trash view is React (DocsTrashView / DocTrashCard / DocTrashPaper)", () => {
+  assert.ok(client.includes("function DocTrashPaper("));
+  assert.ok(client.includes("function DocTrashCard({ doc })"));
+  assert.ok(!client.includes("function renderDocTrash(right, doc)"));
+  assert.ok(client.includes('className: "dps-doc-trash-at"'));
 });

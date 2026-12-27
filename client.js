@@ -4957,13 +4957,6 @@ window.__ModuleLoader__.load({
         const docView = state.docView === "trash" ? "trash" : "docs";
         if (state.docView !== docView) state.docView = docView;
         const [query, setQuery] = React.useState(() => state.docSearchQ || "");
-        const trashNode = React.useMemo(() => {
-          if (docView !== "trash") return null;
-          const holder = document.createElement("div");
-          holder.style.display = "contents";
-          renderDocsTrash(holder);
-          return holder;
-        }, [docView]);
         const tabs = [
           { key: "docs", label: "文档", icon: "file", count: docs.length, title: "文档列表" },
           { key: "trash", label: "垃圾箱", icon: "trash", count: trashDocs.length, title: "已删除的文档：可恢复或彻底删除" }
@@ -4991,7 +4984,7 @@ window.__ModuleLoader__.load({
           )
         );
         if (docView === "trash") {
-          return h(React.Fragment, null, modeBar, h(DomChunk, { node: trashNode }));
+          return h(React.Fragment, null, modeBar, h(DocsTrashView));
         }
         const items = docTree();
         const q = String(query || "").trim().toLowerCase();
@@ -5051,42 +5044,91 @@ window.__ModuleLoader__.load({
       }
 
       // 垃圾箱视图：只读查看已删除文档；可恢复回文档列表，或彻底删除（正文与历史版本一并清除）
-      function renderDocsTrash(container) {
+      function DocTrashPaper({ doc, text, label }) {
+        const ref = React.useRef(null);
+        React.useEffect(() => { if (ref.current) bindXref(ref.current); }, [text, label]);
+        const html = React.useMemo(() => {
+          const template = document.createElement("template");
+          template.innerHTML = text ? mdToHtml(text, { hints: true }) : "";
+          const content = template.content;
+          const firstH1 = content.firstElementChild;
+          if (firstH1 && firstH1.tagName === "H1" && firstH1.textContent.trim() === String(doc.title).trim()) firstH1.remove();
+          if (label) {
+            const note = document.createElement("div");
+            note.className = "dps-doc-impl-note";
+            note.textContent = label;
+            content.prepend(note);
+          }
+          if (!text) {
+            const empty = document.createElement("div");
+            empty.className = "dps-muted dps-doc-ro-empty";
+            empty.textContent = "（无正文）";
+            content.append(empty);
+          }
+          const holder = document.createElement("div");
+          holder.append(content);
+          return holder.innerHTML;
+        }, [doc.title, text, label]);
+        return h("div", { ref, className: "dps-doc-view dps-doc-paper", dangerouslySetInnerHTML: { __html: html } });
+      }
+      function DocTrashCard({ doc }) {
+        return h("div", { className: "dps-card dps-doc-card" },
+          h("div", { className: "dps-doc-head" },
+            h("div", { className: "dps-doc-copy" },
+              h("h2", { className: "dps-doc-title" }, doc.title),
+              h("div", { className: "dps-doc-eyebrow" },
+                h("span", { className: "dps-code-chip" }, doc.code),
+                h("span", { className: "dps-badge " + doc.status }, trText(L.doc[doc.status] || doc.status)),
+                h("span", { className: "dps-doc-trash-at" }, trText(`已删除 · ${fmtTime(doc.deletedAt)}`)),
+                h("span", null, trText(`更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`))
+              )
+            ),
+            h("div", { className: "dps-actions-cell dps-doc-acts" },
+              h(DomChunk, { node: trashPickerButton(doc) }),
+              h(RButton, { text: "恢复", cls: "dps-btn-sm", icon: "back", onClick: () => restoreTrashDoc(doc) }),
+              h(RButton, { text: "彻底删除", cls: "dps-btn-sm danger", icon: "trash", onClick: () => confirmPurgeTrashDoc(doc) })
+            )
+          ),
+          h(DocTrashPaper, { key: "content", doc, text: doc.content }),
+          doc.implContent ? h(DocTrashPaper, { key: "impl", doc, text: doc.implContent, label: "实现链路附卷" }) : null
+        );
+      }
+      function DocsTrashView() {
         const trashDocs = B().trashDocs || [];
-        const cols = el("div", "dps-cols-docs");
-        cols.id = "dps-doc-view-pane";
-        cols.setAttribute("role", "tabpanel");
-        cols.setAttribute("aria-labelledby", "dps-doc-tab-trash");
-        const tree = el("aside", "dps-tree-box");
-        tree.append(el("div", "dps-tree-head", `垃圾箱（${trashDocs.length}）`));
-        cols.append(tree);
-        const right = el("div", "dps-card dps-doc-card");
+        const treeChildren = [h("div", { key: "head", className: "dps-tree-head" }, trText(`垃圾箱（${trashDocs.length}）`))];
+        let right;
         if (!trashDocs.length) {
-          tree.append(el("div", "dps-muted dps-tree-empty", "垃圾箱是空的"));
-          right.append(emptyState("垃圾箱是空的", ""));
+          treeChildren.push(h("div", { key: "empty", className: "dps-muted dps-tree-empty" }, trText("垃圾箱是空的")));
+          right = h("div", { className: "dps-card dps-doc-card" },
+            h("div", { className: "dps-empty" },
+              h("strong", null, trText("垃圾箱是空的")),
+              h("div", null, "")));
         } else {
           const doc = trashDocs.find((d) => d.id === state.trashSelectedId) || trashDocs[0];
           state.trashSelectedId = doc.id;
-          const list = el("div", "dps-tree-items");
-          trashDocs.forEach((d) => {
-            const item = el("button", "dps-tree-item" + (d.id === doc.id ? " active" : ""));
-            item.type = "button";
-            item.title = `删除于 ${fmtTime(d.deletedAt)}`;
-            item.append(icon("trash"), el("span", "dps-tree-name", d.title), el("span", "dps-tree-code", d.code));
-            item.addEventListener("click", () => {
+          treeChildren.push(h("div", { key: "list", className: "dps-tree-items" }, trashDocs.map((d) => h("button", {
+            key: d.id, type: "button", className: "dps-tree-item" + (d.id === doc.id ? " active" : ""),
+            title: `删除于 ${fmtTime(d.deletedAt)}`,
+            onClick: () => {
               if (state.trashSelectedId === d.id) return;
               state.trashSelectedId = d.id;
               rerenderAtTop();
-            });
-            list.append(item);
-          });
-          tree.append(list);
-          renderDocTrash(right, doc);
+            }
+          },
+            iconElement("trash"),
+            h("span", { className: "dps-tree-name" }, d.title),
+            h("span", { className: "dps-tree-code" }, d.code)
+          ))));
+          right = h(DocTrashCard, { doc });
         }
-        cols.append(right);
-        container.append(cols);
-        bindXref(container);
+        return h("div", {
+          className: "dps-cols-docs", id: "dps-doc-view-pane", role: "tabpanel", "aria-labelledby": "dps-doc-tab-trash"
+        },
+          h("aside", { className: "dps-tree-box" }, treeChildren),
+          right
+        );
       }
+
       function trashPickerButton(current) {
         const trashDocs = B().trashDocs || [];
         const picker = btn("", "dps-btn dps-btn-sm dps-doc-switch", null, "trash");
@@ -5112,36 +5154,6 @@ window.__ModuleLoader__.load({
           openPopMenu(picker, items);
         });
         return picker;
-      }
-      function renderDocTrash(right, doc) {
-        const head = el("div", "dps-doc-head");
-        const copy = el("div", "dps-doc-copy");
-        const eyebrow = el("div", "dps-doc-eyebrow");
-        eyebrow.append(
-          el("span", "dps-code-chip", doc.code),
-          badge(L.doc[doc.status] || doc.status, doc.status),
-          el("span", "dps-doc-trash-at", `已删除 · ${fmtTime(doc.deletedAt)}`),
-          el("span", "", `更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`)
-        );
-        copy.append(el("h2", "dps-doc-title", doc.title), eyebrow);
-        const acts = el("div", "dps-actions-cell dps-doc-acts");
-        acts.append(trashPickerButton(doc));
-        const restore = btn("恢复", "dps-btn-sm", () => restoreTrashDoc(doc), "back");
-        const purge = btn("彻底删除", "dps-btn-sm danger", () => confirmPurgeTrashDoc(doc), "trash");
-        acts.append(restore, purge);
-        head.append(copy, acts);
-        right.append(head);
-        const appendBody = (text, label) => {
-          const view = el("div", "dps-doc-view dps-doc-paper");
-          view.innerHTML = text ? mdToHtml(text, { hints: true }) : "";
-          const firstH1 = view.firstElementChild;
-          if (firstH1 && firstH1.tagName === "H1" && firstH1.textContent.trim() === String(doc.title).trim()) firstH1.remove();
-          if (label) view.prepend(el("div", "dps-doc-impl-note", label));
-          if (!text) view.append(el("div", "dps-muted dps-doc-ro-empty", "（无正文）"));
-          right.append(view);
-        };
-        appendBody(doc.content);
-        if (doc.implContent) appendBody(doc.implContent, "实现链路附卷");
       }
       function restoreTrashDoc(doc) {
         rpc("doc.restore", { id: doc.id }).then(() => {
