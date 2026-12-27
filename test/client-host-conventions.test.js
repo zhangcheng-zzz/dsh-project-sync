@@ -328,3 +328,17 @@ test("yunxiao tests and packages pages are React", () => {
   assert.ok(!client.includes("function planGrid(items)"));
   assert.ok(!client.includes("function packageGrid(items)"));
 });
+
+test("yunxiao pipelines and code pages are React", () => {
+  assert.ok(client.includes("function YxPipelinesPage()"));
+  assert.ok(client.includes("function YxPipelineGrid({ items })"));
+  assert.ok(client.includes("function YxPipelineCard({ item })"));
+  assert.ok(client.includes("function YxCodePage()"));
+  assert.ok(client.includes("function YxRepoGrid({ items })"));
+  assert.ok(client.includes("function YxRepoCard({ repo })"));
+  assert.ok(client.includes("function YxField({ label, children })"));
+  assert.ok(client.includes("mountYxReact(main, h(YxPipelinesPage))"));
+  assert.ok(client.includes("mountYxReact(main, h(YxCodePage))"));
+  assert.ok(!client.includes("function pipelineTable(items)"));
+  assert.ok(!client.includes("function repoGrid(items)"));
+});

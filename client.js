@@ -7008,6 +7008,13 @@ window.__ModuleLoader__.load({
         h(YxButton, { text: "下一页", disabled: pageData.page >= pages, onClick: function () { onPage(Math.min(pages, pageData.page + 1)); } })
       );
     }
+    // 与 yxField(label, control) / fieldEl 输出同构：div.dps-field > label + children。
+    function YxField({ label, children }) {
+      return h("div", { className: "dps-field" },
+        h("label", null, trText(label)),
+        children
+      );
+    }
     function yxField(label, control) { return fieldEl(label, control); }
     function yxInput(type, placeholder, value) {
       if (type === "textarea") {
@@ -8954,12 +8961,43 @@ window.__ModuleLoader__.load({
         });
       }
 
-      function renderPipelines() {
-        var section = yxNode("section", "yx-section");
-        var title = yxNode("div", "yx-title");
-        var copy = yxNode("div"); copy.append(yxNode("h2", "", "流水线"), yxNode("p", "", "组织级列表，可查看代码源、运行记录和任务日志，并手动触发运行。"));
-        title.append(copy, yxButton("刷新", "", loadPipelines)); section.append(title);
-        if (!renderRequirement(section)) { main.append(section); return; }
+      // 云效「流水线」页：统计条 + 关键词筛选 + 流水线卡片 + 分页（详情/运行弹窗仍走 openPipeline/openRunPipeline）。
+      function YxPipelineCard({ item }) {
+        var kind = statusClass(item.status);
+        return h("article", {
+          className: "yx-record yx-record-clickable yx-pipeline-card" + (kind ? " tone-" + kind : ""),
+          onClick: function (event) {
+            if (event.target.closest("button")) return;
+            openPipeline(item);
+          }
+        },
+          h("div", { className: "yx-record-head" },
+            h("span", { className: "dps-badge" }, trText("#" + item.id)),
+            h("span", { className: "dps-badge" + (kind ? " " + kind : "") }, trText(item.status || "暂无运行"))
+          ),
+          h("button", {
+            type: "button", className: "yx-link yx-record-title", title: item.name || "未命名流水线",
+            onClick: function () { openPipeline(item); }
+          }, trText(item.name || "未命名流水线")),
+          h("div", { className: "yx-record-foot" },
+            h("span", { className: "dps-muted", title: "更新 " + formatDate(item.updateTime) }, trText("更新 " + shortDateTime(item.updateTime))),
+            h("div", { className: "yx-actions" },
+              h(YxButton, { text: "详情", onClick: function () { openPipeline(item); } }),
+              h(YxButton, { text: "运行", cls: "primary", onClick: function () { openRunPipeline(item); } })
+            )
+          )
+        );
+      }
+      function YxPipelineGrid({ items }) {
+        return h("div", { className: "yx-record-list yx-pipeline-grid" },
+          items.map(function (item, index) { return h(YxPipelineCard, { key: item.id || index, item: item }); })
+        );
+      }
+      function YxPipelinesPage() {
+        var [keyword, setKeyword] = React.useState(state.pipelineKeyword || "");
+        var account = selectedAccount();
+        var project = selectedProject();
+        if (!account || !project) return h(YxRequirementCard, { account: account, project: project });
         var items = state.pipelines.items || [];
         // 统计条：总数取服务端，运行状态计数来自当前页。
         var counts = { ok: 0, run: 0, fail: 0, other: 0 };
@@ -8970,60 +9008,59 @@ window.__ModuleLoader__.load({
           else if (kind === "fail") counts.fail++;
           else counts.other++;
         });
-        var strip = yxNode("div", "yx-statstrip");
-        strip.append(
-          statTile({ label: "全部流水线", value: state.pipelines.total || items.length, hint: "本页 " + items.length + " 条" }),
-          statTile({ label: "最近成功", tone: "ok", value: counts.ok, hint: "本页计数" }),
-          statTile({ label: "运行中", tone: "run", value: counts.run, hint: "本页计数" }),
-          statTile({ label: "最近失败", tone: "fail", value: counts.fail, hint: "本页计数" }),
-          statTile({ label: "暂无运行", value: counts.other, hint: "本页计数" })
-        );
-        var card = yxNode("div", "yx-card");
-        var keyword = yxInput("text", "流水线名称", state.pipelineKeyword);
-        // 输入框内直接回车即查询，不必点击“查询”。
-        keyword.setAttribute("aria-label", "按名称搜索流水线");
-        keyword.addEventListener("keydown", function (event) {
-          if (event.key === "Enter") { state.pipelineKeyword = keyword.value.trim(); state.pipelines.page = 1; loadPipelines(); }
-        });
+        function searchPipelines() {
+          state.pipelineKeyword = keyword.trim();
+          state.pipelines.page = 1;
+          loadPipelines();
+        }
+        function clearPipelines() {
+          if (!state.pipelineKeyword && !keyword) return;
+          state.pipelineKeyword = "";
+          setKeyword("");
+          state.pipelines.page = 1;
+          loadPipelines();
+        }
         function onPage(next) { state.pipelines.page = next; loadPipelines(); }
-        var filters = yxNode("div", "yx-pipeline-filters");
-        filters.append(yxField("关键词", keyword), yxButton("查询", "primary", function () { state.pipelineKeyword = keyword.value.trim(); state.pipelines.page = 1; loadPipelines(); }), yxButton("清空", "", function () { if (!state.pipelineKeyword && !keyword.value) return; state.pipelineKeyword = ""; keyword.value = ""; state.pipelines.page = 1; loadPipelines(); }));
-        var toolbar = yxNode("div", "yx-list-toolbar");
-        toolbar.append(filters, pager(state.pipelines, onPage));
-        card.append(toolbar);
-        if (state.pipelines.stale) card.append(yxNode("div", "yx-stale", "云效暂时不可用，当前为 " + formatDate(state.pipelines.cachedAt) + " 的缓存。"));
-        if (!items.length) card.append(empty("暂无流水线", "当前账号在该组织中可能没有流水线权限。"));
-        else card.append(pipelineTable(items));
-        card.append(pager(state.pipelines, onPage));
-        section.append(strip, card); main.append(section);
+        var filters = h("div", { className: "yx-pipeline-filters" },
+          h(YxField, { label: "关键词" },
+            h("input", {
+              className: "dps-input", type: "text", placeholder: "流水线名称", "aria-label": "按名称搜索流水线",
+              value: keyword,
+              onChange: function (event) { setKeyword(event.target.value); },
+              onKeyDown: function (event) { if (event.key === "Enter") searchPipelines(); }
+            })
+          ),
+          h(YxButton, { text: "查询", cls: "primary", onClick: searchPipelines }),
+          h(YxButton, { text: "清空", onClick: clearPipelines })
+        );
+        return h("section", { className: "yx-section" },
+          h("div", { className: "dps-stats yx-stats" },
+            h(YxStatTile, { label: "全部流水线", value: state.pipelines.total || items.length, hint: "本页 " + items.length + " 条" }),
+            h(YxStatTile, { label: "最近成功", tone: "ok", value: counts.ok, hint: "本页计数" }),
+            h(YxStatTile, { label: "运行中", tone: "run", value: counts.run, hint: "本页计数" }),
+            h(YxStatTile, { label: "最近失败", tone: "fail", value: counts.fail, hint: "本页计数" }),
+            h(YxStatTile, { label: "暂无运行", value: counts.other, hint: "本页计数" })
+          ),
+          h("div", { className: "dps-card" },
+            h("div", { className: "yx-list-toolbar" },
+              filters,
+              h(YxPager, { pageData: state.pipelines, onPage: onPage })
+            ),
+            state.pipelines.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.pipelines.cachedAt) + " 的缓存。")) : null,
+            !items.length
+              ? h(YxEmpty, { title: "暂无流水线", detail: "当前账号在该组织中可能没有流水线权限。" })
+              : h(YxPipelineGrid, { items: items }),
+            h(YxPager, { pageData: state.pipelines, onPage: onPage })
+          )
+        );
       }
-
-      function pipelineTable(items) {
-        var wrap = yxNode("div", "yx-record-list yx-pipeline-grid");
-        items.forEach(function (item) {
-          var kind = statusClass(item.status);
-          var card = yxNode("article", "yx-record yx-record-clickable yx-pipeline-card" + (kind ? " tone-" + kind : ""));
-          // 整卡点击进入详情；按钮区域（详情/运行）保持自身行为，不冒泡重复触发。
-          card.addEventListener("click", function (event) {
-            if (event.target.closest("button")) return;
-            openPipeline(item);
-          });
-          var head = yxNode("div", "yx-record-head");
-          head.append(yxNode("span", "yx-badge", "#" + item.id), yxNode("span", "yx-badge " + kind, item.status || "暂无运行"));
-          var title = yxNode("button", "yx-link yx-record-title", item.name || "未命名流水线");
-          title.type = "button";
-          title.title = item.name || "未命名流水线";
-          title.addEventListener("click", function () { openPipeline(item); });
-          var foot = yxNode("div", "yx-record-foot");
-          var updated = yxNode("span", "yx-muted", "更新 " + shortDateTime(item.updateTime));
-          updated.title = "更新 " + formatDate(item.updateTime);
-          var actions = yxNode("div", "yx-actions");
-          actions.append(yxButton("详情", "", function () { openPipeline(item); }), yxButton("运行", "primary", function () { openRunPipeline(item); }));
-          foot.append(updated, actions);
-          card.append(head, title, foot);
-          wrap.append(card);
-        });
-        return wrap;
+      function renderPipelines() {
+        mountYxReact(main, h(YxPipelinesPage));
+        if (headSlot) mountYxReact(headSlot, h(YxPageHead, {
+          title: "流水线",
+          desc: "组织级列表，可查看代码源、运行记录和任务日志，并手动触发运行。",
+          actions: [h(YxButton, { key: "refresh", text: "刷新", onClick: loadPipelines })]
+        }));
       }
 
       function loadPipelines() {
@@ -9366,14 +9403,44 @@ window.__ModuleLoader__.load({
         });
       }
 
-      function renderCode() {
-        var section = yxNode("section", "yx-section");
-        var title = yxNode("div", "yx-title");
-        var copy = yxNode("div");
-        copy.append(yxNode("h2", "", "代码"), yxNode("p", "", "组织内的 Codeup 仓库；分支与合并请求按仓库查看，检测有严重问题的 MR 建议先修复再合入。"));
-        title.append(copy, yxButton("刷新", "", function () { state.code.loaded = false; loadCodeRepos(); }));
-        section.append(title);
-        if (!renderRequirement(section)) { main.append(section); return; }
+      // 云效「代码」页：仓库统计 + 关键词筛选 + 仓库卡片 + 分页（详情弹窗仍走 openRepoDetail）。
+      function YxRepoCard({ repo }) {
+        return h("article", {
+          className: "yx-record yx-record-clickable yx-tile-card",
+          onClick: function (event) {
+            if (event.target.closest("button")) return;
+            openRepoDetail(repo);
+          }
+        },
+          h("div", { className: "yx-record-head" },
+            h("span", { className: "dps-badge" }, trText(repo.defaultBranch || "默认分支 -"))
+          ),
+          h("button", {
+            type: "button", className: "yx-link yx-record-title", title: repo.name || repo.path,
+            onClick: function () { openRepoDetail(repo); }
+          }, trText(repo.name || repo.path)),
+          h("div", { className: "yx-record-meta" },
+            h("span", null, repo.path || repo.id),
+            repo.description ? h("span", null, trText(repo.description)) : null
+          ),
+          h("div", { className: "yx-record-foot" },
+            h("span", { className: "dps-muted", title: "活跃 " + formatDate(repo.lastActivityAt) }, trText("活跃 " + shortDateTime(repo.lastActivityAt))),
+            h("div", { className: "yx-actions" },
+              h(YxButton, { text: "打开", onClick: function () { openRepoDetail(repo); } })
+            )
+          )
+        );
+      }
+      function YxRepoGrid({ items }) {
+        return h("div", { className: "yx-record-list yx-tile-grid" },
+          items.map(function (repo, index) { return h(YxRepoCard, { key: repo.id || repo.path || index, repo: repo }); })
+        );
+      }
+      function YxCodePage() {
+        var [keyword, setKeyword] = React.useState(state.code.keyword || "");
+        var account = selectedAccount();
+        var project = selectedProject();
+        if (!account || !project) return h(YxRequirementCard, { account: account, project: project });
         var items = state.code.repos || [];
         // 统计条：总数取服务端，活跃度计数来自当前页（按最近一次活动时间分段）。
         var weekMs = 7 * 24 * 3600 * 1000, monthMs = 30 * 24 * 3600 * 1000, now = Date.now();
@@ -9385,72 +9452,62 @@ window.__ModuleLoader__.load({
           else if (now - ts <= monthMs) activeMonth++;
           else idle++;
         });
-        var strip = yxNode("div", "yx-statstrip");
-        strip.append(
-          statTile({ label: "全部代码库", value: state.code.total || items.length, hint: "本页 " + items.length + " 条" }),
-          statTile({ label: "7 天内活跃", tone: "ok", value: activeWeek, hint: "本页计数" }),
-          statTile({ label: "30 天内活跃", value: activeMonth, hint: "本页计数" }),
-          statTile({ label: "长期未活跃", tone: "fail", value: idle, hint: "本页计数" })
-        );
-        var card = yxNode("div", "yx-card");
-        if (!state.code.loaded) card.append(empty("正在读取代码库", ""));
-        else if (state.code.error) card.append(empty("代码库读取失败", state.code.error + "。请确认令牌具有“代码管理 → 只读”权限。"));
-        else {
-          var keyword = yxInput("text", "仓库名称或路径", state.code.keyword);
-          // 输入框内直接回车即查询，与流水线页一致。
-          keyword.setAttribute("aria-label", "按名称搜索代码库");
-          keyword.addEventListener("keydown", function (event) {
-            if (event.key === "Enter") { state.code.keyword = keyword.value.trim(); state.code.page = 1; loadCodeRepos(); }
-          });
-          function onRepoPage(next) { state.code.page = next; loadCodeRepos(); }
-          function searchRepos() { state.code.keyword = keyword.value.trim(); state.code.page = 1; loadCodeRepos(); }
-          function clearRepos() {
-            if (!state.code.keyword && !keyword.value) return;
-            state.code.keyword = ""; keyword.value = ""; state.code.page = 1; loadCodeRepos();
-          }
-          var filters = yxNode("div", "yx-pipeline-filters");
-          filters.append(yxField("关键词", keyword), yxButton("查询", "primary", searchRepos), yxButton("清空", "", clearRepos));
-          var toolbar = yxNode("div", "yx-list-toolbar");
-          toolbar.append(filters, pager(state.code, onRepoPage));
-          card.append(toolbar);
-          if (state.code.stale) card.append(yxNode("div", "yx-stale", "云效暂时不可用，当前为 " + formatDate(state.code.cachedAt) + " 的缓存。"));
-          if (!items.length) card.append(empty("暂无代码库", "当前令牌可见的组织内 Codeup 仓库会显示在这里。"));
-          else card.append(repoGrid(items));
-          card.append(pager(state.code, onRepoPage));
+        function searchRepos() {
+          state.code.keyword = keyword.trim();
+          state.code.page = 1;
+          loadCodeRepos();
         }
-        section.append(strip, card);
-        main.append(section);
+        function clearRepos() {
+          if (!state.code.keyword && !keyword) return;
+          state.code.keyword = "";
+          setKeyword("");
+          state.code.page = 1;
+          loadCodeRepos();
+        }
+        function onRepoPage(next) { state.code.page = next; loadCodeRepos(); }
+        var filters = h("div", { className: "yx-pipeline-filters" },
+          h(YxField, { label: "关键词" },
+            h("input", {
+              className: "dps-input", type: "text", placeholder: "仓库名称或路径", "aria-label": "按名称搜索代码库",
+              value: keyword,
+              onChange: function (event) { setKeyword(event.target.value); },
+              onKeyDown: function (event) { if (event.key === "Enter") searchRepos(); }
+            })
+          ),
+          h(YxButton, { text: "查询", cls: "primary", onClick: searchRepos }),
+          h(YxButton, { text: "清空", onClick: clearRepos })
+        );
+        var body;
+        if (!state.code.loaded) body = h(YxEmpty, { title: "正在读取代码库", detail: "" });
+        else if (state.code.error) body = h(YxEmpty, { title: "代码库读取失败", detail: state.code.error + "。请确认令牌具有“代码管理 → 只读”权限。" });
+        else body = h(React.Fragment, null,
+          h("div", { className: "yx-list-toolbar" },
+            filters,
+            h(YxPager, { pageData: state.code, onPage: onRepoPage })
+          ),
+          state.code.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.code.cachedAt) + " 的缓存。")) : null,
+          !items.length
+            ? h(YxEmpty, { title: "暂无代码库", detail: "当前令牌可见的组织内 Codeup 仓库会显示在这里。" })
+            : h(YxRepoGrid, { items: items }),
+          h(YxPager, { pageData: state.code, onPage: onRepoPage })
+        );
+        return h("section", { className: "yx-section" },
+          h("div", { className: "dps-stats yx-stats" },
+            h(YxStatTile, { label: "全部代码库", value: state.code.total || items.length, hint: "本页 " + items.length + " 条" }),
+            h(YxStatTile, { label: "7 天内活跃", tone: "ok", value: activeWeek, hint: "本页计数" }),
+            h(YxStatTile, { label: "30 天内活跃", value: activeMonth, hint: "本页计数" }),
+            h(YxStatTile, { label: "长期未活跃", tone: "fail", value: idle, hint: "本页计数" })
+          ),
+          h("div", { className: "dps-card" }, body)
+        );
       }
-
-      function repoGrid(items) {
-        var wrap = yxNode("div", "yx-record-list yx-tile-grid");
-        items.forEach(function (repo) {
-          var card = yxNode("article", "yx-record yx-record-clickable yx-tile-card");
-          // 整卡点击打开仓库详情；按钮区域保持自身行为，不冒泡重复触发。
-          card.addEventListener("click", function (event) {
-            if (event.target.closest("button")) return;
-            openRepoDetail(repo);
-          });
-          var head = yxNode("div", "yx-record-head");
-          head.append(yxNode("span", "yx-badge", repo.defaultBranch || "默认分支 -"));
-          var title = yxNode("button", "yx-link yx-record-title", repo.name || repo.path);
-          title.type = "button";
-          title.title = repo.name || repo.path;
-          title.addEventListener("click", function () { openRepoDetail(repo); });
-          var meta = yxNode("div", "yx-record-meta");
-          meta.append(yxNode("span", "", repo.path || repo.id));
-          if (repo.description) meta.append(yxNode("span", "", repo.description));
-          var foot = yxNode("div", "yx-record-foot");
-          var updated = yxNode("span", "yx-muted", "活跃 " + shortDateTime(repo.lastActivityAt));
-          updated.title = "活跃 " + formatDate(repo.lastActivityAt);
-          var actions = yxNode("div", "yx-actions");
-          actions.append(yxButton("打开", "", function () { openRepoDetail(repo); }));
-          foot.append(updated, actions);
-          // 原插件漏掉了 meta：仓库路径 / 描述从未渲染
-          card.append(head, title, meta, foot);
-          wrap.append(card);
-        });
-        return wrap;
+      function renderCode() {
+        mountYxReact(main, h(YxCodePage));
+        if (headSlot) mountYxReact(headSlot, h(YxPageHead, {
+          title: "代码",
+          desc: "组织内的 Codeup 仓库；分支与合并请求按仓库查看，检测有严重问题的 MR 建议先修复再合入。",
+          actions: [h(YxButton, { key: "refresh", text: "刷新", onClick: function () { state.code.loaded = false; loadCodeRepos(); } })]
+        }));
       }
 
       function openRepoDetail(repo) {
