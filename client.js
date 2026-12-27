@@ -6850,6 +6850,7 @@ window.__ModuleLoader__.load({
         if (yxWorkbench) { yxWorkbench.stop(); yxWorkbench = null; }
         if (yxUnsub) { yxUnsub(); yxUnsub = null; }
         if (yxNotifier) { yxNotifier.dispose(); yxNotifier = null; }
+        if (yxHost.stack.length) { try { yxCloseAll(); } catch (error) { /* 已卸载 */ } }
         yxHost.root = null;
         yxHost.stack.length = 0;
         if (root) root.remove();
@@ -7259,25 +7260,51 @@ window.__ModuleLoader__.load({
     }
 
     let yxDialogSeq = 0;
+    const yxDialogClosers = new WeakMap();
+    // 云效弹窗外壳：overlay / .dps-dialog / 标题 / 关闭按钮 / 焦点与 aria 由 React 组件渲染；
+    // 调用方拿到的 body / foot 仍是同步创建的真实 DOM 节点（挂载后放进 React 树里的 display:contents 占位），
+    // 因此 dialog.body.append(...)、dialog.body.textContent=""、dialog.foot.append(...) 等既有写法保持可用。
+    function YxDialogShell({ title, wide, side, headingId, body, foot, onClose, onBox }) {
+      const boxRef = React.useRef(null);
+      const bodyHostRef = React.useRef(null);
+      const footHostRef = React.useRef(null);
+      React.useLayoutEffect(function () {
+        if (onBox) onBox(boxRef.current);
+        const bodyHost = bodyHostRef.current;
+        if (bodyHost) { bodyHost.textContent = ""; if (body) bodyHost.append(body); }
+        const footHost = footHostRef.current;
+        if (footHost) { footHost.textContent = ""; if (foot) footHost.append(foot); }
+      }, [body, foot]);
+      React.useEffect(function () {
+        if (boxRef.current) boxRef.current.focus({ preventScroll: true });
+      }, []);
+      return h("div", {
+        ref: boxRef, className: "dps-dialog" + (wide ? " wide" : ""), tabIndex: -1, role: "dialog",
+        "aria-labelledby": headingId, "aria-modal": side ? undefined : "true"
+      },
+        h("button", {
+          type: "button", className: "dps-close dps-dialog-close", title: "关闭", "aria-label": "关闭", onClick: onClose
+        }, "×"),
+        h("div", { className: "dps-dialog-body" },
+          h("h3", { id: headingId }, trText(String(title == null ? "" : title))),
+          h("span", { ref: bodyHostRef, style: { display: "contents" } })
+        ),
+        h("span", { ref: footHostRef, style: { display: "contents" } })
+      );
+    }
     // 云效弹窗：独立于项目工作台的单抽屉、可叠放（流水线详情 → 运行详情 → 任务日志），外观复用 dps-dialog；
     // opts.side 为右侧详情面板（遮罩不拦截点击，列表仍可操作）
     function yxModal(title, wide, opts) {
       if (!yxHost.root) throw new Error("云效工作台尚未挂载");
       const side = Boolean(opts && opts.side);
       const overlay = el("div", "dps-drawer" + (side ? " side" : "") + " yx-overlay");
-      const box = el("div", "dps-dialog" + (wide ? " wide" : ""));
-      box.tabIndex = -1;
-      box.setAttribute("role", "dialog");
       // 标题与正文分开：调用方会用 body.textContent = "" 清空正文重填，标题不能跟着丢（× 按钮靠它的右内边距避让）
-      const bodyOuter = el("div", "dps-dialog-body");
       const body = el("div", "yx-dialog-inner");
-      const heading = el("h3", "", title);
-      heading.id = "yx-dialog-title-" + (++yxDialogSeq);
-      box.setAttribute("aria-labelledby", heading.id);
-      if (!side) box.setAttribute("aria-modal", "true");
-      bodyOuter.append(heading, body);
       // 底部操作栏：调用方往 foot 里 append 按钮；先建好但不挂到 body 下（调用方会清空 body）
       const foot = el("div", "dps-dialog-actions dps-dialog-foot yx-dialog-foot");
+      const headingId = "yx-dialog-title-" + (++yxDialogSeq);
+      let boxEl = null;
+      let dialogRoot = null;
       let closed = false;
       const closeDialog = () => {
         if (closed) return;
@@ -7286,35 +7313,44 @@ window.__ModuleLoader__.load({
         overlay.remove();
         const index = yxHost.stack.indexOf(overlay);
         if (index >= 0) yxHost.stack.splice(index, 1);
+        const rootToUnmount = dialogRoot;
+        dialogRoot = null;
+        if (rootToUnmount) Promise.resolve().then(() => { try { rootToUnmount.unmount(); } catch (error) { /* 已卸载 */ } });
       };
       const onKeyDown = (event) => {
         if (event.key !== "Escape" || yxHost.stack[yxHost.stack.length - 1] !== overlay) return;
         event.stopPropagation();
         closeDialog();
       };
-      const close = el("button", "dps-close dps-dialog-close", "×");
-      close.type = "button";
-      close.title = "关闭";
-      close.setAttribute("aria-label", "关闭");
-      close.addEventListener("click", closeDialog);
       overlay.addEventListener("mousedown", (event) => { if (event.target === overlay) closeDialog(); });
-      box.append(close, bodyOuter, foot);
-      overlay.append(box);
+      dialogRoot = ReactDomClient.createRoot(overlay);
+      dialogRoot.render(h(YxDialogShell, {
+        title, wide, side, headingId, body, foot, onClose: closeDialog,
+        onBox: (node) => { boxEl = node; }
+      }));
       yxHost.root.append(overlay);
       yxHost.stack.push(overlay);
+      yxDialogClosers.set(overlay, closeDialog);
       document.addEventListener("keydown", onKeyDown, true);
-      box.focus({ preventScroll: true });
-      return { overlay, box, body, foot, close: closeDialog };
+      return {
+        overlay, body, foot, close: closeDialog,
+        // box 是 React 提交后才产生的 .dps-dialog 节点：调用方（如策略保存后的 isConnected 检查）在挂载后读取。
+        get box() { return boxEl; }
+      };
     }
     // 关闭所有右侧详情面板（打开另一条详情前调用，避免面板层层叠放）
     function yxCloseSide() {
       yxHost.stack.filter((item) => item.classList.contains("side")).forEach((item) => {
+        const closer = yxDialogClosers.get(item);
+        if (closer) { closer(); return; }
         const close = item.querySelector(".dps-close");
         if (close) close.click();
       });
     }
     function yxCloseAll() {
       yxHost.stack.slice().forEach((item) => {
+        const closer = yxDialogClosers.get(item);
+        if (closer) { closer(); return; }
         const close = item.querySelector(".dps-close");
         if (close) close.click();
       });

@@ -412,3 +412,15 @@ test("yunxiao legacy canvas subpage is React", () => {
   assert.ok(!client.includes("function renderLegacyCanvasPage(section)"));
   assert.ok(!client.includes("DomChunk, { node: subNode }"));
 });
+
+test("yunxiao modal shell is a React YxDialogShell with sync body/foot API", () => {
+  assert.ok(client.includes("function YxDialogShell("));
+  assert.ok(client.includes("function yxModal(title, wide, opts)"));
+  assert.ok(client.includes("dialogRoot = ReactDomClient.createRoot(overlay)"));
+  assert.ok(client.includes("dialogRoot.render(h(YxDialogShell"));
+  assert.ok(client.includes("const yxDialogClosers = new WeakMap();"));
+  assert.ok(client.includes("get box() { return boxEl; }"));
+  assert.ok(client.includes('"aria-modal": side ? undefined : "true"'));
+  assert.ok(client.includes("function yxCloseSide()"));
+  assert.ok(client.includes("function yxCloseAll()"));
+});
