@@ -206,3 +206,10 @@ test("overview page is a React component composed of cards, stats and flow steps
   assert.ok(client.includes("mountPageReact(container, h(OverviewPage))"));
   assert.ok(client.includes("dangerouslySetInnerHTML: { __html: mdToHtml(content, { hints: true }) }"));
 });
+
+test("toast text goes through trText and remaining frequent labels are in the dictionary", () => {
+  assert.ok(client.includes("const text = trText(message);"));
+  assert.ok(client.includes('"检查失败：": "Check failed: "'));
+  assert.ok(client.includes('"发布评论": "Post comment"'));
+  assert.ok(client.includes('"图片预览": "Image preview"'));
+});
