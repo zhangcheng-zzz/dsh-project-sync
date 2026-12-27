@@ -9211,97 +9211,128 @@ window.__ModuleLoader__.load({
         return refresh;
       }
 
-      function renderDashboard() {
-        var section = yxNode("section", "yx-section");
+      // 概览（dashboard）：统计条 + 待处理缺陷卡（defectTable 暂经 DomChunk 嵌入）+ 流程编排卡。
+      function YxFlowCard({ flow }) {
+        var lastRun = flow.runs && flow.runs[0];
+        var runKind = !lastRun ? "" : lastRun.status === "成功" ? "ok" : lastRun.status === "失败" ? "fail" : "run";
+        function openFlow() {
+          var index = state.flows.items.indexOf(flow);
+          if (index >= 0) { state.flows.active = index; state.flows.sel = ""; state.flows.selEdge = -1; }
+          state.flows.sub = "canvas";
+          setTab("flows");
+        }
+        return h("article", {
+          className: "yx-record yx-record-clickable yx-tile-card" + (flow.on ? " tone-ok" : ""),
+          onClick: function (event) { if (event.target.closest("button")) return; openFlow(); }
+        },
+          h("div", { className: "yx-record-head" },
+            h("span", { className: "dps-badge" + (flow.on ? " ok" : "") }, trText(flow.on ? "已启用" : "未启用")),
+            h("span", { className: "dps-badge" + (runKind ? " " + runKind : "") }, trText(lastRun ? lastRun.status : "未运行过"))
+          ),
+          h("button", {
+            type: "button", className: "yx-link yx-record-title", title: flow.name || "未命名编排", onClick: openFlow
+          }, trText(flow.name || "未命名编排")),
+          h("div", { className: "yx-record-meta" },
+            h("span", null, trText((flow.nodes || []).length + " 个节点")),
+            flow.trg ? h("span", null, trText("触发：" + flow.trg)) : null,
+            flow.autoRun ? h("span", null, trText("缺陷自动触发")) : null
+          ),
+          h("div", { className: "yx-record-foot" },
+            h("span", { className: "dps-muted", title: lastRun ? formatDate(lastRun.startedAt) : undefined },
+              trText(lastRun ? "最近运行 " + shortDateTime(lastRun.startedAt) : "尚未运行")),
+            h("div", { className: "yx-actions" },
+              h(YxButton, { text: "打开", onClick: openFlow })
+            )
+          )
+        );
+      }
+      function YxFlowGrid({ items }) {
+        return h("div", { className: "yx-record-list yx-tile-grid" },
+          items.map(function (flow, index) { return h(YxFlowCard, { key: flow.id || index, flow: flow }); })
+        );
+      }
+      function YxDashboardPage() {
         var account = selectedAccount();
         var project = selectedProject();
-        var title = yxNode("div", "yx-title");
-        var copy = yxNode("div");
-        copy.append(yxNode("h2", "", "概览"), yxNode("p", "", account && project ? account.name + " · " + project.name : "配置账号与项目后，这里会聚合待办与各域状态。"));
-        title.append(copy, yxButton("刷新", "", loadDashboard));
-        section.append(title);
-
         var pending = state.dashboard.scan && Array.isArray(state.dashboard.scan.items) ? state.dashboard.scan.items : [];
         var pipelineItems = state.dashboard.pipelines && state.dashboard.pipelines.items || [];
         var pipelineTotal = state.dashboard.pipelines && state.dashboard.pipelines.total || pipelineItems.length;
         var failedPipelines = pipelineItems.filter(function (item) { return statusClass(item.status) === "fail"; }).length;
         var runningPipelines = pipelineItems.filter(function (item) { return statusClass(item.status) === "run"; }).length;
-        var flowsEnabled = state.flows.items.filter(function (item) { return item.on; }).length;
         var policiesEnabled = state.policies.items.filter(function (item) { return item.enabled; }).length;
         var binding = account && account.workspace || null;
-        // 统计条：与各列表页同款固定宽度方格小卡，点击直达对应页签。
-        var strip = yxNode("div", "yx-statstrip");
-        strip.append(
-          statTile({ label: "待处理缺陷", tone: pending.length ? "pending" : "", value: pending.length, hint: pending.length ? "待确认 / 再次打开" : state.dashboard.scan ? "暂无待确认 / 再次打开" : "通知未开启或读取失败", onClick: function () { setTab("defects"); } }),
-          statTile({ label: "全部流水线", value: pipelineTotal, hint: "读取 " + pipelineItems.length + " 条", onClick: function () { setTab("pipelines"); } }),
-          statTile({ label: "运行中", tone: "run", value: runningPipelines, hint: "流水线", onClick: function () { setTab("pipelines"); } }),
-          statTile({ label: "最近失败", tone: failedPipelines ? "fail" : "", value: failedPipelines, hint: failedPipelines ? "可交给自愈编排" : "暂无失败运行", onClick: function () { setTab("pipelines"); } }),
-          statTile({ label: "启用的编排规则", tone: policiesEnabled ? "ok" : "", value: policiesEnabled, hint: state.policies.loaded ? "规则驱动缺陷自动处理" : "编排页可查看", onClick: function () { setTab("flows"); } }),
-          statTile({ label: "DSH 工作区", tone: binding ? "ok" : "", value: binding ? "已绑定" : "未绑定", hint: binding ? (binding.title || binding.id) : "绑定后可一键处理缺陷", onClick: function () { setTab("overview"); } })
+        var previewDefects = pending.length
+          ? h(DomChunk, { node: defectTable(pending.slice(0, YX_PREVIEW_LIMIT)) })
+          : null;
+        return h("section", { className: "yx-section" },
+          // 统计条：与各列表页同款固定宽度方格小卡，点击直达对应页签。
+          h("div", { className: "dps-stats yx-stats" },
+            h(YxStatTile, {
+              label: "待处理缺陷", tone: pending.length ? "pending" : "", value: pending.length,
+              hint: pending.length ? "待确认 / 再次打开" : state.dashboard.scan ? "暂无待确认 / 再次打开" : "通知未开启或读取失败",
+              onClick: function () { setTab("defects"); }
+            }),
+            h(YxStatTile, {
+              label: "全部流水线", value: pipelineTotal, hint: "读取 " + pipelineItems.length + " 条",
+              onClick: function () { setTab("pipelines"); }
+            }),
+            h(YxStatTile, {
+              label: "运行中", tone: "run", value: runningPipelines, hint: "流水线",
+              onClick: function () { setTab("pipelines"); }
+            }),
+            h(YxStatTile, {
+              label: "最近失败", tone: failedPipelines ? "fail" : "", value: failedPipelines,
+              hint: failedPipelines ? "可交给自愈编排" : "暂无失败运行",
+              onClick: function () { setTab("pipelines"); }
+            }),
+            h(YxStatTile, {
+              label: "启用的编排规则", tone: policiesEnabled ? "ok" : "", value: policiesEnabled,
+              hint: state.policies.loaded ? "规则驱动缺陷自动处理" : "编排页可查看",
+              onClick: function () { setTab("flows"); }
+            }),
+            h(YxStatTile, {
+              label: "DSH 工作区", tone: binding ? "ok" : "", value: binding ? "已绑定" : "未绑定",
+              hint: binding ? (binding.title || binding.id) : "绑定后可一键处理缺陷",
+              onClick: function () { setTab("overview"); }
+            })
+          ),
+          pending.length ? h("div", { className: "dps-card" },
+            h("div", { className: "dps-card-head" },
+              h("div", { className: "dps-card-title" },
+                h("h3", null, trText("待处理缺陷")),
+                h("small", null, trText("来自缺陷通知的最新检查 · 共 " + pending.length + " 条"))
+              ),
+              h(YxButton, { text: "查看全部", onClick: function () { setTab("defects"); } })
+            ),
+            previewDefects
+          ) : null,
+          h("div", { className: "dps-card" },
+            h("div", { className: "dps-card-head" },
+              h("div", { className: "dps-card-title" },
+                h("h3", null, trText("流程编排")),
+                h("small", null, trText(state.flows.items.length
+                  ? "旧版画布 " + state.flows.items.length + " 条（只读） · 规则 " + policiesEnabled + " 条已启用"
+                  : "在编排页配置处理规则"))
+              ),
+              h(YxButton, { text: "管理规则", cls: "primary", onClick: function () { setTab("flows"); } })
+            ),
+            !state.flows.items.length
+              ? h(YxEmpty, { title: "没有旧版画布编排", detail: "在「编排」页用规则驱动缺陷自动处理。" })
+              : h(YxFlowGrid, { items: state.flows.items.slice(0, YX_PREVIEW_LIMIT) })
+          )
         );
-        section.append(strip);
-
-        if (pending.length) {
-          var card = yxNode("div", "yx-card");
-          var head = yxNode("div", "yx-card-head");
-          var headCopy = yxNode("div", "yx-card-title");
-          headCopy.append(yxNode("h3", "", "待处理缺陷"), yxNode("small", "", "来自缺陷通知的最新检查 · 共 " + pending.length + " 条"));
-          head.append(headCopy, yxButton("查看全部", "", function () { setTab("defects"); }));
-          card.append(head);
-          // 直接复用工作项页的方格卡片（状态下拉、负责人、标签与草稿/处理按钮），两页观感一致。
-          card.append(defectTable(pending.slice(0, YX_PREVIEW_LIMIT)));
-          section.append(card);
-        }
-
-        var flowCard = yxNode("div", "yx-card");
-        var flowHead = yxNode("div", "yx-card-head");
-        var flowCopy = yxNode("div", "yx-card-title");
-        flowCopy.append(yxNode("h3", "", "流程编排"), yxNode("small", "", state.flows.items.length ? "旧版画布 " + state.flows.items.length + " 条（只读） · 规则 " + policiesEnabled + " 条已启用" : "在编排页配置处理规则"));
-        flowHead.append(flowCopy, yxButton("管理规则", "primary", function () { setTab("flows"); }));
-        flowCard.append(flowHead);
-        if (!state.flows.items.length) flowCard.append(empty("没有旧版画布编排", "在「编排」页用规则驱动缺陷自动处理。"));
-        else flowCard.append(flowGrid(state.flows.items.slice(0, YX_PREVIEW_LIMIT)));
-        section.append(flowCard);
-        main.append(section);
       }
-
-      // 概览里的编排卡片：启用状态着左轨，最近一次运行结果作徽章；点击直接打开该编排的画布。
-      function flowGrid(items) {
-        var wrap = yxNode("div", "yx-record-list yx-tile-grid");
-        items.forEach(function (flow) {
-          var lastRun = flow.runs && flow.runs[0];
-          var runKind = !lastRun ? "" : lastRun.status === "成功" ? "ok" : lastRun.status === "失败" ? "fail" : "run";
-          var card = yxNode("article", "yx-record yx-record-clickable yx-tile-card" + (flow.on ? " tone-ok" : ""));
-          function openFlow() {
-            var index = state.flows.items.indexOf(flow);
-            if (index >= 0) { state.flows.active = index; state.flows.sel = ""; state.flows.selEdge = -1; }
-            state.flows.sub = "canvas";
-            setTab("flows");
-          }
-          card.addEventListener("click", function (event) {
-            if (event.target.closest("button")) return;
-            openFlow();
-          });
-          var head = yxNode("div", "yx-record-head");
-          head.append(yxNode("span", "yx-badge " + (flow.on ? "ok" : ""), flow.on ? "已启用" : "未启用"), yxNode("span", "yx-badge " + runKind, lastRun ? lastRun.status : "未运行过"));
-          var title = yxNode("button", "yx-link yx-record-title", flow.name || "未命名编排");
-          title.type = "button";
-          title.title = flow.name || "未命名编排";
-          title.addEventListener("click", openFlow);
-          var meta = yxNode("div", "yx-record-meta");
-          meta.append(yxNode("span", "", (flow.nodes || []).length + " 个节点"));
-          if (flow.trg) meta.append(yxNode("span", "", "触发：" + flow.trg));
-          if (flow.autoRun) meta.append(yxNode("span", "", "缺陷自动触发"));
-          var foot = yxNode("div", "yx-record-foot");
-          var when = yxNode("span", "yx-muted", lastRun ? "最近运行 " + shortDateTime(lastRun.startedAt) : "尚未运行");
-          if (lastRun) when.title = formatDate(lastRun.startedAt);
-          var actions = yxNode("div", "yx-actions");
-          actions.append(yxButton("打开", "", openFlow));
-          foot.append(when, actions);
-          card.append(head, title, meta, foot);
-          wrap.append(card);
-        });
-        return wrap;
+      function renderDashboard() {
+        mountYxReact(main, h(YxDashboardPage));
+        if (headSlot) {
+          var account = selectedAccount();
+          var project = selectedProject();
+          mountYxReact(headSlot, h(YxPageHead, {
+            title: "概览",
+            desc: account && project ? account.name + " · " + project.name : "配置账号与项目后，这里会聚合待办与各域状态。",
+            actions: [h(YxButton, { key: "refresh", text: "刷新", onClick: loadDashboard })]
+          }));
+        }
       }
 
       // —— 代码 Codeup：仓库列表 + 分支 / 合并请求 ————————————————————————————

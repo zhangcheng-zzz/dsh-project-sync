@@ -304,3 +304,12 @@ test("yunxiao settings page is a React YxOverviewPage", () => {
   assert.ok(!client.includes("function renderWorkspaceBinding(container, account)"));
   assert.ok(client.includes("unmountYxReact();"));
 });
+
+test("yunxiao dashboard page is a React YxDashboardPage", () => {
+  assert.ok(client.includes("function YxDashboardPage()"));
+  assert.ok(client.includes("function YxFlowGrid({ items })"));
+  assert.ok(client.includes("function YxFlowCard({ flow })"));
+  assert.ok(client.includes("mountYxReact(main, h(YxDashboardPage))"));
+  assert.ok(client.includes("h(DomChunk, { node: defectTable(pending.slice(0, YX_PREVIEW_LIMIT)) })"));
+  assert.ok(!client.includes("function flowGrid(items)"));
+});
