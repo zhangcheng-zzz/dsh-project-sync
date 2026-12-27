@@ -902,6 +902,9 @@ window.__ModuleLoader__.load({
       ".dps-dialog-body>.dps-btn{justify-self:start}",
       ".dps-dialog-close{position:absolute;top:12px;right:12px;z-index:2;background:var(--dps-panel)}",
       ".dps-dialog-body>h3{margin:0;padding-right:28px;font-size:15px;font-weight:650}",
+      // React 内容先渲染在 display:contents 的子 root host 里；补上原来 body 直接子选择器的等价样式。
+      ".dps-react-in-drawer>h3{margin:0;padding-right:28px;font-size:15px;font-weight:650}",
+      ".dps-react-in-drawer>.dps-btn{justify-self:start}",
       ".dps-dialog-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}",
       ".dps-dialog-actions .dps-spacer{flex:1}",
       // 侧边面板：贴右、全高；遮罩极淡且不拦截点击 → 列表保持可见可点，点另一行直接切换详情
@@ -1353,6 +1356,19 @@ window.__ModuleLoader__.load({
         "aria-hidden": "true",
         dangerouslySetInnerHTML: { __html: ICONS[name] || ICONS.file }
       });
+    }
+
+    // 把仍由命令式构建的 DOM 节点嵌进 React 树；display:contents 不改变布局。
+    function DomChunk({ node }) {
+      const ref = React.useRef(null);
+      React.useEffect(() => {
+        const host = ref.current;
+        if (!host) return undefined;
+        host.textContent = "";
+        if (node) host.append(node);
+        return () => { if (node && node.parentNode === host) host.removeChild(node); };
+      }, [node]);
+      return h("span", { ref, style: { display: "contents" } });
     }
     function btn(text, className, handler, iconName, trailIconName) {
       const b = el("button", "dps-btn" + (className ? " " + className : ""));
@@ -3875,117 +3891,139 @@ window.__ModuleLoader__.load({
             : { label: "审核", icon: "review", onClick: startReview });
           more.push({ label: "重开", onClick: reopen });
         }
-        // 详情里的紧凑可点行：左侧片段 + 右侧附属信息，替代一列撑满的大按钮
-        const linkRow = (lead, trail, onClick) => {
-          const b = el("button", "dps-krow");
-          b.type = "button";
-          lead.forEach((x) => b.append(x));
-          b.append(el("span", "dps-spacer"));
-          trail.forEach((x) => b.append(x));
-          b.addEventListener("click", onClick);
-          return b;
-        };
-        openDrawer((d) => {
-          state.panelTaskId = task.id;
-          d.append(el("h3", "", `${task.code} · ${task.title}`));
-          const meta = el("div", "dps-meta-line");
-          meta.append(taskStatusBadge(task));
-          if (isParent) meta.append(el("span", "dps-muted", `平均推进 ${sum.progress}% · ${sum.done}/${sum.total} 已完成`));
-          else {
-            const ownProgress = task.status === "done" ? 100 : Math.max(0, Math.min(100, Math.round(Number(task.progress) || 0)));
-            meta.append(el("span", "dps-muted", "推进 " + ownProgress + "%"));
-          }
-          if (parent) meta.append(el("span", "dps-muted", `所属主任务 ${parent.code} · ${parent.title}`));
-          if ((task.blockedBy || []).length) meta.append(badge("被阻塞：" + task.blockedBy.join("、"), "blocked"));
-          d.append(meta);
-          if (banner) {
-            const box = el("div", "dps-task-next" + (banner.tone ? " " + banner.tone : ""));
-            const ico = el("span", "dps-task-next-ico");
-            ico.append(icon(banner.icon || "help"));
-            box.append(ico, el("div", "dps-task-next-copy", banner.title));
-            d.append(box);
-          }
-          if (latest) {
-            const card = renderTaskResultCard(task, latest);
-            if (card) d.append(card);
-          }
-          if (task.detail) {
-            if (latest) {
-              const details = el("details", "dps-details");
-              details.append(el("summary", "", "任务说明"));
-              const detailBox = el("div", "dps-handoff");
-              detailBox.style.marginTop = "6px";
-              detailBox.append(el("div", "dps-handoff-body", task.detail));
-              details.append(detailBox);
-              d.append(details);
-            } else {
-              const detailBox = el("div", "dps-handoff");
-              detailBox.append(el("div", "dps-handoff-body", task.detail));
-              d.append(detailBox);
-            }
-          }
-          const oldHandoffs = (task.handoffs || []).slice(0, -1).reverse();
-          if (oldHandoffs.length) {
-            const details = el("details", "dps-details");
-            details.append(el("summary", "", `历史交接（${oldHandoffs.length}）`));
-            oldHandoffs.forEach((hnd) => {
-              const box = el("div", "dps-handoff");
-              box.style.marginTop = "6px";
-              box.append(el("div", "dps-handoff-head", fmtTime(hnd.at) + " · " + (hnd.device || "")), el("div", "dps-handoff-body", hnd.content));
-              const reps = (task.responses || []).filter((r) => r.handoffAt === hnd.at);
-              if (reps.length) box.append(el("div", "dps-muted", "我的回答：" + reps.map((r) => (r.kind === "choice" ? "选择：" : "补充：") + String(r.answer || "").slice(0, 200)).join("；")));
-              details.append(box);
-            });
-            d.append(details);
-          }
-          if (sessions.length) {
-            d.append(el("div", "dps-sub", "执行会话"));
-            sessions.forEach((s) => d.append(linkRow(
-              [icon("messages"), el("span", "", s.title)],
-              [el("span", "dps-code", s.sessionId.slice(0, 16) + "…")],
-              () => { closeDrawer(); openHostSession(s.sessionId, {}, () => toast("无法自动打开，请在左侧工作区列表点击该会话", true)); }
-            )));
-          }
-          if (reviews.length) {
-            d.append(el("div", "dps-sub", "审核记录"));
-            reviews.forEach((rv) => d.append(linkRow(
-              [el("span", "dps-code", rv.code), el("span", "", `${L.reviewType[rv.type] || rv.type}`)],
-              [badge(rv.stale ? "已过期" : (L.review[rv.status] || rv.status), rv.stale ? "stale" : rv.status)],
-              () => openReviewDetail(rv)
-            )));
-          }
-          if (isParent) {
-            d.append(el("div", "dps-sub", `子任务（${kids.length}）· 平均推进 ${sum.progress}%`));
-            kids.forEach((c) => {
-              const dep = (c.dependsOn || []).map((id) => (B().tasks.find((x) => x.id === id) || {}).code).filter(Boolean);
-              const childProgress = c.status === "done" ? 100 : Math.max(0, Math.min(100, Math.round(Number(c.progress) || 0)));
-              d.append(linkRow(
-                [el("span", "dps-code", c.code), el("span", "dps-st-kid-title", c.title + (dep.length ? "（依赖 " + dep.join("、") + "）" : ""))],
-                [taskStatusBadge(c), el("span", "dps-muted", childProgress + "%")],
-                () => openTaskDrawerV5(c.id)
-              ));
-            });
-          }
-          // 底部固定操作栏：没有可放的操作时不渲染空栏
-          const actions = el("div", "dps-dialog-actions dps-dialog-foot");
-          if (isParent) {
-            actions.append(btn("展开子任务", "ai", () => {
-              closeDrawer();
-              state.taskOpen.add(task.id);
-              state.subtaskFilters[task.id] = state.subtaskFilters[task.id] || "all";
-              renderAll();
-              const tab = mainEl.querySelector(`[data-subtask-toggle="${task.id}"]`);
-              const item = mainEl.querySelector(`.dps-st-item[data-task="${task.id}"]`);
-              if (tab) tab.focus({ preventScroll: true });
-              if (item && typeof item.scrollIntoView === "function") item.scrollIntoView({ block: "nearest", behavior: "smooth" });
-            }, "layers"));
-          } else {
-            if (mainBtn) actions.append(mainBtn);
-            if (more.length) actions.append(rowMenuBtn(more, "更多操作"));
-          }
-          if (actions.childNodes.length) d.append(actions);
-        }, false, restore, { side: true });
+        state.panelTaskId = task.id;
+        openDrawer(
+          (body) => mountDrawerReact(body, h(TaskDrawerBody, {
+            task, kids, isParent, sum, parent, reviews, activeReview, sessions, latest, banner, mainBtn, more
+          })),
+          false, restore, { side: true }
+        );
       }
+      function TaskStatusBadge({ task }) {
+        const st = taskDisplayStatus(task);
+        return h("span", { className: "dps-badge " + (st.key || ""), title: st.title || undefined }, st.label);
+      }
+      function TaskDrawerBody(props) {
+        const { task, kids, isParent, sum, parent, reviews, sessions, latest, banner, mainBtn, more } = props;
+        const ownProgress = task.status === "done" ? 100 : Math.max(0, Math.min(100, Math.round(Number(task.progress) || 0)));
+        const oldHandoffs = (task.handoffs || []).slice(0, -1).reverse();
+        const resultCard = latest ? renderTaskResultCard(task, latest) : null;
+        const expandSubtasks = () => {
+          closeDrawer();
+          state.taskOpen.add(task.id);
+          state.subtaskFilters[task.id] = state.subtaskFilters[task.id] || "all";
+          renderAll();
+          const tab = mainEl.querySelector(`[data-subtask-toggle="${task.id}"]`);
+          const item = mainEl.querySelector(`.dps-st-item[data-task="${task.id}"]`);
+          if (tab) tab.focus({ preventScroll: true });
+          if (item && typeof item.scrollIntoView === "function") item.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        };
+        const out = [];
+        out.push(h("h3", { key: "title" }, `${task.code} · ${task.title}`));
+        out.push(h("div", { key: "meta", className: "dps-meta-line" },
+          h(TaskStatusBadge, { task }),
+          isParent
+            ? h("span", { className: "dps-muted" }, `平均推进 ${sum.progress}% · ${sum.done}/${sum.total} 已完成`)
+            : h("span", { className: "dps-muted" }, "推进 " + ownProgress + "%"),
+          parent ? h("span", { className: "dps-muted" }, `所属主任务 ${parent.code} · ${parent.title}`) : null,
+          (task.blockedBy || []).length
+            ? h("span", { className: "dps-badge blocked" }, "被阻塞：" + task.blockedBy.join("、"))
+            : null
+        ));
+        if (banner) {
+          out.push(h("div", { key: "banner", className: "dps-task-next" + (banner.tone ? " " + banner.tone : "") },
+            h("span", { className: "dps-task-next-ico" }, iconElement(banner.icon || "help")),
+            h("div", { className: "dps-task-next-copy" }, banner.title)
+          ));
+        }
+        if (resultCard) out.push(h(DomChunk, { key: "result", node: resultCard }));
+        if (task.detail) {
+          if (latest) {
+            out.push(h("details", { key: "detail", className: "dps-details" },
+              h("summary", null, "任务说明"),
+              h("div", { className: "dps-handoff", style: { marginTop: "6px" } },
+                h("div", { className: "dps-handoff-body" }, task.detail))
+            ));
+          } else {
+            out.push(h("div", { key: "detail", className: "dps-handoff" },
+              h("div", { className: "dps-handoff-body" }, task.detail)));
+          }
+        }
+        if (oldHandoffs.length) {
+          out.push(h("details", { key: "history", className: "dps-details" },
+            h("summary", null, `历史交接（${oldHandoffs.length}）`),
+            oldHandoffs.map((hnd, index) => {
+              const reps = (task.responses || []).filter((r) => r.handoffAt === hnd.at);
+              return h("div", { key: index, className: "dps-handoff", style: { marginTop: "6px" } },
+                h("div", { className: "dps-handoff-head" }, fmtTime(hnd.at) + " · " + (hnd.device || "")),
+                h("div", { className: "dps-handoff-body" }, hnd.content),
+                reps.length ? h("div", { className: "dps-muted" },
+                  "我的回答：" + reps.map((r) => (r.kind === "choice" ? "选择：" : "补充：") + String(r.answer || "").slice(0, 200)).join("；")) : null
+              );
+            })
+          ));
+        }
+        if (sessions.length) {
+          out.push(h("div", { key: "sessions-head", className: "dps-sub" }, "执行会话"));
+          sessions.forEach((s) => out.push(h("button", {
+            key: "session-" + s.sessionId, type: "button", className: "dps-krow",
+            onClick: () => {
+              closeDrawer();
+              openHostSession(s.sessionId, {}, () => toast("无法自动打开，请在左侧工作区列表点击该会话", true));
+            }
+          },
+            iconElement("messages"),
+            h("span", null, s.title),
+            h("span", { className: "dps-spacer" }),
+            h("span", { className: "dps-code" }, s.sessionId.slice(0, 16) + "…")
+          )));
+        }
+        if (reviews.length) {
+          out.push(h("div", { key: "reviews-head", className: "dps-sub" }, "审核记录"));
+          reviews.forEach((rv) => out.push(h("button", {
+            key: "review-" + rv.id, type: "button", className: "dps-krow",
+            onClick: () => openReviewDetail(rv)
+          },
+            h("span", { className: "dps-code" }, rv.code),
+            h("span", null, `${L.reviewType[rv.type] || rv.type}`),
+            h("span", { className: "dps-spacer" }),
+            h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) }, rv.stale ? "已过期" : (L.review[rv.status] || rv.status))
+          )));
+        }
+        if (isParent) {
+          out.push(h("div", { key: "kids-head", className: "dps-sub" }, `子任务（${kids.length}）· 平均推进 ${sum.progress}%`));
+          kids.forEach((c) => {
+            const dep = (c.dependsOn || []).map((id) => (B().tasks.find((x) => x.id === id) || {}).code).filter(Boolean);
+            const childProgress = c.status === "done" ? 100 : Math.max(0, Math.min(100, Math.round(Number(c.progress) || 0)));
+            out.push(h("button", {
+              key: "kid-" + c.id, type: "button", className: "dps-krow",
+              onClick: () => openTaskDrawerV5(c.id)
+            },
+              h("span", { className: "dps-code" }, c.code),
+              h("span", { className: "dps-st-kid-title" }, c.title + (dep.length ? "（依赖 " + dep.join("、") + "）" : "")),
+              h("span", { className: "dps-spacer" }),
+              h(TaskStatusBadge, { task: c }),
+              h("span", { className: "dps-muted" }, childProgress + "%")
+            ));
+          });
+        }
+        if (isParent) {
+          out.push(h("div", { key: "actions", className: "dps-dialog-actions dps-dialog-foot" },
+            h("button", { type: "button", className: "dps-btn ai", onClick: expandSubtasks },
+              iconElement("layers"), h("span", null, "展开子任务"))
+          ));
+        } else if (mainBtn || more.length) {
+          out.push(h("div", { key: "actions", className: "dps-dialog-actions dps-dialog-foot" },
+            mainBtn ? h(DomChunk, { key: "main", node: mainBtn }) : null,
+            more.length ? h("button", {
+              type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
+              onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, more); }
+            }, iconElement("more")) : null
+          ));
+        }
+        return h(React.Fragment, null, out);
+      }
+
       // 任务行操作：只把「下一步」做成按钮，其余收进 ⋯ 菜单
       function taskRowActions(task) {
         const acts = [];

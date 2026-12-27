@@ -153,3 +153,14 @@ test("el()/yxNode() text parameters go through trText and the dictionary covers 
   assert.ok(client.includes('"实现链路附卷": "Implementation appendix"'));
   assert.ok(client.includes('"云效账号": "Yunxiao accounts"'));
 });
+
+test("task detail drawer body is React while the result card stays in a DomChunk for now", () => {
+  assert.ok(client.includes("function TaskDrawerBody("));
+  assert.ok(client.includes("function TaskStatusBadge("));
+  assert.ok(client.includes("function DomChunk("));
+  assert.ok(client.includes("mountDrawerReact(body, h(TaskDrawerBody"));
+  assert.ok(client.includes("h(DomChunk, { key: \"result\", node: resultCard })"));
+  assert.ok(!client.includes("openDrawer((d) => {"));
+  assert.ok(client.includes(".dps-react-in-drawer>h3{margin:0;padding-right:28px;font-size:15px;font-weight:650}"));
+  assert.ok(client.includes(".dps-react-in-drawer>.dps-btn{justify-self:start}"));
+});
