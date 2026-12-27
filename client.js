@@ -8647,6 +8647,8 @@ window.__ModuleLoader__.load({
       const headingId = "yx-dialog-title-" + (++yxDialogSeq);
       let boxEl = null;
       let dialogRoot = null;
+      let bodyRoot = null;
+      let footRoot = null;
       let closed = false;
       const closeDialog = () => {
         if (closed) return;
@@ -8655,9 +8657,11 @@ window.__ModuleLoader__.load({
         overlay.remove();
         const index = yxHost.stack.indexOf(overlay);
         if (index >= 0) yxHost.stack.splice(index, 1);
-        const rootToUnmount = dialogRoot;
-        dialogRoot = null;
-        if (rootToUnmount) Promise.resolve().then(() => { try { rootToUnmount.unmount(); } catch (error) { /* 已卸载 */ } });
+        const rootsToUnmount = [bodyRoot, footRoot, dialogRoot].filter(Boolean);
+        bodyRoot = null; footRoot = null; dialogRoot = null;
+        Promise.resolve().then(() => {
+          for (const root of rootsToUnmount) { try { root.unmount(); } catch (error) { /* 已卸载 */ } }
+        });
       };
       const onKeyDown = (event) => {
         if (event.key !== "Escape" || yxHost.stack[yxHost.stack.length - 1] !== overlay) return;
@@ -8677,7 +8681,20 @@ window.__ModuleLoader__.load({
       return {
         overlay, body, foot, close: closeDialog,
         // box 是 React 提交后才产生的 .dps-dialog 节点：调用方（如策略保存后的 isConnected 检查）在挂载后读取。
-        get box() { return boxEl; }
+        get box() { return boxEl; },
+        // React 正文 / 页脚：在 body / foot 节点上各挂一个 root，随弹窗关闭统一卸载（延后一个宏任务，与原 dialogRoot 一致）。
+        renderBody(element) {
+          if (closed) return;
+          if (bodyRoot) { try { bodyRoot.unmount(); } catch (error) { /* 已卸载 */ } }
+          bodyRoot = ReactDomClient.createRoot(body);
+          bodyRoot.render(element);
+        },
+        renderFoot(element) {
+          if (closed) return;
+          if (footRoot) { try { footRoot.unmount(); } catch (error) { /* 已卸载 */ } }
+          footRoot = ReactDomClient.createRoot(foot);
+          footRoot.render(element);
+        }
       };
     }
     // 关闭所有右侧详情面板（打开另一条详情前调用，避免面板层层叠放）
@@ -8697,18 +8714,29 @@ window.__ModuleLoader__.load({
         if (close) close.click();
       });
     }
-    // 确认弹窗（替代浏览器原生确认框）：取消在左、主操作在右；onOk 可返回 Promise，失败以 toast 报错
+    // 确认弹窗的操作栏（React）：取消在左、主操作在右；onOk 可返回 Promise，失败以 toast 报错，期间确认按钮 disabled。
+    function YxConfirmActions({ okLabel, danger, onOk, onCancel }) {
+      const [busy, setBusy] = React.useState(false);
+      const confirm = () => {
+        if (busy) return;
+        setBusy(true);
+        Promise.resolve().then(onOk)
+          .catch(function (error) { yxToast(error instanceof Error ? error.message : String(error), true); })
+          .finally(function () { setBusy(false); });
+      };
+      return h(React.Fragment, null,
+        h("button", { type: "button", className: "dps-btn", onClick: onCancel }, h("span", null, trText("取消"))),
+        h("button", {
+          type: "button", className: "dps-btn " + (danger ? "danger-solid" : "primary"), disabled: busy, onClick: confirm
+        }, h("span", null, trText(okLabel || "确认")))
+      );
+    }
+    // 确认弹窗（替代浏览器原生确认框）：正文与操作栏由 React 渲染
     function yxConfirm(message, onOk, opts) {
       opts = opts || {};
       const dialog = yxModal(opts.title || "请确认", false);
-      dialog.body.append(el("p", "yx-confirm-text", message));
-      const ok = btn(opts.okLabel || "确认", opts.danger ? "danger-solid" : "primary", () => {
-        ok.disabled = true;
-        Promise.resolve().then(onOk)
-          .catch((error) => yxToast(error instanceof Error ? error.message : String(error), true))
-          .finally(() => { ok.disabled = false; });
-      });
-      dialog.foot.append(btn("取消", "", dialog.close), ok);
+      dialog.renderBody(h("p", { className: "yx-confirm-text" }, trText(String(message == null ? "" : message))));
+      dialog.renderFoot(h(YxConfirmActions, { okLabel: opts.okLabel || "确认", danger: Boolean(opts.danger), onOk, onCancel: dialog.close }));
       return dialog;
     }
 
@@ -10443,41 +10471,71 @@ window.__ModuleLoader__.load({
         }).catch(function (error) { yxToast(error.message, true); }).finally(function () { setBusy(main, false); });
       }
 
-      function openPipeline(item) {
-        var dialog = yxModal("流水线详情", true); dialog.body.append(empty("正在读取", item.name));
-        Promise.all([
-          yxRpc("pipeline.get", rpcArgs({ pipelineId: item.id })),
-          yxRpc("pipeline.runs", rpcArgs({ pipelineId: item.id, page: 1, pageSize: 10 }))
-        ]).then(function (values) { renderPipelineDetail(dialog, values[0], values[1]); })
-          .catch(function (error) { dialog.body.textContent = ""; dialog.body.append(empty("读取失败", error.message)); });
-      }
-
-      function renderPipelineDetail(dialog, detail, runs) {
-        dialog.body.textContent = "";
-        var p = detail.pipeline;
-        var heading = yxNode("div", "yx-title"); var copy = yxNode("div"); copy.append(yxNode("h2", "", p.name), yxNode("p", "", "ID " + p.id + (detail.envName ? " · " + detail.envName : "")));
-        heading.append(copy, yxButton("运行流水线", "primary", function () { openRunPipeline(p); })); dialog.body.append(heading);
-        if (detail.sources && detail.sources.length) {
-          dialog.body.append(yxNode("h3", "", "代码源"));
-          var sources = yxNode("div", "yx-meta"); detail.sources.forEach(function (source) { var box = yxNode("div"); box.append(yxNode("small", "", source.type || "代码源"), yxNode("strong", "", source.name), yxNode("div", "yx-muted", source.defaultBranch || source.repo || "-")); sources.append(box); }); dialog.body.append(sources);
-        }
-        dialog.body.append(yxNode("h3", "", "最近运行"));
-        if (!runs.items || !runs.items.length) dialog.body.append(empty("暂无运行记录", ""));
-        else {
-          var runList = yxNode("div", "yx-record-list");
-          runs.items.forEach(function (run) {
-            var card = yxNode("article", "yx-record");
-            var head = yxNode("div", "yx-record-head");
-            head.append(yxNode("strong", "", "运行 #" + run.pipelineRunId), yxNode("span", "yx-badge " + statusClass(run.status), run.status || "-"));
-            var meta = yxNode("div", "yx-record-meta");
-            meta.append(yxNode("span", "", "开始 " + formatDate(run.startTime)), yxNode("span", "", "结束 " + formatDate(run.endTime)));
-            var foot = yxNode("div", "yx-record-foot");
-            foot.append(yxNode("span", "yx-muted", triggerLabel(run.triggerMode)), yxButton("查看运行", "", function () { openPipelineRun(p, run); }));
-            card.append(head, meta, foot); runList.append(card);
+      // 流水线详情正文（React）：自己拉取 pipeline.get + pipeline.runs，三态（读取中 / 失败 / 数据）由 state 表达。
+      function YxPipelineDetailBody({ pipelineId, pipelineName }) {
+        const [detail, setDetail] = React.useState(null);
+        const [runs, setRuns] = React.useState(null);
+        const [error, setError] = React.useState("");
+        React.useEffect(function () {
+          let alive = true;
+          Promise.all([
+            yxRpc("pipeline.get", rpcArgs({ pipelineId: pipelineId })),
+            yxRpc("pipeline.runs", rpcArgs({ pipelineId: pipelineId, page: 1, pageSize: 10 }))
+          ]).then(function (values) {
+            if (!alive) return;
+            setDetail(values[0]);
+            setRuns(values[1] || {});
+          }).catch(function (err) {
+            if (alive) setError(err && err.message ? err.message : String(err));
           });
-          dialog.body.append(runList);
-        }
-        dialog.foot.textContent = ""; dialog.foot.append(yxButton("关闭", "", dialog.close));
+          return function () { alive = false; };
+        }, [pipelineId]);
+        if (error) return h(YxEmpty, { title: "读取失败", detail: error });
+        if (!detail) return h(YxEmpty, { title: "正在读取", detail: pipelineName });
+        const p = detail.pipeline || {};
+        const items = (runs && runs.items) || [];
+        return h(React.Fragment, null,
+          h("div", { className: "yx-title" },
+            h("div", null,
+              h("h2", null, trText(p.name)),
+              h("p", null, trText("ID " + p.id + (detail.envName ? " · " + detail.envName : "")))
+            ),
+            h(YxButton, { text: "运行流水线", cls: "primary", onClick: function () { openRunPipeline(p); } })
+          ),
+          detail.sources && detail.sources.length ? h(React.Fragment, null,
+            h("h3", null, trText("代码源")),
+            h("div", { className: "yx-meta" }, detail.sources.map(function (source, index) {
+              return h("div", { key: index },
+                h("small", null, trText(source.type || "代码源")),
+                h("strong", null, trText(source.name)),
+                h("div", { className: "dps-muted" }, trText(source.defaultBranch || source.repo || "-"))
+              );
+            }))
+          ) : null,
+          h("h3", null, trText("最近运行")),
+          items.length ? h("div", { className: "yx-record-list" }, items.map(function (run, index) {
+            return h("article", { key: index, className: "yx-record" },
+              h("div", { className: "yx-record-head" },
+                h("strong", null, trText("运行 #" + run.pipelineRunId)),
+                h("span", { className: "dps-badge " + statusClass(run.status) }, trText(run.status || "-"))
+              ),
+              h("div", { className: "yx-record-meta" },
+                h("span", null, trText("开始 " + formatDate(run.startTime))),
+                h("span", null, trText("结束 " + formatDate(run.endTime)))
+              ),
+              h("div", { className: "yx-record-foot" },
+                h("span", { className: "dps-muted" }, trText(triggerLabel(run.triggerMode))),
+                h(YxButton, { text: "查看运行", onClick: function () { openPipelineRun(p, run); } })
+              )
+            );
+          })) : h(YxEmpty, { title: "暂无运行记录", detail: "" })
+        );
+      }
+      function openPipeline(item) {
+        const dialog = yxModal("流水线详情", true);
+        dialog.renderBody(h(YxPipelineDetailBody, { pipelineId: item.id, pipelineName: item.name }));
+        dialog.renderFoot(h(YxButton, { text: "关闭", onClick: dialog.close }));
+        return dialog;
       }
 
       // 运行弹窗立即渲染：先给出备注与“确认运行”，分支读取成功后补充代码源控件，
@@ -10566,31 +10624,78 @@ window.__ModuleLoader__.load({
         });
       }
 
-      function openPipelineRun(pipeline, run) {
-        var dialog = yxModal("运行 #" + run.pipelineRunId, true); dialog.body.append(empty("正在读取运行详情", pipeline.name));
-        yxRpc("pipeline.run.get", rpcArgs({ pipelineId: pipeline.id, pipelineRunId: run.pipelineRunId })).then(function (detail) {
-          dialog.body.textContent = "";
-          var title = yxNode("div", "yx-detail-title"); title.append(yxNode("span", "yx-badge " + statusClass(detail.status), detail.status || "未知"), yxNode("h2", "", pipeline.name + " · #" + detail.pipelineRunId)); dialog.body.append(title);
-          var meta = yxNode("div", "yx-meta"); [["开始", formatDate(detail.startTime)], ["结束", formatDate(detail.endTime)], ["触发方式", triggerLabel(detail.triggerMode)]].forEach(function (pair) { var box = yxNode("div"); box.append(yxNode("small", "", pair[0]), yxNode("span", "", pair[1])); meta.append(box); }); dialog.body.append(meta);
-          dialog.body.append(yxNode("h3", "", "阶段与任务"));
-          var stages = flattenStages(detail.stages || []);
-          if (!stages.length) dialog.body.append(empty("未返回阶段信息", ""));
-          stages.forEach(function (stage) {
-            var row = yxNode("div", "yx-stage"); row.append(yxNode("span", "yx-dot " + String(stage.status || "").toUpperCase()), yxNode("span", "", (stage.level ? "  ".repeat(stage.level) : "") + (stage.name || "未命名任务")));
-            var action = yxNode("div", "yx-actions"); action.append(yxNode("span", "yx-badge " + statusClass(stage.status), stage.status || "-"));
-            if (stage.jobId) action.append(yxButton("日志", "", function () { openJobLog(pipeline.id, detail.pipelineRunId, stage.jobId, stage.name); })); row.append(action); dialog.body.append(row);
+      // 运行详情正文（React）：pipeline.run.get 的三态由 state 表达；阶段里「日志」按钮打开 openJobLog。
+      function YxPipelineRunBody({ pipelineId, pipelineName, runId }) {
+        const [detail, setDetail] = React.useState(null);
+        const [error, setError] = React.useState("");
+        React.useEffect(function () {
+          let alive = true;
+          yxRpc("pipeline.run.get", rpcArgs({ pipelineId: pipelineId, pipelineRunId: runId })).then(function (value) {
+            if (alive) setDetail(value);
+          }).catch(function (err) {
+            if (alive) setError(err && err.message ? err.message : String(err));
           });
-          if (detail.globalParams && detail.globalParams.length) {
-            dialog.body.append(yxNode("h3", "", "运行参数")); var pre = yxNode("pre", "yx-log", JSON.stringify(detail.globalParams, null, 2)); dialog.body.append(pre);
-          }
-          dialog.foot.textContent = ""; dialog.foot.append(yxButton("关闭", "", dialog.close));
-        }).catch(function (error) { dialog.body.textContent = ""; dialog.body.append(empty("读取失败", error.message)); });
+          return function () { alive = false; };
+        }, [pipelineId, runId]);
+        if (error) return h(YxEmpty, { title: "读取失败", detail: error });
+        if (!detail) return h(YxEmpty, { title: "正在读取运行详情", detail: pipelineName });
+        const stages = flattenStages(detail.stages || []);
+        return h(React.Fragment, null,
+          h("div", { className: "yx-detail-title" },
+            h("span", { className: "dps-badge " + statusClass(detail.status) }, trText(detail.status || "未知")),
+            h("h2", null, trText(pipelineName + " · #" + detail.pipelineRunId))
+          ),
+          h("div", { className: "yx-meta" },
+            [["开始", formatDate(detail.startTime)], ["结束", formatDate(detail.endTime)], ["触发方式", triggerLabel(detail.triggerMode)]].map(function (pair, index) {
+              return h("div", { key: index },
+                h("small", null, trText(pair[0])),
+                h("span", null, trText(pair[1]))
+              );
+            })
+          ),
+          h("h3", null, trText("阶段与任务")),
+          stages.length ? stages.map(function (stage, index) {
+            return h("div", { key: index, className: "yx-stage" },
+              h("span", { className: "yx-dot " + String(stage.status || "").toUpperCase() },
+                trText((stage.level ? "  ".repeat(stage.level) : "") + (stage.name || "未命名任务"))),
+              h("div", { className: "yx-actions" },
+                h("span", { className: "dps-badge " + statusClass(stage.status) }, trText(stage.status || "-")),
+                stage.jobId ? h(YxButton, { text: "日志", onClick: function () { openJobLog(pipelineId, detail.pipelineRunId, stage.jobId, stage.name); } }) : null
+              )
+            );
+          }) : h(YxEmpty, { title: "未返回阶段信息", detail: "" }),
+          detail.globalParams && detail.globalParams.length ? h(React.Fragment, null,
+            h("h3", null, trText("运行参数")),
+            h("pre", { className: "yx-log" }, trText(JSON.stringify(detail.globalParams, null, 2)))
+          ) : null
+        );
+      }
+      function openPipelineRun(pipeline, run) {
+        const dialog = yxModal("运行 #" + run.pipelineRunId, true);
+        dialog.renderBody(h(YxPipelineRunBody, { pipelineId: pipeline.id, pipelineName: pipeline.name, runId: run.pipelineRunId }));
+        dialog.renderFoot(h(YxButton, { text: "关闭", onClick: dialog.close }));
+        return dialog;
       }
 
+      // 任务日志正文（React）：初始「正在读取…」，成功后显示日志内容，失败显示错误消息。
+      function YxJobLogBody({ pipelineId, runId, jobId }) {
+        const [state, setState] = React.useState(null);
+        React.useEffect(function () {
+          let alive = true;
+          yxRpc("pipeline.log", rpcArgs({ pipelineId: pipelineId, pipelineRunId: runId, jobId: jobId })).then(function (value) {
+            if (alive) setState({ text: (value && value.content) || "日志为空" });
+          }).catch(function (error) {
+            if (alive) setState({ text: error && error.message ? error.message : String(error) });
+          });
+          return function () { alive = false; };
+        }, [pipelineId, runId, jobId]);
+        return h("pre", { className: "yx-log" }, state ? state.text : trText("正在读取…"));
+      }
       function openJobLog(pipelineId, runId, jobId, title) {
-        var dialog = yxModal((title || "任务") + " · 日志", true); var pre = yxNode("pre", "yx-log", "正在读取…"); dialog.body.append(pre);
-        yxRpc("pipeline.log", rpcArgs({ pipelineId: pipelineId, pipelineRunId: runId, jobId: jobId })).then(function (value) { pre.textContent = value.content || "日志为空"; }).catch(function (error) { pre.textContent = error.message; });
-        dialog.foot.append(yxButton("关闭", "", dialog.close));
+        const dialog = yxModal((title || "任务") + " · 日志", true);
+        dialog.renderBody(h(YxJobLogBody, { pipelineId: pipelineId, runId: runId, jobId: jobId }));
+        dialog.renderFoot(h(YxButton, { text: "关闭", onClick: dialog.close }));
+        return dialog;
       }
 
       function triggerLabel(mode) {

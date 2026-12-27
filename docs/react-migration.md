@@ -67,6 +67,13 @@
 `syncYxSide()`（未读角标 / 页签 / 账号名变化）单独重挂云效侧栏时先 `pageReactRoots.delete` 再 unmount 旧 root。`renderAll` 开头会把 `sideRoot` 置空。
 旧的 DOM 构建器 `rowMenuBtn` / `expandBtn` / `closeBtn` 已删除；云效遗留的页头抬升桥 `yxLiftPageHead` 与 `yxHost.pageHead` 已删除（云效页面全部用 `YxPageHead` 直接挂 `headSlot`）。
 
+### 云效弹窗（yxModal）正文
+
+- `yxModal` 保留既有同步 `dialog.body` / `dialog.foot` 命令式 API，同时新增 `dialog.renderBody(element)` / `dialog.renderFoot(element)`：
+  在 `body` / `foot` 节点上各挂一个 React root，随弹窗 `close()`（含 × / Esc / 遮罩 / `yxCloseAll`）延后一个宏任务统一卸载。
+- 已改为 React 正文 / 页脚：`yxConfirm`（`YxConfirmActions`；正文 `<p class="yx-confirm-text">`，操作栏 busy 时禁用确认按钮）、`openPipeline`（`YxPipelineDetailBody`：pipeline.get + pipeline.runs，三态、代码源、最近运行卡片、「运行流水线」/「查看运行」按钮）、`openPipelineRun`（`YxPipelineRunBody`：pipeline.run.get，三态、状态徽标 + 元信息 + 阶段与任务（日志按钮）+ 运行参数）、`openJobLog`（`YxJobLogBody`：pipeline.log，三态）。
+- 仍为命令式正文：`openRunPipeline`（运行流水线表单）、`openAccountForm`、缺陷详情、`openRepoDetail`、`openPolicyDrawer`、`testPolicyMatches`、`openRunDetail` 等；新写正文一律用 `dialog.renderBody` / `renderFoot`。
+
 ### i18n
 
 - `LOCALE_DICTS`：中英对照 1162 个 key（业务状态词、常用按钮、状态词表、辅助函数文案、云效/本地部署常见词……；第 47~48 轮批量补入 634 个中文原文→英文 key）。
@@ -94,6 +101,6 @@
 
 ## 后续优先级建议
 
-1. 把云效 `yxModal` 的正文内容（缺陷详情、流水线/运行详情、规则抽屉、账号表单、试运行匹配等）进一步迁为 React（外壳 `YxDialogShell` 已是 React，正文仍由调用方命令式填充）；
+1. 把云效 `yxModal` 剩余的手写正文（运行流水线表单、缺陷详情、代码库详情、规则编辑抽屉、试运行匹配、运行详情、账号表单）迁为 React；已迁：确认框、流水线详情、运行详情、任务日志；
 2. 随 `yxModal` 正文迁移逐块清理仍用于命令式区域的 `btn` / `el` / `yxNode` / `empty` / `personBadge` / `defectChip` 等 DOM 构建器；
 3. i18n 剩余 11 条静态拼接缺口与少量未包 `trText` 的显示位置；云效数据值（状态名、优先级值等）不在词典时仍显示中文。

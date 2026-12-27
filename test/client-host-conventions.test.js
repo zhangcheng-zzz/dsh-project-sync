@@ -515,3 +515,19 @@ test("i18n final batch covers policies, runs, code/tests/packages and rules", ()
   assert.ok(client.includes("Template: Style / missing field auto-fix"));
   assert.ok(client.includes('[/^活跃 (.+)$/, "Active $1"]'));
 });
+
+test("yunxiao confirm / pipeline / run / log dialogs render React bodies via renderBody/renderFoot", () => {
+  assert.ok(client.includes("renderBody(element) {"));
+  assert.ok(client.includes("renderFoot(element) {"));
+  assert.ok(client.includes("function YxConfirmActions({ okLabel, danger, onOk, onCancel })"));
+  assert.ok(client.includes("function YxPipelineDetailBody({ pipelineId, pipelineName })"));
+  assert.ok(client.includes("function YxPipelineRunBody({ pipelineId, pipelineName, runId })"));
+  assert.ok(client.includes("function YxJobLogBody({ pipelineId, runId, jobId })"));
+  assert.ok(client.includes('dialog.renderBody(h("p", { className: "yx-confirm-text" }, trText(String(message == null ? "" : message))));'));
+  assert.ok(client.includes('dialog.renderFoot(h(YxConfirmActions, { okLabel: opts.okLabel || "确认", danger: Boolean(opts.danger), onOk, onCancel: dialog.close }));'));
+  assert.ok(client.includes("dialog.renderBody(h(YxPipelineDetailBody, { pipelineId: item.id, pipelineName: item.name }));"));
+  assert.ok(client.includes("dialog.renderBody(h(YxPipelineRunBody, { pipelineId: pipeline.id, pipelineName: pipeline.name, runId: run.pipelineRunId }));"));
+  assert.ok(client.includes("dialog.renderBody(h(YxJobLogBody, { pipelineId: pipelineId, runId: runId, jobId: jobId }));"));
+  assert.ok(!client.includes("function renderPipelineDetail("));
+  assert.ok(!client.includes('dialog.body.append(empty("正在读取", item.name))'));
+});
