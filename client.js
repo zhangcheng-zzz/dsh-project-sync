@@ -9944,11 +9944,15 @@ window.__ModuleLoader__.load({
 
       function openDefect(item) {
         yxCloseSide();
-        var dialog = yxModal("缺陷详情", false, { side: true });
-        dialog.body.append(empty("正在读取", item.serialNumber || item.id));
+        const dialog = yxModal("缺陷详情", false, { side: true });
+        dialog.renderFoot(h(YxButton, { text: "关闭", onClick: dialog.close }));
+        dialog.renderBody(h(YxEmpty, { title: "正在读取", detail: item.serialNumber || item.id }));
         yxRpc("defect.get", rpcArgs({ defectId: item.id })).then(function (detail) {
-          renderDefectDetail(dialog, detail);
-        }).catch(function (error) { dialog.body.textContent = ""; dialog.body.append(empty("读取失败", error.message)); });
+          dialog.renderBody(h(YxDefectDetailBody, { detail: detail, dialog: dialog }));
+        }).catch(function (error) {
+          dialog.renderBody(h(YxEmpty, { title: "读取失败", detail: (error && error.message) || String(error) }));
+        });
+        return dialog;
       }
 
       // ---- 缺陷 → DSH 会话：复用项目工作台已注入的宿主客户端服务（uiWorkspace / sessions / conversation） ----
@@ -10116,62 +10120,36 @@ window.__ModuleLoader__.load({
         });
       }
 
-      function renderDefectDetail(dialog, detail) {
-        dialog.body.textContent = "";
-        var item = detail.defect;
-        var title = yxNode("div", "yx-detail-title");
-        title.append(yxNode("span", "yx-badge", item.serialNumber || "缺陷"), yxNode("h2", "", item.subject || "未命名缺陷"));
-        dialog.body.append(title);
-        var statusRow = yxNode("div", "yx-status-row");
-        var select = yxNode("select", "yx-select");
-        (detail.statuses || []).forEach(function (status) {
-          var option = yxNode("option", "", status.name); option.value = status.id; option.selected = status.id === item.statusId; select.append(option);
-        });
-        if (!detail.statuses || !detail.statuses.length) { var current = yxNode("option", "", item.statusName || "未知状态"); current.value = item.statusId || ""; select.append(current); select.disabled = true; }
-        applyDefectStatusTone(select, item.statusName);
-        select.addEventListener("change", function () {
-          var statusId = select.value;
-          if (!statusId || statusId === item.statusId) return;
-          var previousStatusId = item.statusId;
-          applyDefectStatusTone(select, selectedOptionText(select));
-          select.disabled = true;
-          yxRpc("defect.status.update", rpcArgs({ defectId: item.id, statusId: statusId })).then(function (updated) {
-            detail.defect = updated; item = updated;
-            applyDefectStatusTone(select, updated.statusName);
-            syncDetailActions();
-            var listed = state.defects.items.find(function (entry) { return entry.id === updated.id; });
-            if (listed) Object.assign(listed, updated);
-            yxToast("缺陷状态已更新");
-            reloadDefectsSoon();
-          }).catch(function (error) {
-            select.value = previousStatusId || "";
-            applyDefectStatusTone(select, item.statusName);
-            yxToast(error.message, true);
-          }).finally(function () {
-            select.disabled = !detail.statuses || !detail.statuses.length;
-          });
-        });
-        function fillDetailAssignee(assigneeSelect) {
-          var entries = state.defectMembers.slice();
-          if (item.assignedToId && !entries.some(function (entry) { return entry.id === item.assignedToId; })) {
-            entries.unshift({ id: item.assignedToId, name: item.assignedToName || item.assignedToId });
-          }
-          assigneeSelect.textContent = "";
-          if (!entries.length) {
-            var none = yxNode("option", "", "未分配");
-            none.value = "";
-            assigneeSelect.append(none);
-          } else {
-            entries.forEach(function (entry) { var option = yxNode("option", "", entry.name); option.value = entry.id; assigneeSelect.append(option); });
-          }
-          if (!item.assignedToId) {
-            var unassigned = yxNode("option", "", "未分配");
-            unassigned.value = "";
-            assigneeSelect.insertBefore(unassigned, assigneeSelect.firstChild);
-          }
-          assigneeSelect.value = item.assignedToId || "";
-        }
-        function loadDetailMembers(assigneeSelect) {
+      // 缺陷富文本（React）：沿用既有 renderRich（白名单清洗、图片预览/右键、附件直链刷新）；容器由 React 创建，内容仅由 renderRich 命令式写入。
+      function YxRich({ content, format, attachments, defectId }) {
+        const ref = React.useRef(null);
+        React.useEffect(function () {
+          if (!ref.current) return;
+          ref.current.textContent = "";
+          renderRich(ref.current, content || "", format || "RICHTEXT", attachments || [], defectId, callRpc);
+        }, [content, format, attachments, defectId]);
+        return h("div", { className: "yx-rich", ref: ref });
+      }
+
+      // 缺陷详情正文（React）：标题/状态/负责人/草稿·处理入口、元信息、富文本描述、附件缩略图与行、评论列表与发布框。
+      // 状态、负责人就地更新后 setDetailState 重绘；评论发布成功后重新 defect.get 整体刷新详情。
+      function YxDefectDetailBody({ detail, dialog }) {
+        const [detailState, setDetailState] = React.useState(detail);
+        const [statusTone, setStatusTone] = React.useState(detail.defect.statusName || "");
+        const [statusBusy, setStatusBusy] = React.useState(false);
+        const [assigneeBusy, setAssigneeBusy] = React.useState(false);
+        const [, setMembersVersion] = React.useState(0);
+        const [commentText, setCommentText] = React.useState("");
+        const [publishBusy, setPublishBusy] = React.useState(false);
+        const item = detailState.defect;
+        const statuses = detailState.statuses || [];
+        const statusOptions = statuses.length
+          ? statuses.map(function (status) { return { value: status.id, label: status.name }; })
+          : [{ value: item.statusId || "", label: item.statusName || "未知状态" }];
+        const hasStatusMatch = statusOptions.some(function (option) { return option.value === item.statusId; });
+        const statusValue = hasStatusMatch ? item.statusId : (statusOptions[0] ? statusOptions[0].value : "");
+        const statusKind = defectStatusKind(statusTone);
+        const loadDetailMembers = function () {
           if (state.defectMembersLoading) return;
           if (state.defectMembersScope === projectScope() && state.defectMembers.length) return;
           state.defectMembersLoading = true;
@@ -10179,173 +10157,186 @@ window.__ModuleLoader__.load({
             state.defectMembers = members || [];
             state.defectMembersScope = projectScope();
             mergeDefectOptions([], [], state.defectMembers);
-            fillDetailAssignee(assigneeSelect);
+            setMembersVersion(function (value) { return value + 1; });
           }).catch(function (error) { yxToast(error.message, true); }).finally(function () {
             state.defectMembersLoading = false;
           });
-        }
-        var assigneeSelect = yxNode("select", "yx-select");
-        assigneeSelect.setAttribute("aria-label", "修改 " + (item.serialNumber || "缺陷") + " 负责人");
-        fillDetailAssignee(assigneeSelect);
-        assigneeSelect.addEventListener("pointerdown", function () { loadDetailMembers(assigneeSelect); });
-        assigneeSelect.addEventListener("focus", function () { loadDetailMembers(assigneeSelect); });
-        assigneeSelect.addEventListener("change", function () {
-          var assignedToId = assigneeSelect.value;
+        };
+        const changeStatus = function (event) {
+          const statusId = event.target.value;
+          if (!statusId || statusId === item.statusId) return;
+          const chosen = statusOptions.find(function (option) { return option.value === statusId; });
+          setStatusTone(chosen ? trText(chosen.label) : "");
+          setStatusBusy(true);
+          yxRpc("defect.status.update", rpcArgs({ defectId: item.id, statusId: statusId })).then(function (updated) {
+            setDetailState(function (prev) { return Object.assign({}, prev, { defect: updated }); });
+            setStatusTone(updated.statusName || "");
+            const listed = state.defects.items.find(function (entry) { return entry.id === updated.id; });
+            if (listed) Object.assign(listed, updated);
+            yxToast("缺陷状态已更新");
+            reloadDefectsSoon();
+          }).catch(function (error) {
+            setStatusTone(item.statusName || "");
+            yxToast(error.message, true);
+          }).finally(function () {
+            setStatusBusy(false);
+          });
+        };
+        const changeAssignee = function (event) {
+          const assignedToId = event.target.value;
           if (!assignedToId || assignedToId === item.assignedToId || state.defectMembersLoading) return;
-          assigneeSelect.disabled = true;
+          setAssigneeBusy(true);
           yxRpc("defect.assignee.update", rpcArgs({ defectId: item.id, assignedToId: assignedToId })).then(function (updated) {
-            detail.defect = updated; item = updated;
+            setDetailState(function (prev) { return Object.assign({}, prev, { defect: updated }); });
             mergeDefectOptions([updated], []);
-            fillDetailAssignee(assigneeSelect);
-            syncMetaValues();
-            var listed = state.defects.items.find(function (entry) { return entry.id === updated.id; });
+            const listed = state.defects.items.find(function (entry) { return entry.id === updated.id; });
             if (listed) Object.assign(listed, updated);
             yxToast("负责人已更新为" + (updated.assignedToName || updated.assignedToId));
             reloadDefectsSoon();
           }).catch(function (error) {
-            fillDetailAssignee(assigneeSelect);
             yxToast(error.message, true);
-          }).finally(function () { assigneeSelect.disabled = false; });
-        });
-        // 详情行内直达处理：与列表一致，仅待确认/再次打开显示，随状态下拉修改同步显隐；
-        // 点击后关闭详情再执行，与原弹窗流程一致。
-        var detailActions = yxNode("div", "yx-actions yx-status-row-actions");
-        var detailDraft = yxButton("草稿", "ai", function () { dialog.close(); runHandleDefect(item, "draft"); });
-        var detailHandle = yxButton("处理", "ai", function () { dialog.close(); runHandleDefect(item, "immediate"); });
-        detailActions.append(detailDraft, detailHandle);
-        function syncDetailActions() {
-          var allowed = defectHandleAllowed(item.statusName);
-          detailDraft.classList.toggle("dps-hidden", !allowed);
-          detailHandle.classList.toggle("dps-hidden", !allowed);
-        }
-        syncDetailActions();
-        statusRow.append(yxField("状态", select), yxField("负责人", assigneeSelect), detailActions);
-        dialog.body.append(statusRow);
-        var meta = yxNode("div", "yx-meta");
-        var metaSpans = {};
-        [["创建人", item.creatorName], ["最近修改人", item.modifierName], ["迭代", item.sprintName], ["优先级", item.priority || item.severity], ["更新时间", formatDate(item.gmtModified)]].forEach(function (pair) {
-          var box = yxNode("div");
-          var valueSpan = yxNode("span", "", pair[1] || "-");
-          box.append(yxNode("small", "", pair[0]), valueSpan);
-          meta.append(box);
-          metaSpans[pair[0]] = valueSpan;
-        });
-        function syncMetaValues() {
-          metaSpans["创建人"].textContent = item.creatorName || "-";
-          metaSpans["最近修改人"].textContent = item.modifierName || "-";
-          metaSpans["迭代"].textContent = item.sprintName || "-";
-          metaSpans["优先级"].textContent = item.priority || item.severity || "-";
-          metaSpans["更新时间"].textContent = formatDate(item.gmtModified);
-        }
-        dialog.body.append(meta);
-        if (detail.warning) dialog.body.append(yxNode("div", "yx-note", detail.warning));
-        dialog.body.append(yxNode("h3", "", "描述"));
-        var rich = yxNode("div", "yx-rich"); renderRich(rich, detail.description || "", detail.descriptionFormat || "RICHTEXT", detail.attachments || [], item.id, callRpc); dialog.body.append(rich);
-        if (detail.attachments && detail.attachments.length) {
-          dialog.body.append(yxNode("h3", "", "附件"));
-          // 图片附件以小缩略图横向排列（过多自动换行），其余文件保持行式列表。
-          var imageFiles = detail.attachments.filter(function (file) { return fileImageMediaType(file); });
-          var otherFiles = detail.attachments.filter(function (file) { return !fileImageMediaType(file); });
-          if (imageFiles.length) {
-            var thumbStrip = yxNode("div", "yx-attachment-strip");
-            imageFiles.forEach(function (file) { thumbStrip.append(attachmentThumb(item, file)); });
-            dialog.body.append(thumbStrip);
-          }
-          if (otherFiles.length) {
-            var files = yxNode("div", "yx-attachments");
-            otherFiles.forEach(function (file) { files.append(attachmentRow(item, file)); });
-            dialog.body.append(files);
-          }
-        }
-        var commentCount = detail.comments && detail.comments.length || 0;
-        dialog.body.append(yxNode("h3", "", "评论（" + commentCount + "）"));
-        var compose = yxNode("div", "yx-comment-compose");
-        var commentInput = yxInput("textarea", "输入评论内容，Ctrl/Command + Enter 快速提交", "");
-        commentInput.maxLength = 10000;
-        var publish = yxButton("发布评论", "primary");
-        function submitComment() {
-          var content = commentInput.value.trim();
-          if (!content) return yxToast("请输入评论内容", true);
-          commentInput.disabled = true;
-          publish.disabled = true;
-          publish.textContent = "发布中…";
+          }).finally(function () {
+            setAssigneeBusy(false);
+          });
+        };
+        const submitComment = function () {
+          const content = commentText.trim();
+          if (!content) { yxToast("请输入评论内容", true); return; }
+          setPublishBusy(true);
           yxRpc("defect.comment.create", rpcArgs({ defectId: item.id, content: content })).then(function () {
-            commentInput.value = "";
+            setCommentText("");
             yxToast("评论已发布");
             return yxRpc("defect.get", rpcArgs({ defectId: item.id })).then(function (refreshed) {
-              renderDefectDetail(dialog, refreshed);
+              setDetailState(refreshed);
             }).catch(function () {
               yxToast("评论已发布，但列表刷新失败，请重新打开缺陷详情", true);
             });
           }).catch(function (error) {
             yxToast(error.message, true);
           }).finally(function () {
-            commentInput.disabled = false;
-            publish.disabled = false;
-            publish.textContent = "发布评论";
+            setPublishBusy(false);
           });
+        };
+        const memberEntries = state.defectMembers.slice();
+        if (item.assignedToId && !memberEntries.some(function (entry) { return entry.id === item.assignedToId; })) {
+          memberEntries.unshift({ id: item.assignedToId, name: item.assignedToName || item.assignedToId });
         }
-        publish.addEventListener("click", submitComment);
-        commentInput.addEventListener("keydown", function (event) {
-          if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-            event.preventDefault();
-            submitComment();
-          }
-        });
-        var composeActions = yxNode("div", "yx-comment-compose-actions");
-        composeActions.append(yxNode("span", "", "将以当前云效账号身份发布 · 最多 10000 字"), publish);
-        compose.append(commentInput, composeActions);
-        dialog.body.append(compose);
-        if (commentCount) {
-          var comments = yxNode("div", "yx-comments");
-          detail.comments.forEach(function (comment) {
-            var card = yxNode("div", "yx-comment");
-            var head = yxNode("div", "yx-comment-head"); head.append(yxNode("strong", "", comment.userName || "匿名"), yxNode("span", "", formatDate(comment.gmtCreate)));
-            var content = yxNode("div", "yx-rich"); renderRich(content, comment.content || "", comment.contentFormat || "RICHTEXT", detail.attachments || [], item.id, callRpc);
-            card.append(head, content); comments.append(card);
-          });
-          dialog.body.append(comments);
-        } else dialog.body.append(empty("暂无评论", "发布第一条评论。"));
-        dialog.foot.textContent = ""; dialog.foot.append(yxButton("关闭", "", dialog.close));
+        const assigneeOptions = [];
+        if (!memberEntries.length) assigneeOptions.push({ value: "", label: "未分配" });
+        else memberEntries.forEach(function (entry) { assigneeOptions.push({ value: entry.id, label: entry.name }); });
+        if (!item.assignedToId) assigneeOptions.unshift({ value: "", label: "未分配" });
+        const allowed = defectHandleAllowed(item.statusName);
+        const metaPairs = [
+          ["创建人", item.creatorName], ["最近修改人", item.modifierName], ["迭代", item.sprintName],
+          ["优先级", item.priority || item.severity], ["更新时间", formatDate(item.gmtModified)]
+        ];
+        const attachments = detailState.attachments || [];
+        const imageFiles = attachments.filter(function (file) { return fileImageMediaType(file); });
+        const otherFiles = attachments.filter(function (file) { return !fileImageMediaType(file); });
+        const commentCount = detailState.comments && detailState.comments.length || 0;
+        return h(React.Fragment, null,
+          h("div", { className: "yx-detail-title" },
+            h("span", { className: "dps-badge" }, trText(item.serialNumber || "缺陷")),
+            h("h2", null, trText(item.subject || "未命名缺陷"))
+          ),
+          h("div", { className: "yx-status-row" },
+            h(YxField, { label: "状态" },
+              h("select", {
+                className: "dps-select" + (statusKind ? " yx-status-" + statusKind : ""),
+                value: statusValue, disabled: statusBusy || !statuses.length, onChange: changeStatus
+              }, statusOptions.map(function (option, index) { return h("option", { key: index, value: option.value }, trText(option.label)); }))
+            ),
+            h(YxField, { label: "负责人" },
+              h("select", {
+                className: "dps-select", "aria-label": "修改 " + (item.serialNumber || "缺陷") + " 负责人",
+                value: item.assignedToId || "", disabled: assigneeBusy,
+                onPointerDown: loadDetailMembers, onFocus: loadDetailMembers, onChange: changeAssignee
+              }, assigneeOptions.map(function (option, index) { return h("option", { key: index, value: option.value }, trText(option.label)); }))
+            ),
+            h("div", { className: "yx-actions yx-status-row-actions" },
+              h(YxButton, { text: "草稿", cls: "ai" + (allowed ? "" : " dps-hidden"), onClick: function () { dialog.close(); runHandleDefect(item, "draft"); } }),
+              h(YxButton, { text: "处理", cls: "ai" + (allowed ? "" : " dps-hidden"), onClick: function () { dialog.close(); runHandleDefect(item, "immediate"); } })
+            )
+          ),
+          h("div", { className: "yx-meta" }, metaPairs.map(function (pair, index) {
+            return h("div", { key: index }, h("small", null, trText(pair[0])), h("span", null, trText(pair[1] || "-")));
+          })),
+          detailState.warning ? h("div", { className: "dps-callout" }, trText(detailState.warning)) : null,
+          h("h3", null, trText("描述")),
+          h(YxRich, { content: detailState.description || "", format: detailState.descriptionFormat || "RICHTEXT", attachments: attachments, defectId: item.id }),
+          attachments.length ? h(React.Fragment, null,
+            h("h3", null, trText("附件")),
+            imageFiles.length ? h("div", { className: "yx-attachment-strip" }, imageFiles.map(function (file, index) {
+              return h(YxAttachmentThumb, { key: (file.fileId || file.fileName || "img") + ":" + index, defect: item, file: file });
+            })) : null,
+            otherFiles.length ? h("div", { className: "yx-attachments" }, otherFiles.map(function (file, index) {
+              return h(YxAttachmentRow, { key: (file.fileId || file.fileName || "file") + ":" + index, defect: item, file: file });
+            })) : null
+          ) : null,
+          h("h3", null, trText("评论（" + commentCount + "）")),
+          h("div", { className: "yx-comment-compose" },
+            h("textarea", {
+              className: "dps-textarea yx-textarea", placeholder: "输入评论内容，Ctrl/Command + Enter 快速提交", maxLength: 10000,
+              disabled: publishBusy, value: commentText,
+              onChange: function (event) { setCommentText(event.target.value); },
+              onKeyDown: function (event) {
+                if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); submitComment(); }
+              }
+            }),
+            h("div", { className: "yx-comment-compose-actions" },
+              h("span", null, trText("将以当前云效账号身份发布 · 最多 10000 字")),
+              h(YxButton, { text: publishBusy ? "发布中…" : "发布评论", cls: "primary", disabled: publishBusy, onClick: submitComment })
+            )
+          ),
+          commentCount ? h("div", { className: "yx-comments" }, detailState.comments.map(function (comment, index) {
+            return h("div", { key: index, className: "yx-comment" },
+              h("div", { className: "yx-comment-head" },
+                h("strong", null, trText(comment.userName || "匿名")),
+                h("span", null, trText(formatDate(comment.gmtCreate)))
+              ),
+              h(YxRich, { content: comment.content || "", format: comment.contentFormat || "RICHTEXT", attachments: attachments, defectId: item.id })
+            );
+          })) : h(YxEmpty, { title: "暂无评论", detail: "发布第一条评论。" })
+        );
       }
 
       // 图片附件缩略图：小尺寸横向排列，点击进入全屏预览；
       // 直链过期时加载失败自动换取新地址重试一次。
-      function attachmentThumb(defect, file) {
-        var tile = yxNode("div", "yx-attachment-thumb");
-        var img = yxNode("img");
-        var snapshotUrl = safeUrl(file.url, true);
-        if (snapshotUrl) img.src = snapshotUrl;
-        img.alt = file.fileName || "图片";
-        img.loading = "lazy";
-        img.addEventListener("click", function () { previewDefectAttachment(defect, file); });
-        img.addEventListener("error", function () {
-          if (!defect.id || !file.fileId || tile.dataset.refreshed) return;
-          tile.dataset.refreshed = "1";
-          callRpc("defect.attachment.link", { defectId: defect.id, fileId: file.fileId }).then(function (result) {
-            var url = safeUrl(result && result.url, true);
-            if (url) img.src = url;
-          }).catch(function () {});
-        });
-        var size = formatBytes(file.size);
-        var name = yxNode("span", "yx-attachment-thumb-name", file.fileName || "图片");
-        name.title = (file.fileName || "图片") + (size ? "（" + size + "）" : "");
-        tile.append(img, name);
-        return tile;
+      // 图片附件缩略图（React）：小尺寸横向排列，点击全屏预览；直链过期时加载失败自动换取新地址重试一次。
+      function YxAttachmentThumb({ defect, file }) {
+        const [src, setSrc] = React.useState(function () { return safeUrl(file.url, true) || ""; });
+        const refreshed = React.useRef(false);
+        const name = file.fileName || "图片";
+        const size = formatBytes(file.size);
+        return h("div", { className: "yx-attachment-thumb" },
+          h("img", {
+            src: src || undefined, alt: name, loading: "lazy",
+            onClick: function () { previewDefectAttachment(defect, file); },
+            onError: function () {
+              if (!defect.id || !file.fileId || refreshed.current) return;
+              refreshed.current = true;
+              callRpc("defect.attachment.link", { defectId: defect.id, fileId: file.fileId }).then(function (result) {
+                const url = safeUrl(result && result.url, true);
+                if (url) setSrc(url);
+              }).catch(function () {});
+            }
+          }),
+          h("span", { className: "yx-attachment-thumb-name", title: name + (size ? "（" + size + "）" : "") }, trText(name))
+        );
       }
 
-      // 云效附件直链具有时效性：点击时实时换取新地址，失败再退回详情里的快照地址。
-      function attachmentRow(defect, file) {
-        var row = yxNode("div", "yx-attachment");
-        var size = formatBytes(file.size);
-        var label = yxNode("span", "yx-attachment-name", file.fileName || "附件");
-        label.title = (file.fileName || "附件") + (size ? "（" + size + "）" : "");
-        row.append(label);
-        if (size) row.append(yxNode("span", "yx-attachment-size", size));
-        if (fileImageMediaType(file)) row.append(yxButton("预览", "yx-btn-sm", function () { previewDefectAttachment(defect, file); }));
-        row.append(yxButton("打开", "yx-btn-sm", function () { openAttachment(defect, file, "open"); }));
-        row.append(yxButton("下载", "yx-btn-sm", function () { openAttachment(defect, file, "download"); }));
-        return row;
+      // 云效附件直链具有时效性：打开/下载时实时换取新地址（openAttachment），失败退回快照地址；
+      // 图片附件另有插件内预览入口（previewDefectAttachment）。
+      function YxAttachmentRow({ defect, file }) {
+        const size = formatBytes(file.size);
+        const name = file.fileName || "附件";
+        return h("div", { className: "yx-attachment" },
+          h("span", { className: "yx-attachment-name", title: name + (size ? "（" + size + "）" : "") }, trText(name)),
+          size ? h("span", { className: "yx-attachment-size" }, trText(size)) : null,
+          fileImageMediaType(file) ? h(YxButton, { text: "预览", cls: "yx-btn-sm", onClick: function () { previewDefectAttachment(defect, file); } }) : null,
+          h(YxButton, { text: "打开", cls: "yx-btn-sm", onClick: function () { openAttachment(defect, file, "open"); } }),
+          h(YxButton, { text: "下载", cls: "yx-btn-sm", onClick: function () { openAttachment(defect, file, "download"); } })
+        );
       }
 
       function openAttachment(defect, file, mode) {

@@ -558,3 +558,15 @@ test("yunxiao run-pipeline form and orchestration run-detail dialogs render Reac
   assert.ok(!client.includes('var form = yxNode("div", "yx-form");'));
   assert.ok(!client.includes("var sourceFields = [];"));
 });
+
+test("yunxiao defect detail dialog renders React body with rich/attachment helpers", () => {
+  assert.ok(client.includes("function YxDefectDetailBody({ detail, dialog })"));
+  assert.ok(client.includes("function YxRich({ content, format, attachments, defectId })"));
+  assert.ok(client.includes("function YxAttachmentThumb({ defect, file })"));
+  assert.ok(client.includes("function YxAttachmentRow({ defect, file })"));
+  assert.ok(client.includes("dialog.renderBody(h(YxDefectDetailBody, { detail: detail, dialog: dialog }));"));
+  assert.ok(client.includes('dialog.renderBody(h(YxEmpty, { title: "正在读取", detail: item.serialNumber || item.id }));'));
+  assert.ok(!client.includes("function renderDefectDetail("));
+  assert.ok(!client.includes("function attachmentThumb("));
+  assert.ok(!client.includes("function attachmentRow("));
+});

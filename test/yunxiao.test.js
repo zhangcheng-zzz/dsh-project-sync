@@ -1673,7 +1673,7 @@ test("merged client hosts the yunxiao workbench inside the project workbench she
     assert.ok(client.includes(needle), "client should contain " + needle);
   }
   // 页面与弹窗全部搬入
-  for (const fn of ["renderDashboard", "renderOverview", "renderDefects", "renderPipelines", "renderCode", "renderTests", "renderPackages", "renderFlows", "YxPoliciesPage", "YxRunsPage", "YxInboxPage", "YxLegacyCanvasPage", "openDefect", "renderDefectDetail", "openRunPipeline", "openPipelineRun", "openJobLog", "openRepoDetail", "openAccountForm", "openPolicyDrawer", "testPolicyMatches", "openRunDetail", "openImagePreview", "openImageContextMenu", "renderRich", "writeImageToClipboard", "buildHandleText", "createDefectNotifier"]) {
+  for (const fn of ["renderDashboard", "renderOverview", "renderDefects", "renderPipelines", "renderCode", "renderTests", "renderPackages", "renderFlows", "YxPoliciesPage", "YxRunsPage", "YxInboxPage", "YxLegacyCanvasPage", "openDefect", "YxDefectDetailBody", "YxAttachmentThumb", "YxAttachmentRow", "YxRich", "openRunPipeline", "openPipelineRun", "openJobLog", "openRepoDetail", "openAccountForm", "openPolicyDrawer", "testPolicyMatches", "openRunDetail", "openImagePreview", "openImageContextMenu", "renderRich", "writeImageToClipboard", "buildHandleText", "createDefectNotifier"]) {
     assert.ok(section.includes("function " + fn + "("), "yunxiao section should define " + fn);
   }
   // 搬运时顺手修掉的原插件问题：仓库卡的 meta 从未 append；分支列表在 React 化后改为声明式构建行（见 YxRepoBranches）；
@@ -1681,7 +1681,7 @@ test("merged client hosts the yunxiao workbench inside the project workbench she
   assert.ok(section.includes('repo.description ? h("span", null, trText(repo.description)) : null'), "repo card meta includes description (React)");
   assert.ok(section.includes('name === repo.defaultBranch ? h("span", { className: "dps-badge ok" }, trText("默认")) : null'), "branch rows show the default badge (React)");
   // 缺陷「草稿 / 处理」改走当前宿主客户端 API（项目工作台已注入的 uiWorkspace / sessions / conversation）
-  for (const needle of ['hostService("conversation")', "createDrafts", "addAttachments", "connectWorkspace", 'yxModal("缺陷详情", false, { side: true })', 'yxButton("草稿", "ai"', 'yxButton("处理", "ai"']) {
+  for (const needle of ['hostService("conversation")', "createDrafts", "addAttachments", "connectWorkspace", 'yxModal("缺陷详情", false, { side: true })', 'text: "草稿", cls: "ai" + (allowed ? "" : " dps-hidden")', 'text: "处理", cls: "ai" + (allowed ? "" : " dps-hidden")']) {
     assert.ok(section.includes(needle), "handoff should contain " + needle);
   }
   // 页标题由各页面的 YxPageHead 直接挂到 headSlot，旧的 DOM 抬升桥已删除；4 处原生确认框改为 yxConfirm（删除账号 / 合入 MR / 删除规则 / 运行裁决）
