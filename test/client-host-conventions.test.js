@@ -54,3 +54,14 @@ test("toast module renders through the host-provided react-dom root with a legac
   assert.ok(client.includes("toastRoot.unmount()"));
   assert.ok(client.includes('toastWrap.append(item)'), "keeps the old imperative toast when react-dom is absent");
 });
+
+test("yunxiao global overlays render through the React overlay host", () => {
+  assert.ok(client.includes("function YxOverlayHost()"));
+  assert.ok(client.includes("function YxImagePreview("));
+  assert.ok(client.includes("function YxImageMenu("));
+  assert.ok(client.includes("function YxGlobalNotice("));
+  assert.ok(client.includes("ReactDomClient.createRoot(yxOverlayHostEl)"));
+  assert.ok(client.includes("setYxOverlay({ notice: { count, items, onOpen: options.onOpen } })"));
+  assert.ok(!client.includes("var lightboxState = null;"));
+  assert.ok(!client.includes("imageMenuEl.remove()"));
+});

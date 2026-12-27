@@ -1157,6 +1157,8 @@ window.__ModuleLoader__.load({
         let toastWrap = null;
         let toastHostEl = null;
         let toastRoot = null;
+        let yxOverlayHostEl = null;
+        let yxOverlayRoot = null;
         let popMenuEl = null;
         let popMenuAnchor = null;
         let drawerReturnFocus = null;
@@ -5387,6 +5389,14 @@ window.__ModuleLoader__.load({
           shellEl.append(headEl, mainEl, drawer, toastWrap);
           root.append(shellEl, popMenuEl, overlayLayerEl);
         }
+        if (React && ReactDomClient && typeof ReactDomClient.createRoot === "function") {
+          // 云效全局浮层（灯箱 / 右键菜单 / 应用内通知）：React root 挂在 .dps-global-layer 内。
+          yxOverlayHostEl = el("div", "yx-overlay-host");
+          yxOverlayHostEl.style.display = "contents";
+          overlayLayerEl.append(yxOverlayHostEl);
+          yxOverlayRoot = ReactDomClient.createRoot(yxOverlayHostEl);
+          yxOverlayRoot.render(h(YxOverlayHost));
+        }
         const onDocClick = () => closePopMenu();
         const onDocKey = (e) => {
           if (e.key === "Escape") {
@@ -5442,6 +5452,11 @@ window.__ModuleLoader__.load({
       function dispose() {
         mountedWorkspaces.delete(api);
         if (toastRoot) { try { toastRoot.unmount(); } catch { /* 已卸载 */ } toastRoot = null; }
+        if (yxOverlayRoot) { try { yxOverlayRoot.unmount(); } catch { /* 已卸载 */ } yxOverlayRoot = null; }
+        yxOverlayHostEl = null;
+        if (yxOverlayState.preview || yxOverlayState.menu || yxOverlayState.notice) {
+          setYxOverlay({ preview: null, menu: null, notice: null });
+        }
         toastHostEl = null;
         toastWrap = null;
         toastItems.length = 0;
@@ -6019,33 +6034,9 @@ window.__ModuleLoader__.load({
         });
       }
 
-      function clearInAppNotification() {
-        var existing = overlayLayerEl && overlayLayerEl.querySelector(".yx-global-notice");
-        if (existing) existing.remove();
-      }
-
       function showInAppNotification(count, items) {
-        clearInAppNotification();
-        var notice = yxNode("div", "yx-global-notice");
-        notice.setAttribute("role", "alert");
-        notice.append(
-          yxNode("strong", "", "新增 " + count + " 个缺陷需修复"),
-          yxNode("span", "", "状态为待确认或再次打开，请及时处理。")
-        );
-        var actions = yxNode("div", "yx-global-notice-actions");
-        var close = yxNode("button", "", "关闭");
-        close.type = "button";
-        close.addEventListener("click", clearInAppNotification);
-        actions.append(close);
-        var view = yxNode("button", "primary", "查看缺陷");
-        view.type = "button";
-        view.addEventListener("click", function () {
-          clearInAppNotification();
-          if (typeof options.onOpen === "function") options.onOpen(items || []);
-        });
-        actions.append(view);
-        notice.append(actions);
-        overlayHost().append(notice);
+        // 通知由 React 浮层宿主声明式渲染（见 YxGlobalNotice）；后一条直接替换前一条。
+        setYxOverlay({ notice: { count, items, onOpen: options.onOpen } });
       }
 
       function runPoll() {
@@ -9370,98 +9361,175 @@ window.__ModuleLoader__.load({
       });
     }
 
-    var lightboxState = null;
+    // ---- 云效全局浮层（React）：图片灯箱 / 图片右键菜单 / 应用内通知 ----
+    // 状态放在模块级小 store 里；由工作台 .dps-global-layer 内的一个 React root 声明式渲染。
+    let yxOverlayState = { preview: null, menu: null, notice: null };
+    const yxOverlayListeners = new Set();
+    let yxOverlaySeq = 0;
+    function setYxOverlay(patch) {
+      yxOverlayState = { ...yxOverlayState, ...patch };
+      for (const listener of [...yxOverlayListeners]) listener();
+    }
+    function subscribeYxOverlay(listener) {
+      yxOverlayListeners.add(listener);
+      return () => { yxOverlayListeners.delete(listener); };
+    }
+    function getYxOverlayState() { return yxOverlayState; }
+
+    function clearInAppNotification() {
+      if (yxOverlayState.notice) setYxOverlay({ notice: null });
+    }
 
     function closeImagePreview() {
-      if (!lightboxState) return;
-      document.removeEventListener("keydown", lightboxState.onKeydown, true);
-      lightboxState.overlay.remove();
-      lightboxState = null;
+      if (yxOverlayState.preview) setYxOverlay({ preview: null });
     }
 
     function openImagePreview(info) {
-      closeImagePreview();
       closeImageMenu();
-      var overlay = yxNode("div", "yx-lightbox");
-      var stage = yxNode("div", "yx-lightbox-stage");
-      var image = new Image();
-      image.alt = info.name || "图片预览";
-      image.src = info.url;
-      // 直链时效性：预览图加载失败且有附件 ID 时，实时换取 base64 重试一次。
-      image.addEventListener("error", function () {
-        if (!info.defectId || !info.fileId || !info.callRpc || image.dataset.refreshed) return;
-        image.dataset.refreshed = "1";
-        info.callRpc("defect.attachment.data", { defectId: info.defectId, fileId: info.fileId }).then(function (result) {
-          if (result && result.data) image.src = "data:" + (result.mediaType || "image/png") + ";base64," + result.data;
-        }).catch(function () {});
+      setYxOverlay({
+        preview: {
+          id: ++yxOverlaySeq,
+          url: info.url || "",
+          name: info.name || "",
+          defectId: info.defectId,
+          fileId: info.fileId,
+          callRpc: info.callRpc
+        }
       });
-      // 点击图片在“适应窗口 / 原始大小”间切换。
-      image.addEventListener("click", function (event) { event.stopPropagation(); stage.classList.toggle("yx-zoom"); });
-      image.addEventListener("contextmenu", function (event) {
-        event.preventDefault(); event.stopPropagation();
-        openImageContextMenu(event, function () { return { url: image.src, name: info.name, defectId: info.defectId, fileId: info.fileId, callRpc: info.callRpc }; });
-      });
-      var copyInfo = function () { return { url: image.src, name: info.name, defectId: info.defectId, fileId: info.fileId, callRpc: info.callRpc }; };
-      var actions = yxNode("div", "yx-lightbox-actions");
-      var copyBtn = yxButton("复制图片", "", function () { copyDefectImage(copyInfo); });
-      var downloadBtn = yxButton("下载", "", function () { downloadFile(image.src, info.name); });
-      var closeBtn = yxButton("关闭", "", closeImagePreview);
-      actions.append(copyBtn, downloadBtn, closeBtn);
-      var bar = yxNode("div", "yx-lightbox-bar");
-      bar.append(yxNode("strong", "", info.name || "图片预览"), actions);
-      stage.append(image);
-      overlay.append(bar, stage);
-      overlay.addEventListener("click", function (event) {
-        if (event.target === overlay || event.target === stage) closeImagePreview();
-      });
-      var onKeydown = function (event) {
-        if (event.key !== "Escape") return;
-        event.stopPropagation();
-        closeImagePreview();
-      };
-      document.addEventListener("keydown", onKeydown, true);
-      overlayHost().append(overlay);
-      lightboxState = { overlay: overlay, onKeydown: onKeydown };
     }
 
-    var imageMenuEl = null;
-
     function closeImageMenu() {
-      if (!imageMenuEl) return;
-      imageMenuEl.remove();
-      imageMenuEl = null;
-      document.removeEventListener("click", closeImageMenu, true);
-      document.removeEventListener("contextmenu", closeImageMenu, true);
-      window.removeEventListener("blur", closeImageMenu);
-      window.removeEventListener("resize", closeImageMenu);
+      if (yxOverlayState.menu) setYxOverlay({ menu: null });
     }
 
     function openImageContextMenu(event, getInfo) {
       closeImageMenu();
-      var menu = yxNode("div", "yx-ctxmenu");
-      [
-        ["预览图片", function () { openImagePreview(getInfo()); }],
-        ["复制图片", function () { copyDefectImage(getInfo); }],
-        ["下载图片", function () { var info = getInfo(); downloadFile(info.url, info.name); }]
-      ].forEach(function (item) {
-        var entry = yxNode("button", "", item[0]);
-        entry.addEventListener("click", function () { closeImageMenu(); item[1](); });
-        menu.append(entry);
-      });
-      var host = overlayHost();
-      host.append(menu);
-      var rect = menu.getBoundingClientRect();
-      var hostRect = host.getBoundingClientRect();
-      menu.style.left = Math.max(8, Math.min(event.clientX - hostRect.left, hostRect.width - rect.width - 8)) + "px";
-      menu.style.top = Math.max(8, Math.min(event.clientY - hostRect.top, hostRect.height - rect.height - 8)) + "px";
-      imageMenuEl = menu;
-      setTimeout(function () {
-        if (!imageMenuEl) return;
-        document.addEventListener("click", closeImageMenu, true);
-        document.addEventListener("contextmenu", closeImageMenu, true);
-        window.addEventListener("blur", closeImageMenu);
-        window.addEventListener("resize", closeImageMenu);
-      }, 0);
+      setYxOverlay({ menu: { id: ++yxOverlaySeq, x: event.clientX, y: event.clientY, getInfo } });
+    }
+
+    function YxImagePreview({ preview }) {
+      const [src, setSrc] = React.useState(preview.url);
+      const [zoom, setZoom] = React.useState(false);
+      const refreshedRef = React.useRef(false);
+      const srcRef = React.useRef(src);
+      srcRef.current = src;
+      React.useEffect(() => {
+        const onKeydown = (event) => {
+          if (event.key !== "Escape") return;
+          event.stopPropagation();
+          closeImagePreview();
+        };
+        document.addEventListener("keydown", onKeydown, true);
+        return () => document.removeEventListener("keydown", onKeydown, true);
+      }, []);
+      const infoOf = () => ({ url: srcRef.current, name: preview.name, defectId: preview.defectId, fileId: preview.fileId, callRpc: preview.callRpc });
+      // 直链时效性：预览图加载失败且有附件 ID 时，实时换取 base64 重试一次。
+      const onError = () => {
+        if (!preview.defectId || !preview.fileId || !preview.callRpc || refreshedRef.current) return;
+        refreshedRef.current = true;
+        preview.callRpc("defect.attachment.data", { defectId: preview.defectId, fileId: preview.fileId }).then((result) => {
+          if (result && result.data) setSrc("data:" + (result.mediaType || "image/png") + ";base64," + result.data);
+        }).catch(() => {});
+      };
+      return h("div", {
+        className: "yx-lightbox",
+        onClick: (event) => { if (event.target === event.currentTarget) closeImagePreview(); }
+      },
+        h("div", { className: "yx-lightbox-bar" },
+          h("strong", null, preview.name || "图片预览"),
+          h("div", { className: "yx-lightbox-actions" },
+            h("button", { type: "button", className: "dps-btn", onClick: () => copyDefectImage(infoOf) }, "复制图片"),
+            h("button", { type: "button", className: "dps-btn", onClick: () => downloadFile(srcRef.current, preview.name) }, "下载"),
+            h("button", { type: "button", className: "dps-btn", onClick: closeImagePreview }, "关闭")
+          )
+        ),
+        h("div", {
+          className: "yx-lightbox-stage" + (zoom ? " yx-zoom" : ""),
+          onClick: (event) => { if (event.target === event.currentTarget) closeImagePreview(); }
+        },
+          h("img", {
+            alt: preview.name || "图片预览",
+            src,
+            onClick: (event) => { event.stopPropagation(); setZoom((value) => !value); },
+            onContextMenu: (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              openImageContextMenu(event, infoOf);
+            },
+            onError
+          })
+        )
+      );
+    }
+
+    function YxImageMenu({ menu }) {
+      const ref = React.useRef(null);
+      const [position, setPosition] = React.useState({ left: 0, top: 0 });
+      React.useLayoutEffect(() => {
+        const node = ref.current;
+        const host = overlayHost();
+        if (!node) return;
+        const rect = node.getBoundingClientRect();
+        const hostRect = host.getBoundingClientRect();
+        setPosition({
+          left: Math.max(8, Math.min(menu.x - hostRect.left, hostRect.width - rect.width - 8)),
+          top: Math.max(8, Math.min(menu.y - hostRect.top, hostRect.height - rect.height - 8))
+        });
+      }, [menu]);
+      React.useEffect(() => {
+        const close = () => closeImageMenu();
+        const timer = setTimeout(() => {
+          document.addEventListener("click", close, true);
+          document.addEventListener("contextmenu", close, true);
+          window.addEventListener("blur", close);
+          window.addEventListener("resize", close);
+        }, 0);
+        return () => {
+          clearTimeout(timer);
+          document.removeEventListener("click", close, true);
+          document.removeEventListener("contextmenu", close, true);
+          window.removeEventListener("blur", close);
+          window.removeEventListener("resize", close);
+        };
+      }, []);
+      const items = [
+        ["预览图片", () => openImagePreview(menu.getInfo())],
+        ["复制图片", () => copyDefectImage(menu.getInfo)],
+        ["下载图片", () => { const info = menu.getInfo(); downloadFile(info.url, info.name); }]
+      ];
+      return h("div", { className: "yx-ctxmenu", ref, style: { left: position.left + "px", top: position.top + "px" } },
+        items.map((item) => h("button", {
+          key: item[0],
+          type: "button",
+          onClick: () => { closeImageMenu(); item[1](); }
+        }, item[0])));
+    }
+
+    function YxGlobalNotice({ notice }) {
+      return h("div", { className: "yx-global-notice", role: "alert" },
+        h("strong", null, "新增 " + notice.count + " 个缺陷需修复"),
+        h("span", null, "状态为待确认或再次打开，请及时处理。"),
+        h("div", { className: "yx-global-notice-actions" },
+          h("button", { type: "button", onClick: clearInAppNotification }, "关闭"),
+          h("button", {
+            type: "button",
+            className: "primary",
+            onClick: () => {
+              clearInAppNotification();
+              if (typeof notice.onOpen === "function") notice.onOpen(notice.items || []);
+            }
+          }, "查看缺陷")
+        )
+      );
+    }
+
+    function YxOverlayHost() {
+      const overlay = React.useSyncExternalStore(subscribeYxOverlay, getYxOverlayState, getYxOverlayState);
+      return h(React.Fragment, null,
+        overlay.notice ? h(YxGlobalNotice, { notice: overlay.notice }) : null,
+        overlay.preview ? h(YxImagePreview, { key: "preview-" + overlay.preview.id, preview: overlay.preview }) : null,
+        overlay.menu ? h(YxImageMenu, { key: "menu-" + overlay.menu.id, menu: overlay.menu }) : null
+      );
     }
 
     // 详情/评论里的图片统一接入：左键预览、右键菜单。src 可能在加载失败后被刷新，
