@@ -424,3 +424,18 @@ test("yunxiao modal shell is a React YxDialogShell with sync body/foot API", () 
   assert.ok(client.includes("function yxCloseSide()"));
   assert.ok(client.includes("function yxCloseAll()"));
 });
+
+test("doc and review pickers are React components (no DomChunk left)", () => {
+  assert.ok(client.includes("function DocPartTabs()"));
+  assert.ok(client.includes("function DocPickerButton({ current })"));
+  assert.ok(client.includes("function DocTocButton({ heads })"));
+  assert.ok(client.includes("function TrashPickerButton({ current })"));
+  assert.ok(client.includes("function ReviewPickerButton({ current, reviews })"));
+  assert.ok(client.includes("h(DocPartTabs)"));
+  assert.ok(client.includes("h(DocPickerButton, { key: \"picker\", current: doc })"));
+  assert.ok(client.includes("h(DocTocButton, { key: \"toc\", heads })"));
+  assert.ok(client.includes("h(TrashPickerButton, { current: doc })"));
+  assert.ok(client.includes("h(ReviewPickerButton, { current: rv, reviews })"));
+  assert.ok(!client.includes("h(DomChunk, { node: docPartTabs(doc) })"));
+  assert.ok(!client.includes("node: reviewPickerButton(rv, reviews)"));
+});

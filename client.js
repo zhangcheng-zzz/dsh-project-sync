@@ -5068,7 +5068,7 @@ window.__ModuleLoader__.load({
               )
             ),
             h("div", { className: "dps-actions-cell dps-doc-acts" },
-              h(DomChunk, { node: trashPickerButton(doc) }),
+              h(TrashPickerButton, { current: doc }),
               h(RButton, { text: "恢复", cls: "dps-btn-sm", icon: "back", onClick: () => restoreTrashDoc(doc) }),
               h(RButton, { text: "彻底删除", cls: "dps-btn-sm danger", icon: "trash", onClick: () => confirmPurgeTrashDoc(doc) })
             )
@@ -5113,15 +5113,10 @@ window.__ModuleLoader__.load({
         );
       }
 
-      function trashPickerButton(current) {
+      function TrashPickerButton({ current }) {
         const trashDocs = B().trashDocs || [];
-        const picker = btn("", "dps-btn dps-btn-sm dps-doc-switch", null, "trash");
-        picker.append(el("span", "", "垃圾箱"), el("span", "dps-doc-count", String(trashDocs.length)), icon("chevron", "dps-doc-chev"));
-        picker.title = "切换垃圾箱文档";
-        picker.setAttribute("aria-haspopup", "menu");
-        picker.setAttribute("aria-expanded", "false");
-        picker.addEventListener("click", (e) => {
-          e.stopPropagation();
+        const open = (event) => {
+          event.stopPropagation();
           const items = [{ heading: `垃圾箱 · ${trashDocs.length} 篇` }];
           trashDocs.forEach((d) => {
             items.push({
@@ -5135,9 +5130,17 @@ window.__ModuleLoader__.load({
               }
             });
           });
-          openPopMenu(picker, items);
-        });
-        return picker;
+          openPopMenu(event.currentTarget, items);
+        };
+        return h("button", {
+          type: "button", className: "dps-btn dps-btn-sm dps-doc-switch", title: "切换垃圾箱文档",
+          "aria-haspopup": "menu", "aria-expanded": "false", onClick: open
+        },
+          iconElement("trash"),
+          h("span", null, trText("垃圾箱")),
+          h("span", { className: "dps-doc-count" }, String(trashDocs.length)),
+          iconElement("chevron", "dps-doc-chev")
+        );
       }
       function restoreTrashDoc(doc) {
         rpc("doc.restore", { id: doc.id }).then(() => {
@@ -5178,15 +5181,11 @@ window.__ModuleLoader__.load({
         h2.classList.add("flash");
       }
       // 文档列表按钮：宽屏有左侧文档树时隐藏，阅读区较窄时由它弹出菜单切换文档
-      function docPickerButton(current) {
-        const picker = btn("", "dps-btn dps-btn-sm dps-doc-switch", null, "file");
-        picker.append(el("span", "", "文档列表"), el("span", "dps-doc-count", String(B().docs.length)), icon("chevron", "dps-doc-chev"));
-        picker.title = "切换文档";
-        picker.setAttribute("aria-haspopup", "menu");
-        picker.setAttribute("aria-expanded", "false");
-        picker.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const items = [{ heading: `切换文档 · ${B().docs.length} 篇` }];
+      function DocPickerButton({ current }) {
+        const open = (event) => {
+          event.stopPropagation();
+          const docs = B().docs.length;
+          const items = [{ heading: `切换文档 · ${docs} 篇` }];
           docTree().forEach(({ d }) => {
             items.push({
               doc: { code: d.code, title: d.title, isOverview: !!d.isOverview, active: d.id === current.id },
@@ -5199,51 +5198,59 @@ window.__ModuleLoader__.load({
               }
             });
           });
-          openPopMenu(picker, items);
-        });
-        return picker;
+          openPopMenu(event.currentTarget, items);
+        };
+        return h("button", {
+          type: "button", className: "dps-btn dps-btn-sm dps-doc-switch", title: "切换文档",
+          "aria-haspopup": "menu", "aria-expanded": "false", onClick: open
+        },
+          iconElement("file"),
+          h("span", null, trText("文档列表")),
+          h("span", { className: "dps-doc-count" }, String(B().docs.length)),
+          iconElement("chevron", "dps-doc-chev")
+        );
       }
       // 目录按钮：用单行入口 + 弹出章节列表替代铺开的 chip 云，避免长标题把正文挤到屏幕外
-      function docTocButton(heads) {
-        const toc = btn("", "dps-btn dps-btn-sm dps-doc-toc-btn", null, "list");
-        toc.append(el("span", "", "目录"), el("span", "dps-doc-count", String(heads.length)), icon("chevron", "dps-doc-chev"));
-        toc.title = `本文目录（${heads.length} 节）`;
-        toc.setAttribute("aria-haspopup", "menu");
-        toc.setAttribute("aria-expanded", "false");
-        toc.addEventListener("click", (e) => {
-          e.stopPropagation();
-          openPopMenu(toc, [
+      function DocTocButton({ heads }) {
+        const open = (event) => {
+          event.stopPropagation();
+          openPopMenu(event.currentTarget, [
             { heading: `本文目录 · ${heads.length} 节` },
             ...heads.map((h2, i) => ({
               toc: true, index: i + 1, label: h2.textContent,
               onClick: () => jumpToSection(h2)
             }))
           ]);
-        });
-        return toc;
+        };
+        return h("button", {
+          type: "button", className: "dps-btn dps-btn-sm dps-doc-toc-btn", title: `本文目录（${heads.length} 节）`,
+          "aria-haspopup": "menu", "aria-expanded": "false", onClick: open
+        },
+          iconElement("list"),
+          h("span", null, trText("目录")),
+          h("span", { className: "dps-doc-count" }, String(heads.length)),
+          iconElement("chevron", "dps-doc-chev")
+        );
       }
       // 双文本文档正文切换：业务规则（默认）↔ 实现链路附卷。没有 implContent 的文档不显示切换。
-      function docPartTabs(doc) {
-        const tabs = el("div", "dps-doc-parts");
-        tabs.setAttribute("role", "tablist");
-        tabs.setAttribute("aria-label", "文档正文切换");
-        [
-          { key: "business", label: "业务规则" },
-          { key: "impl", label: "实现链路" }
-        ].forEach((p) => {
-          const active = state.docPart === p.key;
-          const tab = el("button", "dps-doc-part" + (active ? " active" : ""), p.label);
-          tab.type = "button";
-          tab.setAttribute("role", "tab");
-          tab.setAttribute("aria-selected", active ? "true" : "false");
-          tab.addEventListener("click", () => {
-            if (state.docPart === p.key) return;
-            state.docPart = p.key;
-            rerenderAtTop();
-          });
-          tabs.append(tab);
-        });
-        return tabs;
+      function DocPartTabs() {
+        return h("div", { className: "dps-doc-parts", role: "tablist", "aria-label": "文档正文切换" },
+          [
+            { key: "business", label: "业务规则" },
+            { key: "impl", label: "实现链路" }
+          ].map((p) => {
+            const active = state.docPart === p.key;
+            return h("button", {
+              key: p.key, type: "button", className: "dps-doc-part" + (active ? " active" : ""),
+              role: "tab", "aria-selected": active ? "true" : "false",
+              onClick: () => {
+                if (state.docPart === p.key) return;
+                state.docPart = p.key;
+                rerenderAtTop();
+              }
+            }, trText(p.label));
+          })
+        );
       }
       // 基本信息（标题 / 状态）用小弹窗改；正文仍只能由 agent 在文档会话中写入
       function docInfoForm(doc) {
@@ -5295,8 +5302,8 @@ window.__ModuleLoader__.load({
           });
         }
         const actions = [];
-        if (B().docs.length) actions.push(h(DomChunk, { key: "picker", node: docPickerButton(doc) }));
-        if (heads.length) actions.push(h(DomChunk, { key: "toc", node: docTocButton(heads) }));
+        if (B().docs.length) actions.push(h(DocPickerButton, { key: "picker", current: doc }));
+        if (heads.length) actions.push(h(DocTocButton, { key: "toc", heads }));
         actions.push(h(RButton, {
           key: "edit", text: doc.content || doc.implContent ? "修改" : "撰写", cls: "ai dps-btn-sm", icon: "sparkles",
           onClick: () => pickDocsForSession(doc)
@@ -5313,7 +5320,7 @@ window.__ModuleLoader__.load({
         const copy = h("div", { className: "dps-doc-copy" },
           h("h2", { className: "dps-doc-title" }, doc.title),
           eyebrow,
-          hasImpl ? h(DomChunk, { node: docPartTabs(doc) }) : null
+          hasImpl ? h(DocPartTabs) : null
         );
         const head = h("div", { className: "dps-doc-head" },
           copy,
@@ -5543,14 +5550,9 @@ window.__ModuleLoader__.load({
       }
 
       // 审核记录列表按钮：宽屏有左侧记录列表时隐藏，窄屏由它弹出菜单切换记录（交互与文档页的「文档列表」一致）
-      function reviewPickerButton(current, reviews) {
-        const picker = btn("", "dps-btn dps-btn-sm dps-rv-switch", null, "review");
-        picker.append(el("span", "", "记录"), el("span", "dps-doc-count", String(reviews.length)), icon("chevron", "dps-rv-chev"));
-        picker.title = "切换审核记录";
-        picker.setAttribute("aria-haspopup", "menu");
-        picker.setAttribute("aria-expanded", "false");
-        picker.addEventListener("click", (e) => {
-          e.stopPropagation();
+      function ReviewPickerButton({ current, reviews }) {
+        const open = (event) => {
+          event.stopPropagation();
           const items = [{ heading: `切换审核记录 · ${reviews.length} 条` }];
           reviews.forEach((rv) => {
             items.push({
@@ -5571,9 +5573,17 @@ window.__ModuleLoader__.load({
               }
             });
           });
-          openPopMenu(picker, items);
-        });
-        return picker;
+          openPopMenu(event.currentTarget, items);
+        };
+        return h("button", {
+          type: "button", className: "dps-btn dps-btn-sm dps-rv-switch", title: "切换审核记录",
+          "aria-haspopup": "menu", "aria-expanded": "false", onClick: open
+        },
+          iconElement("review"),
+          h("span", null, trText("记录")),
+          h("span", { className: "dps-doc-count" }, String(reviews.length)),
+          iconElement("chevron", "dps-rv-chev")
+        );
       }
       function FindingRow({ rv, finding: f }) {
         const stateLabel = ({ open: "待处理", fixed: "已修复", ignored: "已忽略", applied: "已沉淀" })[f.state || "open"] || f.state;
@@ -5610,7 +5620,7 @@ window.__ModuleLoader__.load({
         out.push(h("div", { key: "head", className: "dps-card-head" },
           h("h3", null, `${rv.code} · ${L.reviewType[rv.type] || rv.type}`),
           h("small", null, trText(desc)),
-          h("div", { className: "dps-actions-cell" }, h(DomChunk, { node: reviewPickerButton(rv, reviews) }))
+          h("div", { className: "dps-actions-cell" }, h(ReviewPickerButton, { current: rv, reviews }))
         ));
         const meta = [];
         meta.push(h("span", { key: "status", className: "dps-badge " + (rv.stale ? "stale" : rv.status) },
