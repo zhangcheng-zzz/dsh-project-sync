@@ -73,7 +73,8 @@
   在 `body` / `foot` 节点上各挂一个 React root，随弹窗 `close()`（含 × / Esc / 遮罩 / `yxCloseAll`）延后一个宏任务统一卸载。
 - 已改为 React 正文 / 页脚：`yxConfirm`（`YxConfirmActions`；正文 `<p class="yx-confirm-text">`，操作栏 busy 时禁用确认按钮）、`openPipeline`（`YxPipelineDetailBody`：pipeline.get + pipeline.runs，三态、代码源、最近运行卡片、「运行流水线」/「查看运行」按钮）、`openPipelineRun`（`YxPipelineRunBody`：pipeline.run.get，三态、状态徽标 + 元信息 + 阶段与任务（日志按钮）+ 运行参数）、`openJobLog`（`YxJobLogBody`：pipeline.log，三态）。
 - 第二批：`openAccountForm`（`YxAccountFormBody` 受控表单 + 共享 `model.values`；`YxAccountFormActions` 负责保存 busy 禁用、失败 toast 后恢复）、`openRepoDetail`（`YxRepoDetailBody` + `YxRepoBranches` / `YxRepoMrs`：合并请求/分支页签各自挂载时拉取，合入确认沿用 `yxConfirm`，合并 busy 用 `setBusy(dialog.body)`）、`testPolicyMatches`（`YxPolicyTestBody`：读取中 / 失败 / 结果与空态）。
-- 仍为命令式正文：`openRunPipeline`（运行流水线表单）、缺陷详情、`openPolicyDrawer`、`openRunDetail` 等；新写正文一律用 `dialog.renderBody` / `renderFoot`。
+- 第三批：`openRunPipeline`（`YxRunPipelineBody`：加载代码源/分支，多选分支 + 手动添加分支（datalist）、文本分支输入、warning、无代码源空态、读取失败回退手填；`YxRunPipelineActions` 负责确认运行 busy 禁用与失败 toast 后恢复，表单值镜像到共享 `model`）、`openRunDetail`（`YxRunDetailBody` 状态徽标/元信息/失败原因/步骤/结果卡（摘要、根因、方案、验证、MR）/最近 30 条日志；`YxRunDetailActions` 按 run 状态渲染打开会话、✓ 批准并修复/✍ 转人工/✕ 忽略、取消、重试、关闭）。
+- 仍为命令式正文：缺陷详情（`openDefect`/`renderDefectDetail`）与规则编辑抽屉（`openPolicyDrawer`）；新写正文一律用 `dialog.renderBody` / `renderFoot`。
 
 ### i18n
 
@@ -85,7 +86,7 @@
 
 ## 迁移状态 / 已知缺口
 
-- **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`，正文已部分迁 React（见「云效弹窗（yxModal）正文」）。
+- **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`，正文仅剩缺陷详情与规则编辑抽屉（见「云效弹窗（yxModal）正文」）。
 - **`DomChunk`**：`DomChunk` 与 `PopMenuNodes` 辅助组件已删除，客户端不再用占位容器嵌旧 DOM；项目工作台页面 root 由 `pageReactRoots` 管理，云效页面 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact`/`unmountYxReact`）管理，`render()`/`stop()` 前统一 unmount；React 页不走 `yxLiftPageHead`。
 - **仍返回 DOM 节点的构建器**：`btn`、`el`、`yxNode`、`empty`、`personBadge`/`defectChip`（部分位置）等通用工具仍用于 `yxModal` 正文、`emptyState`、表单字段等命令式区域；项目页头 / 侧栏与云效侧栏已不再使用它们，弹层菜单项不再嵌旧 DOM。
 - **i18n 仍非“全量”**：词典/规则已覆盖大部分静态与常见动态文案（静态扫描缺口 635→11（多为拼接片段/日志）），但仍有 JSX/命令式代码中 hard-code 中文与拼接文案未入词条；部署页部分标签已补 trText，云效数据值（状态名、优先级值等）若不在词典仍显示中文。
@@ -102,6 +103,6 @@
 
 ## 后续优先级建议
 
-1. 把云效 `yxModal` 剩余的手写正文（运行流水线表单、缺陷详情、规则编辑抽屉、运行详情）迁为 React；已迁：确认框、流水线详情、运行详情、任务日志、账号表单、代码库详情、试运行匹配；
+1. 把云效 `yxModal` 剩余的手写正文（缺陷详情、规则编辑抽屉）迁为 React；已迁：确认框、流水线详情、流水线运行详情、任务日志、账号表单、代码库详情、试运行匹配、运行流水线表单、编排运行详情；
 2. 随 `yxModal` 正文迁移逐块清理仍用于命令式区域的 `btn` / `el` / `yxNode` / `empty` / `personBadge` / `defectChip` 等 DOM 构建器；
 3. i18n 剩余 11 条静态拼接缺口与少量未包 `trText` 的显示位置；云效数据值（状态名、优先级值等）不在词典时仍显示中文。

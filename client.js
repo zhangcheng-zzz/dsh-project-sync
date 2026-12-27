@@ -10568,90 +10568,152 @@ window.__ModuleLoader__.load({
         return dialog;
       }
 
+      // 运行流水线弹窗正文（React）：先渲染加载提示与备注，branches 返回后渲染各代码源控件（多选/文本 + 手动添加分支），
+      // 读取失败则显示错误说明并给出一个手填分支输入框。表单值镜像到 model（entries / manualBranch / comment），供页脚「确认运行」读取。
+      function YxRunPipelineBody({ pipeline, model }) {
+        const [entries, setEntries] = React.useState(null);
+        const [error, setError] = React.useState("");
+        const [comment, setComment] = React.useState("");
+        const [manualBranch, setManualBranch] = React.useState("");
+        React.useEffect(function () {
+          let alive = true;
+          yxRpc("pipeline.branches", rpcArgs({ pipelineId: pipeline.id })).then(function (sources) {
+            if (!alive) return;
+            const list = (sources || []).map(function (source) {
+              const branches = Array.from(new Set([source.defaultBranch].concat(source.branches || []).filter(Boolean)));
+              const listId = "yx-branch-list-" + (++branchDatalistSeq);
+              if (source.isBranchMode && branches.length) {
+                return { source: source, kind: "multi", listId: listId, options: branches.slice(), selected: branches.filter(function (b) { return b === source.defaultBranch; }), text: "", custom: "" };
+              }
+              return { source: source, kind: "text", listId: listId, options: branches.slice(), selected: [], text: source.defaultBranch || "", custom: "" };
+            });
+            model.entries = list;
+            setEntries(list);
+          }).catch(function (err) {
+            if (!alive) return;
+            model.manual = true;
+            setError((err && err.message) || String(err));
+          });
+          return function () { alive = false; };
+        }, [pipeline]);
+        const patchEntry = function (index, patch) {
+          setEntries(function (prev) {
+            const next = (prev || []).map(function (entry, i) { return i === index ? Object.assign({}, entry, patch) : entry; });
+            model.entries = next;
+            return next;
+          });
+        };
+        const addBranch = function (index) {
+          const entry = (entries || [])[index];
+          const name = String(entry.custom || "").trim();
+          if (!name) return;
+          const options = entry.options.indexOf(name) >= 0 ? entry.options : entry.options.concat([name]);
+          const selected = entry.selected.indexOf(name) >= 0 ? entry.selected : entry.selected.concat([name]);
+          patchEntry(index, { options: options, selected: selected, custom: "" });
+        };
+        const fields = [];
+        (entries || []).forEach(function (entry, index) {
+          const source = entry.source;
+          fields.push(h("datalist", { key: "dl-" + index, id: entry.listId }, entry.options.map(function (branch) {
+            return h("option", { key: branch, value: branch }, branch);
+          })));
+          if (entry.kind === "multi") {
+            fields.push(h(YxField, { key: "src-" + index, label: source.name + " · 运行分支（可多选）" },
+              h("select", {
+                className: "dps-select", multiple: true, size: Math.min(5, Math.max(3, entry.options.length)),
+                "aria-label": source.name + "运行分支", value: entry.selected,
+                onChange: function (event) { patchEntry(index, { selected: Array.from(event.target.selectedOptions).map(function (o) { return o.value; }) }); }
+              }, entry.options.map(function (branch) { return h("option", { key: branch, value: branch }, branch); }))
+            ));
+            fields.push(h("div", { key: "custom-" + index, className: "yx-status-row" },
+              h(YxField, { label: "手动添加分支" },
+                h("input", {
+                  className: "dps-input", type: "text", placeholder: "列表里没有？手动输入分支名称", list: entry.listId,
+                  value: entry.custom, onChange: function (event) { patchEntry(index, { custom: event.target.value }); }
+                })
+              ),
+              h(YxButton, { text: "添加分支", onClick: function () { addBranch(index); } })
+            ));
+          } else {
+            fields.push(h(YxField, { key: "src-" + index, label: source.name + (source.isBranchMode ? " · 运行分支（手动输入）" : " · 运行分支") },
+              h("input", {
+                className: "dps-input", type: "text", placeholder: "留空使用流水线默认分支", list: entry.listId,
+                "aria-label": source.name + "运行分支",
+                value: entry.text, onChange: function (event) { patchEntry(index, { text: event.target.value }); }
+              })
+            ));
+          }
+          if (source.warning) fields.push(h("div", { key: "warn-" + index, className: "dps-callout" }, trText(source.warning)));
+        });
+        return h(React.Fragment, null,
+          error
+            ? h("div", { className: "dps-callout" }, trText("代码源与分支读取失败：" + error + "。可直接用流水线默认配置运行，或在下方手动填写分支。"))
+            : (entries === null ? h("div", { className: "dps-callout" }, trText("正在读取代码源与分支…")) : null),
+          h("div", { className: "dps-form" },
+            fields,
+            entries && entries.length === 0 ? h(YxEmpty, { title: "没有可配置的代码源", detail: "将使用流水线默认配置运行。" }) : null,
+            error ? h(YxField, { label: "运行分支（手动输入，可选）" },
+              h("input", {
+                className: "dps-input", type: "text", placeholder: "留空使用流水线默认分支",
+                value: manualBranch, onChange: function (event) { const value = event.target.value; setManualBranch(value); model.manualBranch = value; }
+              })) : null,
+            h(YxField, { label: "运行备注" },
+              h("textarea", {
+                className: "dps-textarea yx-textarea", placeholder: "可选，填写本次运行备注",
+                value: comment, onChange: function (event) { const value = event.target.value; setComment(value); model.comment = value; }
+              }))
+          )
+        );
+      }
+      // 运行流水线弹窗页脚（React）：确认运行期间禁用按钮；onRun 失败时 toast 并恢复可点。
+      function YxRunPipelineActions({ onRun, onCancel }) {
+        const [busy, setBusy] = React.useState(false);
+        const run = function () {
+          if (busy) return;
+          setBusy(true);
+          Promise.resolve().then(onRun)
+            .catch(function (error) { yxToast((error && error.message) || String(error), true); })
+            .finally(function () { setBusy(false); });
+        };
+        return h(React.Fragment, null,
+          h(YxButton, { text: "取消", onClick: onCancel }),
+          h(YxButton, { text: "确认运行", cls: "primary", disabled: busy, onClick: run })
+        );
+      }
       // 运行弹窗立即渲染：先给出备注与“确认运行”，分支读取成功后补充代码源控件，
       // 读取失败也不阻塞——可直接用流水线默认配置运行，或手动填写分支。
       function openRunPipeline(pipeline) {
-        var dialog = yxModal("运行流水线：" + pipeline.name, true);
-        var form = yxNode("div", "yx-form");
-        var statusNote = yxNode("div", "yx-note", "正在读取代码源与分支…");
-        var sourceFields = [];
-        var manualBranchInput = null;
-        var commentInput = yxInput("textarea", "可选，填写本次运行备注");
-        var commentField = yxField("运行备注", commentInput);
-        form.append(commentField);
-        dialog.body.append(statusNote, form);
-        function confirmRun(event) {
-          var runningBranches = {}; var branchModeBranches = []; var missingRepo = [];
-          sourceFields.forEach(function (entry) {
-            if (entry.source.isBranchMode) {
-              if (entry.control.multiple) {
-                Array.from(entry.control.selectedOptions).forEach(function (option) { var value = option.value.trim(); if (value) branchModeBranches.push(value); });
+        const dialog = yxModal("运行流水线：" + pipeline.name, true);
+        const model = { entries: null, manual: false, manualBranch: "", comment: "" };
+        const onRun = function () {
+          const runningBranches = {}; const branchModeBranches = []; const missingRepo = [];
+          (model.entries || []).forEach(function (entry) {
+            const source = entry.source;
+            if (source.isBranchMode) {
+              if (entry.kind === "multi") {
+                (entry.selected || []).forEach(function (value) { const branch = String(value).trim(); if (branch) branchModeBranches.push(branch); });
               } else {
-                var manual = entry.control.value.trim();
-                if (manual) branchModeBranches.push(manual);
+                const value = String(entry.text || "").trim();
+                if (value) branchModeBranches.push(value);
               }
               return;
             }
-            var value = entry.control.value.trim();
+            const value = String(entry.text || "").trim();
             if (!value) return;
-            if (entry.source.repo) runningBranches[entry.source.repo] = value;
-            else missingRepo.push(entry.source.name || "代码源");
+            if (source.repo) runningBranches[source.repo] = value;
+            else missingRepo.push(source.name || "代码源");
           });
-          if (manualBranchInput) { var manualValue = manualBranchInput.value.trim(); if (manualValue) branchModeBranches.push(manualValue); }
+          if (model.manual) { const value = String(model.manualBranch || "").trim(); if (value) branchModeBranches.push(value); }
           if (missingRepo.length) yxToast("这些代码源未识别到仓库地址，本次运行将使用流水线默认分支：" + missingRepo.join("、"), true);
-          var submit = event.currentTarget; submit.disabled = true;
-          yxRpc("pipeline.run.create", rpcArgs({ pipelineId: pipeline.id, branchModeBranches: branchModeBranches, runningBranches: runningBranches, comment: commentInput.value })).then(function (result) {
-            dialog.close(); yxToast("流水线已开始运行，实例 #" + result.pipelineRunId); loadPipelines();
-          }).catch(function (error) { yxToast(error.message, true); }).finally(function () { submit.disabled = false; });
-        }
-        dialog.foot.textContent = ""; dialog.foot.append(yxButton("取消", "", dialog.close), yxButton("确认运行", "primary", confirmRun));
-        yxRpc("pipeline.branches", rpcArgs({ pipelineId: pipeline.id })).then(function (sources) {
-          statusNote.remove();
-          (sources || []).forEach(function (source) {
-            var branches = Array.from(new Set([source.defaultBranch].concat(source.branches || []).filter(Boolean)));
-            var datalist = yxNode("datalist");
-            datalist.id = "yx-branch-list-" + (++branchDatalistSeq);
-            branches.forEach(function (branch) { var option = yxNode("option", "", branch); option.value = branch; datalist.append(option); });
-            form.insertBefore(datalist, commentField);
-            var control;
-            var sourceField;
-            if (source.isBranchMode && branches.length) {
-              control = yxNode("select", "yx-select");
-              control.multiple = true;
-              control.size = Math.min(5, Math.max(3, branches.length));
-              branches.forEach(function (branch) { var option = yxNode("option", "", branch); option.value = branch; option.selected = branch === source.defaultBranch; control.append(option); });
-              control.setAttribute("aria-label", source.name + "运行分支");
-              sourceField = yxField(source.name + " · 运行分支（可多选）", control);
-              form.insertBefore(sourceField, commentField);
-              var customInput = yxInput("text", "列表里没有？手动输入分支名称", "");
-              customInput.setAttribute("list", datalist.id);
-              var addButton = yxButton("添加分支", "", function () {
-                var name = customInput.value.trim();
-                if (!name) return;
-                var option = Array.from(control.options).find(function (item) { return item.value === name; });
-                if (!option) { option = yxNode("option", "", name); option.value = name; control.append(option); }
-                option.selected = true;
-                customInput.value = "";
-              });
-              var customRow = yxNode("div", "yx-status-row");
-              customRow.append(yxField("手动添加分支", customInput), addButton);
-              form.insertBefore(customRow, commentField);
-            } else {
-              control = yxInput("text", "留空使用流水线默认分支", source.defaultBranch || "");
-              control.setAttribute("list", datalist.id);
-              control.setAttribute("aria-label", source.name + "运行分支");
-              sourceField = yxField(source.name + (source.isBranchMode ? " · 运行分支（手动输入）" : " · 运行分支"), control);
-              form.insertBefore(sourceField, commentField);
-            }
-            if (source.warning) form.insertBefore(yxNode("div", "yx-note", source.warning), commentField);
-            sourceFields.push({ source: source, control: control });
+          return yxRpc("pipeline.run.create", rpcArgs({ pipelineId: pipeline.id, branchModeBranches: branchModeBranches, runningBranches: runningBranches, comment: model.comment })).then(function (result) {
+            dialog.close();
+            yxToast("流水线已开始运行，实例 #" + result.pipelineRunId);
+            loadPipelines();
           });
-          if (!sourceFields.length) form.insertBefore(empty("没有可配置的代码源", "将使用流水线默认配置运行。"), commentField);
-        }).catch(function (error) {
-          statusNote.textContent = "代码源与分支读取失败：" + error.message + "。可直接用流水线默认配置运行，或在下方手动填写分支。";
-          manualBranchInput = yxInput("text", "留空使用流水线默认分支", "");
-          form.insertBefore(yxField("运行分支（手动输入，可选）", manualBranchInput), commentField);
-        });
+        };
+        dialog.renderBody(h(YxRunPipelineBody, { pipeline: pipeline, model: model }));
+        dialog.renderFoot(h(YxRunPipelineActions, { onRun: onRun, onCancel: dialog.close }));
+        return dialog;
       }
 
       // 运行详情正文（React）：pipeline.run.get 的三态由 state 表达；阶段里「日志」按钮打开 openJobLog。
@@ -12009,105 +12071,114 @@ window.__ModuleLoader__.load({
         yxConfirm("确认对缺陷 " + (run.serial || run.defectId) + " 执行「" + labels[decision] + "」？", submit, { title: labels[decision], danger: true, okLabel: labels[decision] });
       }
 
-      function openRunDetail(runId) {
-        var dialog = yxModal("运行详情", true);
-        dialog.body.append(empty("正在读取", runId));
-        yxRpc("runs.get", { runId: runId }).then(function (run) {
-          dialog.body.textContent = "";
-          var head = yxNode("div", "yx-record-head");
-          head.append(runBadge(run.status), yxNode("strong", "", (run.serial || run.defectId) + " " + (run.subject || "")));
-          var meta = yxNode("div", "yx-record-meta");
-          meta.append(yxNode("span", "", "规则：" + (run.policyName || run.policyId)));
-          meta.append(yxNode("span", "", (POLICY_MODE_META[run.mode] || {}).label || run.mode));
-          meta.append(yxNode("span", "", shortDateTime(run.startedAt) + (run.endedAt ? " → " + shortDateTime(run.endedAt) : "") + (run.durationMs ? " · " + Math.round(run.durationMs / 1000) + " 秒" : "")));
-          dialog.body.append(head, meta);
-          if (run.error) dialog.body.append(yxNode("div", "yx-note", "失败原因：" + run.error));
-
-          var steps = yxNode("div", "yx-record-list");
-          (run.steps || []).forEach(function (step) {
-            var row = yxNode("article", "yx-record");
-            var stepHead = yxNode("div", "yx-record-head");
-            stepHead.append(yxNode("span", "yx-badge ok", "✓"), yxNode("strong", "", RUN_STATUS_META[step.name] ? RUN_STATUS_META[step.name][0] : step.name));
-            row.append(stepHead);
-            if (step.detail) {
-              var stepMeta = yxNode("div", "yx-record-meta");
-              stepMeta.append(yxNode("span", "", step.detail));
-              row.append(stepMeta);
-            }
-            if (step.at) {
-              var stepFoot = yxNode("div", "yx-record-foot");
-              stepFoot.append(yxNode("span", "yx-muted", shortDateTime(step.at)));
-              row.append(stepFoot);
-            }
-            steps.append(row);
-          });
-          if ((run.steps || []).length) dialog.body.append(yxNode("h4", "", "步骤"), steps);
-
-          var result = run.result || {};
-          if (result.summary || result.rootCause || result.plan) {
-            var card = yxNode("div", "yx-card");
-            if (result.outcome) card.append(yxNode("p", "", "结论：" + (OUTCOME_META[result.outcome] || result.outcome)));
-            if (result.summary) card.append(yxNode("p", "", "摘要：" + result.summary));
-            if (result.rootCause) card.append(yxNode("p", "", "根因：" + result.rootCause));
-            if (result.plan) card.append(yxNode("p", "", "方案：" + result.plan));
-            if (result.risk) card.append(yxNode("p", "", "风险：" + result.risk));
-            if (result.branch) card.append(yxNode("p", "", "分支：" + result.branch));
-            if ((result.commits || []).length) card.append(yxNode("p", "", "提交：" + result.commits.join(" ")));
-            if ((result.changedFiles || []).length) {
-              var files = yxNode("ul", "");
-              result.changedFiles.forEach(function (file) { files.append(yxNode("li", "", file)); });
-              card.append(yxNode("p", "", "改动文件（" + result.changedFiles.length + "）："), files);
-            }
-            (result.verify || []).forEach(function (item) {
-              card.append(yxNode("p", "", (item.ok ? "✅" : "❌") + " " + item.command));
-            });
-            if (result.mrUrl) {
-              var mrLink = yxNode("a", "yx-link", result.mrUrl);
-              mrLink.href = result.mrUrl;
-              mrLink.target = "_blank";
-              mrLink.rel = "noreferrer";
-              card.append(yxNode("p", "", "合并请求："), mrLink);
-            }
-            dialog.body.append(yxNode("h4", "", "结果"), card);
-          }
-          if ((run.log || []).length) {
-            var logList = yxNode("div", "yx-record-list");
-            run.log.slice(-30).forEach(function (entry) {
-              var row = yxNode("article", "yx-record");
-              var logMeta = yxNode("div", "yx-record-meta");
-              logMeta.append(yxNode("span", "", (entry.t ? entry.t + " " : "") + (entry.m || "")));
-              row.append(logMeta);
-              logList.append(row);
-            });
-            dialog.body.append(yxNode("h4", "", "日志（最近 " + Math.min(30, run.log.length) + " 条）"), logList);
-          }
-
-          dialog.foot.textContent = "";
-          if (run.sessionId) {
-            dialog.foot.append(yxButton("打开会话", "ai", function () { openRunSession(run); }));
-          }
-          if (run.status === "awaiting-confirm") {
-            dialog.foot.append(yxButton("✓ 批准并修复", "primary", function () { confirmRun(run, "approve"); }));
-            dialog.foot.append(yxButton("✍ 转人工", "", function () { confirmRun(run, "handoff"); }));
-            dialog.foot.append(yxButton("✕ 忽略", "danger", function () { confirmRun(run, "reject"); }));
-          }
-          if (["queued", "fetching", "classifying", "agent-running", "submitting", "writeback"].indexOf(run.status) >= 0) {
-            dialog.foot.append(yxButton("取消", "danger", function () {
+      // 运行详情正文（React，纯展示）：head（状态徽标 + 标题）、元信息、失败原因、步骤、结果卡（摘要/根因/方案/提交/改动文件/校验/MR）与最近 30 条日志。
+      function YxRunDetailBody({ run }) {
+        const statusMeta = RUN_STATUS_META[run.status] || [run.status || "未知", ""];
+        const steps = run.steps || [];
+        const result = run.result || {};
+        const logs = run.log || [];
+        return h(React.Fragment, null,
+          h("div", { className: "yx-record-head" },
+            h("span", { className: "dps-badge" + (statusMeta[1] ? " " + statusMeta[1] : "") }, trText(statusMeta[0])),
+            h("strong", null, trText((run.serial || run.defectId) + " " + (run.subject || "")))
+          ),
+          h("div", { className: "yx-record-meta" },
+            h("span", null, trText("规则：" + (run.policyName || run.policyId))),
+            h("span", null, trText((POLICY_MODE_META[run.mode] || {}).label || run.mode)),
+            h("span", null, trText(shortDateTime(run.startedAt) + (run.endedAt ? " → " + shortDateTime(run.endedAt) : "") + (run.durationMs ? " · " + Math.round(run.durationMs / 1000) + " 秒" : "")))
+          ),
+          run.error ? h("div", { className: "dps-callout" }, trText("失败原因：" + run.error)) : null,
+          steps.length ? h(React.Fragment, null,
+            h("h4", null, trText("步骤")),
+            h("div", { className: "yx-record-list" }, steps.map(function (step, index) {
+              return h("article", { key: index, className: "yx-record" },
+                h("div", { className: "yx-record-head" },
+                  h("span", { className: "dps-badge ok" }, "✓"),
+                  h("strong", null, trText(RUN_STATUS_META[step.name] ? RUN_STATUS_META[step.name][0] : step.name))
+                ),
+                step.detail ? h("div", { className: "yx-record-meta" }, h("span", null, trText(step.detail))) : null,
+                step.at ? h("div", { className: "yx-record-foot" }, h("span", { className: "dps-muted" }, trText(shortDateTime(step.at)))) : null
+              );
+            }))
+          ) : null,
+          (result.summary || result.rootCause || result.plan) ? h(React.Fragment, null,
+            h("h4", null, trText("结果")),
+            h("div", { className: "dps-card" },
+              result.outcome ? h("p", null, trText("结论：" + (OUTCOME_META[result.outcome] || result.outcome))) : null,
+              result.summary ? h("p", null, trText("摘要：" + result.summary)) : null,
+              result.rootCause ? h("p", null, trText("根因：" + result.rootCause)) : null,
+              result.plan ? h("p", null, trText("方案：" + result.plan)) : null,
+              result.risk ? h("p", null, trText("风险：" + result.risk)) : null,
+              result.branch ? h("p", null, trText("分支：" + result.branch)) : null,
+              (result.commits || []).length ? h("p", null, trText("提交：" + result.commits.join(" "))) : null,
+              (result.changedFiles || []).length ? h(React.Fragment, null,
+                h("p", null, trText("改动文件（" + result.changedFiles.length + "）：")),
+                h("ul", null, result.changedFiles.map(function (file, index) { return h("li", { key: index }, trText(file)); }))
+              ) : null,
+              (result.verify || []).map(function (item, index) {
+                return h("p", { key: "verify-" + index }, trText((item.ok ? "✅" : "❌") + " " + item.command));
+              }),
+              result.mrUrl ? h("p", null, trText("合并请求："),
+                h("a", { className: "yx-link", href: result.mrUrl, target: "_blank", rel: "noreferrer" }, trText(result.mrUrl))) : null
+            )
+          ) : null,
+          logs.length ? h(React.Fragment, null,
+            h("h4", null, trText("日志（最近 " + Math.min(30, logs.length) + " 条）")),
+            h("div", { className: "yx-record-list" }, logs.slice(-30).map(function (entry, index) {
+              return h("article", { key: index, className: "yx-record" },
+                h("div", { className: "yx-record-meta" },
+                  h("span", null, trText((entry.t ? entry.t + " " : "") + (entry.m || "")))
+                )
+              );
+            }))
+          ) : null
+        );
+      }
+      // 运行详情页脚（React）：打开会话 / 待确认（批准并修复、转人工、忽略）/ 进行中取消 / 失败类重试 / 关闭，随 run 状态渲染。
+      function YxRunDetailActions({ run, dialog }) {
+        const buttons = [];
+        if (run.sessionId) {
+          buttons.push(h(YxButton, { key: "session", text: "打开会话", cls: "ai", onClick: function () { openRunSession(run); } }));
+        }
+        if (run.status === "awaiting-confirm") {
+          buttons.push(h(YxButton, { key: "approve", text: "✓ 批准并修复", cls: "primary", onClick: function () { confirmRun(run, "approve"); } }));
+          buttons.push(h(YxButton, { key: "handoff", text: "✍ 转人工", onClick: function () { confirmRun(run, "handoff"); } }));
+          buttons.push(h(YxButton, { key: "reject", text: "✕ 忽略", cls: "danger", onClick: function () { confirmRun(run, "reject"); } }));
+        }
+        if (["queued", "fetching", "classifying", "agent-running", "submitting", "writeback"].indexOf(run.status) >= 0) {
+          buttons.push(h(YxButton, {
+            key: "cancel", text: "取消", cls: "danger", onClick: function () {
               yxRpc("runs.cancel", { runId: run.id }).then(function () { yxToast("已请求取消"); loadRuns(); }).catch(function (error) { yxToast("取消失败：" + error.message, true); });
-            }));
-          }
-          if (["needs-human", "failed", "canceled", "interrupted"].indexOf(run.status) >= 0) {
-            dialog.foot.append(yxButton("重试", "", function () {
+            }
+          }));
+        }
+        if (["needs-human", "failed", "canceled", "interrupted"].indexOf(run.status) >= 0) {
+          buttons.push(h(YxButton, {
+            key: "retry", text: "重试", onClick: function () {
               yxRpc("runs.retry", { runId: run.id }).then(function () { yxToast("已重新入队"); dialog.close(); loadRuns(); }).catch(function (error) { yxToast("重试失败：" + error.message, true); });
-            }));
-          }
-          dialog.foot.append(yxButton("关闭", "", dialog.close));
+            }
+          }));
+        }
+        buttons.push(h(YxButton, { key: "close", text: "关闭", onClick: dialog.close }));
+        return h(React.Fragment, null, buttons);
+      }
+      function openRunDetail(runId) {
+        const dialog = yxModal("运行详情", true);
+        const showRun = function (run) {
+          dialog.renderBody(h(YxRunDetailBody, { run: run }));
+          dialog.renderFoot(h(YxRunDetailActions, { run: run, dialog: dialog }));
+        };
+        const showError = function (message) {
+          dialog.renderBody(h(YxEmpty, { title: "读取失败", detail: message }));
+          dialog.renderFoot(h(YxButton, { text: "关闭", onClick: dialog.close }));
+        };
+        dialog.renderBody(h(YxEmpty, { title: "正在读取", detail: runId }));
+        yxRpc("runs.get", { runId: runId }).then(function (run) {
+          showRun(run || {});
         }).catch(function (error) {
-          dialog.body.textContent = "";
-          dialog.body.append(empty("读取失败", error.message));
-          dialog.foot.textContent = "";
-          dialog.foot.append(yxButton("关闭", "", dialog.close));
+          showError((error && error.message) || String(error));
         });
+        return dialog;
       }
 
       // 运行详情 → 打开该次运行的智能体会话（会话留在工作区内，可继续人工接手）。

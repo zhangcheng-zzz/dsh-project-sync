@@ -545,3 +545,16 @@ test("yunxiao account form, repo detail and policy test dialogs render React bod
   assert.ok(!client.includes("function renderRepoBranches("));
   assert.ok(!client.includes("function renderRepoMrs("));
 });
+
+test("yunxiao run-pipeline form and orchestration run-detail dialogs render React bodies", () => {
+  assert.ok(client.includes("function YxRunPipelineBody({ pipeline, model })"));
+  assert.ok(client.includes("function YxRunPipelineActions({ onRun, onCancel })"));
+  assert.ok(client.includes("function YxRunDetailBody({ run })"));
+  assert.ok(client.includes("function YxRunDetailActions({ run, dialog })"));
+  assert.ok(client.includes("dialog.renderBody(h(YxRunPipelineBody, { pipeline: pipeline, model: model }));"));
+  assert.ok(client.includes("dialog.renderFoot(h(YxRunPipelineActions, { onRun: onRun, onCancel: dialog.close }));"));
+  assert.ok(client.includes("dialog.renderBody(h(YxRunDetailBody, { run: run }));"));
+  assert.ok(client.includes("dialog.renderFoot(h(YxRunDetailActions, { run: run, dialog: dialog }));"));
+  assert.ok(!client.includes('var form = yxNode("div", "yx-form");'));
+  assert.ok(!client.includes("var sourceFields = [];"));
+});
