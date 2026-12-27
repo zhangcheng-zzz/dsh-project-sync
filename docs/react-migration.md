@@ -1,7 +1,7 @@
 # 客户端 React / i18n 渐进迁移进度
 
 > 记录 2026-12-27 起的渐进迁移批次。原则：不整页重写，按模块拆出 React 组件；每步在本地 DSH GUI 验证后提交；
-> 无 react-dom 时能退回的实现保留退化路径（至少 toast）。当前测试基线：`npm test` 103/103 通过（2026-12-28 收尾批次）。
+> 无 react-dom 时能退回的实现保留退化路径（至少 toast）。当前测试基线：`npm test` 108/108 通过（2026-12-28 收尾批次）。
 
 ## 已迁移的模块
 
@@ -75,7 +75,7 @@
 - 第二批：`openAccountForm`（`YxAccountFormBody` 受控表单 + 共享 `model.values`；`YxAccountFormActions` 负责保存 busy 禁用、失败 toast 后恢复）、`openRepoDetail`（`YxRepoDetailBody` + `YxRepoBranches` / `YxRepoMrs`：合并请求/分支页签各自挂载时拉取，合入确认沿用 `yxConfirm`，合并 busy 用 `setBusy(dialog.body)`）、`testPolicyMatches`（`YxPolicyTestBody`：读取中 / 失败 / 结果与空态）。
 - 第三批：`openRunPipeline`（`YxRunPipelineBody`：加载代码源/分支，多选分支 + 手动添加分支（datalist）、文本分支输入、warning、无代码源空态、读取失败回退手填；`YxRunPipelineActions` 负责确认运行 busy 禁用与失败 toast 后恢复，表单值镜像到共享 `model`）、`openRunDetail`（`YxRunDetailBody` 状态徽标/元信息/失败原因/步骤/结果卡（摘要、根因、方案、验证、MR）/最近 30 条日志；`YxRunDetailActions` 按 run 状态渲染打开会话、✓ 批准并修复/✍ 转人工/✕ 忽略、取消、重试、关闭）。
 - 第四批：`openDefect`（`YxDefectDetailBody`：状态/负责人受控下拉（就地 `defect.status.update` / `defect.assignee.update`，失败回滚 tone 与值）、负责人下拉 `onFocus/onPointerDown` 懒加载 `defect.members` 并刷新选项、草稿/处理入口按 `defectHandleAllowed` 显隐并在点击时关闭详情后 `runHandleDefect`、元信息、警告、描述 `YxRich`（沿用 `renderRich` 白名单清洗/image 预览）、图片缩略图 `YxAttachmentThumb`（直链失败换新地址重试一次）与非图片行 `YxAttachmentRow`（预览/打开/下载）、评论列表 `YxRich`、评论发布框（Ctrl/Cmd+Enter、maxLength 10000、发布中禁用与文案、发布后 `defect.get` 整体刷新）；`openDefect` 加载/失败三态由 body 重挂切换）。
-- 仍为命令式正文：规则编辑抽屉（`openPolicyDrawer`）；新写正文一律用 `dialog.renderBody` / `renderFoot`。
+- 第五批（最后一处）：`openPolicyDrawer`（`YxPolicyDrawerBody` + 字段组件 `YxPolicyGroup` / `YxPolicyText` / `YxPolicyNumber` / `YxPolicyArea` / `YxPolicyTextarea` / `YxPolicyCheck` / `YxPolicySelect`：文本/数字/多值文本/多行指令按原语义失焦提交（trim / clamp / 按换行逗号分号切分），勾选、radio、下拉即时提交并重渲染；`model.followScope` 控制账号/项目两行的显隐；`defect.statusOptions` 与 `defect.members` 异步就绪后重绘下拉，当前值不在候选中时补「（当前项目无此状态）」/「（当前 ID）」标注项；保存前校验规则名称与触发状态、`policies.save`、成功关闭 + toast + `loadPolicies`、失败 toast，busy 沿用 `setBusy(dialog.foot)`）。至此所有 `yxModal` 调用方均使用 `renderBody` / `renderFoot`；旧的 `dialog.body/foot` 命令式 API 仅保留兼容。
 
 ### i18n
 
@@ -87,9 +87,9 @@
 
 ## 迁移状态 / 已知缺口
 
-- **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`，正文仅剩规则编辑抽屉（见「云效弹窗（yxModal）正文」）。
+- **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`，正文均由调用方以 `renderBody` / `renderFoot` 做 React 渲染（见「云效弹窗（yxModal）正文」）。
 - **`DomChunk`**：`DomChunk` 与 `PopMenuNodes` 辅助组件已删除，客户端不再用占位容器嵌旧 DOM；项目工作台页面 root 由 `pageReactRoots` 管理，云效页面 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact`/`unmountYxReact`）管理，`render()`/`stop()` 前统一 unmount；React 页不走 `yxLiftPageHead`。
-- **仍返回 DOM 节点的构建器**：`btn`、`el`、`yxNode`、`empty`、`personBadge`/`defectChip`（部分位置）等通用工具仍用于 `yxModal` 正文、`emptyState`、表单字段等命令式区域；项目页头 / 侧栏与云效侧栏已不再使用它们，弹层菜单项不再嵌旧 DOM。
+- **仍返回 DOM 节点的构建器**：`btn`、`el`、`yxNode`、`empty`、`personBadge`/`defectChip`（部分位置）等通用工具仍用于 `emptyState`、`renderRich`、`fieldEl` 等辅助区域；项目页头 / 侧栏、云效侧栏与 `yxModal` 正文弹窗已不再使用它们，弹层菜单项不再嵌旧 DOM。
 - **i18n 仍非“全量”**：词典/规则已覆盖大部分静态与常见动态文案（静态扫描缺口 635→11（多为拼接片段/日志）），但仍有 JSX/命令式代码中 hard-code 中文与拼接文案未入词条；部署页部分标签已补 trText，云效数据值（状态名、优先级值等）若不在词典仍显示中文。
 
 ## 约定与注意
@@ -104,6 +104,6 @@
 
 ## 后续优先级建议
 
-1. 把云效 `yxModal` 最后的手写正文（规则编辑抽屉 `openPolicyDrawer`）迁为 React；已迁：确认框、流水线详情、流水线运行详情、任务日志、账号表单、代码库详情、试运行匹配、运行流水线表单、编排运行详情、缺陷详情；
+1. `yxModal` 正文已全部迁为 React（最后一处规则编辑抽屉见「云效弹窗（yxModal）正文」）；后续可做一次全量 GUI 冒烟验收；
 2. 随 `yxModal` 正文迁移逐块清理仍用于命令式区域的 `btn` / `el` / `yxNode` / `empty` / `personBadge` / `defectChip` 等 DOM 构建器；
 3. i18n 剩余 11 条静态拼接缺口与少量未包 `trText` 的显示位置；云效数据值（状态名、优先级值等）不在词典时仍显示中文。

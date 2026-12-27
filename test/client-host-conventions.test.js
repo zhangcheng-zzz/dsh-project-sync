@@ -570,3 +570,18 @@ test("yunxiao defect detail dialog renders React body with rich/attachment helpe
   assert.ok(!client.includes("function attachmentThumb("));
   assert.ok(!client.includes("function attachmentRow("));
 });
+
+test("yunxiao policy drawer body and field controls are React components", () => {
+  assert.ok(client.includes("function YxPolicyDrawerBody({ base, model })"));
+  assert.ok(client.includes("function YxPolicyGroup({ title, children })"));
+  assert.ok(client.includes("function YxPolicyText({ label, value, placeholder, onCommit })"));
+  assert.ok(client.includes("function YxPolicyNumber({ label, value, min, max, onCommit })"));
+  assert.ok(client.includes("function YxPolicyArea({ label, value, placeholder, onCommit })"));
+  assert.ok(client.includes("function YxPolicyTextarea({ label, value, placeholder, rows, onCommit })"));
+  assert.ok(client.includes("function YxPolicyCheck({ label, checked, onChange })"));
+  assert.ok(client.includes("function YxPolicySelect({ label, options, value, onChange, role })"));
+  assert.ok(client.includes("dialog.renderBody(h(YxPolicyDrawerBody, { base: base, model: model }));"));
+  assert.ok(client.includes('h(YxButton, { text: "试运行匹配", onClick: function () { testPolicyMatches(base); } })'));
+  assert.ok(!client.includes("function fillSelectOptions("));
+  assert.ok(!client.includes('dialog.foot.append(yxButton("保存规则"'));
+});

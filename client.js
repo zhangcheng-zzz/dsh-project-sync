@@ -11698,9 +11698,195 @@ window.__ModuleLoader__.load({
 
       // 规则编辑抽屉：分"触发 / 匹配 / 处理方式 / 提交与回写"四组；保存前宿主会校验
       // MR 仓库 ID 与回写状态名。scope 跟随当前账号/项目时存空值。
+      // 规则编辑抽屉的字段组件（React）：文本/数字/多值文本在失焦时提交并按原规则 trim/夹取/切分；选择框、勾选、radio 受控即时提交。
+      function YxPolicyGroup({ title, children }) {
+        return h("div", { className: "yx-policy-group" },
+          h("h4", { className: "yx-policy-group-title" }, trText(title)),
+          children
+        );
+      }
+      function YxPolicyText({ label, value, placeholder, onCommit }) {
+        const [text, setText] = React.useState(value || "");
+        return h(YxField, { label: label },
+          h("input", {
+            className: "dps-input", type: "text", placeholder: placeholder || "", value: text,
+            onChange: function (event) { setText(event.target.value); },
+            onBlur: function () { const trimmed = text.trim(); setText(trimmed); onCommit(trimmed); }
+          })
+        );
+      }
+      function YxPolicyNumber({ label, value, min, max, onCommit }) {
+        const [text, setText] = React.useState(String(value == null ? "" : value));
+        return h(YxField, { label: label },
+          h("input", {
+            className: "dps-input", type: "number", min: String(min), max: String(max), value: text,
+            onChange: function (event) { setText(event.target.value); },
+            onBlur: function () { const next = clampNumber(text, min, max); setText(String(next)); onCommit(next); }
+          })
+        );
+      }
+      function YxPolicyArea({ label, value, placeholder, onCommit }) {
+        const [text, setText] = React.useState((value || []).join("，"));
+        return h(YxField, { label: label },
+          h("textarea", {
+            className: "dps-textarea yx-textarea yx-textarea-compact", rows: 2, placeholder: placeholder || "", value: text,
+            onChange: function (event) { setText(event.target.value); },
+            onBlur: function () {
+              onCommit(text.split(/[\n,，;；]/).map(function (item) { return item.trim(); }).filter(Boolean));
+            }
+          })
+        );
+      }
+      function YxPolicyCheck({ label, checked, onChange }) {
+        return h("label", { className: "yx-notify-toggle" },
+          h("span", null, trText(label)),
+          h("input", {
+            className: "dps-input", type: "checkbox", checked: Boolean(checked),
+            onChange: function (event) { onChange(event.target.checked); }
+          })
+        );
+      }
+      // 多行自由文本（用于处理规则提示词）：本地状态显示，失焦时把原样文本提交到 base（与旧 change 事件语义一致）。
+      function YxPolicyTextarea({ label, value, placeholder, rows, onCommit }) {
+        const [text, setText] = React.useState(value || "");
+        return h(YxField, { label: label },
+          h("textarea", {
+            className: "dps-textarea yx-textarea", rows: rows || 2, placeholder: placeholder || "", value: text,
+            onChange: function (event) { setText(event.target.value); },
+            onBlur: function () { onCommit(text); }
+          })
+        );
+      }
+      // 与旧 fillSelectOptions 输出同构：当前值不在候选中时补一个带标注的缺省项（状态/负责人），避免视觉上被静默清空。
+      function YxPolicySelect({ label, options, value, onChange, role }) {
+        const current = value || "";
+        const list = options.slice();
+        if (current && !list.some(function (option) { return option.value === current; })) {
+          list.unshift({ value: current, label: current + (role === "status" ? "（当前项目无此状态）" : role === "members" ? "（当前 ID）" : "") });
+        }
+        return h(YxField, { label: label },
+          h("select", {
+            className: "dps-select", value: current,
+            onChange: function (event) { onChange(event.target.value); }
+          }, list.map(function (option, index) {
+            return h("option", { key: index, value: option.value }, trText(option.label));
+          }))
+        );
+      }
+
+      // 规则编辑抽屉正文（React）：表单值直接写入 base（保存时读取），用 tick 重渲染让勾选/radio/依赖项与异步候选项即时刷新。
+      // 原始 onChange 语义保留：文本/数字/多值文本在失焦（blur）时提交，勾选/radio/下拉即时提交。
+      function YxPolicyDrawerBody({ base, model }) {
+        const [, setTick] = React.useState(0);
+        const [, setOptionsTick] = React.useState(0);
+        const refresh = function () { setTick(function (value) { return value + 1; }); };
+        React.useEffect(function () {
+          const scopeProjectId = base.scope.projectId || (selectedProject() && selectedProject().id) || "";
+          if (!scopeProjectId) return;
+          yxRpc("defect.statusOptions", rpcArgs({ projectId: scopeProjectId })).then(function (result) {
+            state.defectStatusOptions = result.items || [];
+            setOptionsTick(function (value) { return value + 1; });
+          }).catch(function () {});
+          yxRpc("defect.members", rpcArgs({ projectId: scopeProjectId })).then(function (members) {
+            state.defectMembers = Array.isArray(members) ? members : (members && members.items) || [];
+            setOptionsTick(function (value) { return value + 1; });
+          }).catch(function () {});
+        }, []);
+        const followScope = Boolean(model.followScope);
+        const statusNameOptions = function () {
+          return [{ value: "", label: "（不流转）" }].concat((state.defectStatusOptions || []).map(function (item) {
+            return { value: item.name, label: item.name };
+          }));
+        };
+        const memberOptions = function (emptyLabel) {
+          return [{ value: "", label: emptyLabel }].concat((state.defectMembers || []).map(function (item) {
+            return { value: item.id, label: item.name };
+          }));
+        };
+        const accountOptions = [{ value: "", label: "（选择账号）" }].concat((state.server.accounts || []).map(function (account) {
+          return { value: account.id, label: account.name };
+        }));
+        const toggleScope = function (checked) { model.followScope = checked; refresh(); };
+        const toggleKind = function (kind, checked) {
+          const kinds = base.trigger.statusKinds || [];
+          if (checked && kinds.indexOf(kind) < 0) kinds.push(kind);
+          if (!checked) base.trigger.statusKinds = kinds.filter(function (item) { return item !== kind; });
+          refresh();
+        };
+        return h(React.Fragment, null,
+          h("div", { className: "dps-callout" }, trText("匹配顺序 = 规则列表顺序，首个命中的规则生效；保存时宿主会校验 MR 仓库 ID 与回写状态名。")),
+          h("div", { className: "yx-policy-form" },
+            h(YxPolicyText, { label: "规则名称", value: base.name, placeholder: "规则名称", onCommit: function (value) { base.name = value; } }),
+            h(YxPolicyGroup, { title: "触发范围" },
+              h(YxPolicyCheck, { label: "跟随当前账号与项目", checked: followScope, onChange: toggleScope }),
+              h("div", { style: followScope ? { display: "none" } : undefined },
+                h(YxPolicySelect, { label: "云效账号", options: accountOptions, value: base.scope.accountId, onChange: function (value) { base.scope.accountId = value; refresh(); } }),
+                h(YxPolicyText, { label: "项目 ID（留空取该账号当前项目）", value: base.scope.projectId, onCommit: function (value) { base.scope.projectId = value; } })
+              ),
+              h("div", { className: "dps-field" },
+                h("label", null, trText("触发状态")),
+                h("div", { className: "yx-actions" },
+                  h(YxPolicyCheck, { label: "待确认", checked: (base.trigger.statusKinds || []).indexOf("pending") >= 0, onChange: function (checked) { toggleKind("pending", checked); } }),
+                  h(YxPolicyCheck, { label: "再次打开", checked: (base.trigger.statusKinds || []).indexOf("reopened") >= 0, onChange: function (checked) { toggleKind("reopened", checked); } })
+                )
+              ),
+              h(YxPolicySelect, { label: "缺陷负责人（只处理该负责人的缺陷，留空不限）", options: memberOptions("（全部负责人）"), value: base.trigger.assigneeId, onChange: function (value) { base.trigger.assigneeId = value; refresh(); }, role: "members" }),
+              h(YxPolicyNumber, { label: "轮询间隔（分钟）", value: base.trigger.pollMinutes, min: 1, max: 1440, onCommit: function (value) { base.trigger.pollMinutes = value; } }),
+              h(YxPolicyCheck, { label: "处理存量缺陷（启用规则时已存在的也处理）", checked: base.trigger.backfill, onChange: function (checked) { base.trigger.backfill = checked; refresh(); } })
+            ),
+            h(YxPolicyGroup, { title: "匹配条件（全部满足才命中）" },
+              h(YxPolicyArea, { label: "标题/描述包含关键词（任一）", value: base.match.keywordsAny, placeholder: "样式，字段缺失，未显示", onCommit: function (value) { base.match.keywordsAny = value; } }),
+              h(YxPolicyArea, { label: "排除关键词（命中则不处理）", value: base.match.keywordsNone, placeholder: "支付，结算", onCommit: function (value) { base.match.keywordsNone = value; } }),
+              h(YxPolicySelect, {
+                label: "优先级上限",
+                options: [{ value: "", label: "（不限）" }, { value: "P0", label: "P0" }, { value: "P1", label: "P0-P1" }, { value: "P2", label: "P0-P2" }, { value: "P3", label: "P0-P3" }],
+                value: base.match.priorityCeiling, onChange: function (value) { base.match.priorityCeiling = value; refresh(); }
+              }),
+              h(YxPolicyArea, { label: "工作项类型（留空不限）", value: base.match.typeAny, placeholder: "缺陷", onCommit: function (value) { base.match.typeAny = value; } })
+            ),
+            h(YxPolicyGroup, { title: "处理方式" },
+              h("div", { className: "dps-field" },
+                h("label", null, trText("模式")),
+                h("div", { className: "yx-actions yx-policy-modes" },
+                  Object.keys(POLICY_MODE_META).map(function (mode) {
+                    return h("label", { key: mode, className: "yx-notify-toggle yx-policy-mode-toggle" },
+                      h("span", null, trText(POLICY_MODE_META[mode].label)),
+                      h("input", {
+                        className: "dps-input", type: "radio", name: "yx-policy-mode", value: mode,
+                        checked: base.mode === mode,
+                        onChange: function (event) { if (!event.target.checked) return; base.mode = mode; refresh(); }
+                      })
+                    );
+                  })
+                )
+              ),
+              h("div", { className: "dps-callout" }, trText(POLICY_MODE_META[base.mode] ? POLICY_MODE_META[base.mode].hint : "")),
+              h(YxPolicyTextarea, { label: "处理规则（注入智能体提示词）", value: base.instructions, rows: 4, placeholder: "写给智能体的自由文本规则，会原样注入并最高优先级遵守", onCommit: function (value) { base.instructions = value; } }),
+              h(YxPolicyNumber, { label: "智能体超时（分钟）", value: base.agent.maxMinutes, min: 1, max: 720, onCommit: function (value) { base.agent.maxMinutes = value; } }),
+              h(YxPolicyText, { label: "权限预设（留空自动选择无审批写入预设）", value: base.agent.permissionPreset, placeholder: "auto-fix", onCommit: function (value) { base.agent.permissionPreset = value; } })
+            ),
+            h(YxPolicyGroup, { title: "提交与回写" },
+              h(YxPolicyText, { label: "Codeup 仓库数字 ID（创建 MR 必填）", value: base.submit.repoId, placeholder: "创建合并请求接口要求数字 ID", onCommit: function (value) { base.submit.repoId = value; } }),
+              h(YxPolicyText, { label: "基分支（留空用仓库默认分支）", value: base.submit.baseBranch, placeholder: "develop", onCommit: function (value) { base.submit.baseBranch = value; } }),
+              h(YxPolicyText, { label: "分支名模板", value: base.submit.branchPattern, placeholder: "fix/{serial}-{slug}", onCommit: function (value) { base.submit.branchPattern = value; } }),
+              h(YxPolicyText, { label: "MR 目标分支（留空用仓库默认分支）", value: base.submit.mrTarget, placeholder: "develop", onCommit: function (value) { base.submit.mrTarget = value; } }),
+              h(YxPolicyText, { label: "MR 标题模板", value: base.submit.mrTitle, placeholder: "fix({serial}): {subject}", onCommit: function (value) { base.submit.mrTitle = value; } }),
+              h(YxPolicyArea, { label: "验证命令（逐条执行，失败不建 MR）", value: base.submit.verifyCommands, placeholder: "pnpm lint，pnpm typecheck", onCommit: function (value) { base.submit.verifyCommands = value; } }),
+              h(YxPolicyNumber, { label: "改动文件数上限", value: base.submit.maxChangedFiles, min: 1, max: 1000, onCommit: function (value) { base.submit.maxChangedFiles = value; } }),
+              h(YxPolicyArea, { label: "禁改路径（glob，命中即转人工）", value: base.submit.forbiddenPaths, placeholder: "**/payment/**，.github/**", onCommit: function (value) { base.submit.forbiddenPaths = value; } }),
+              h(YxPolicyCheck, { label: "结果评论回写到缺陷", checked: base.writeback.comment, onChange: function (checked) { base.writeback.comment = checked; refresh(); } }),
+              h(YxPolicySelect, { label: "成功后状态流转到", options: statusNameOptions(), value: base.writeback.statusOnSuccess, onChange: function (value) { base.writeback.statusOnSuccess = value; refresh(); }, role: "status" }),
+              h(YxPolicySelect, { label: "分析完成后状态流转到（先析后确认）", options: statusNameOptions(), value: base.writeback.statusOnConfirm, onChange: function (value) { base.writeback.statusOnConfirm = value; refresh(); }, role: "status" }),
+              h(YxPolicySelect, { label: "失败后状态流转到", options: statusNameOptions(), value: base.writeback.statusOnFailure, onChange: function (value) { base.writeback.statusOnFailure = value; refresh(); }, role: "status" }),
+              h(YxPolicySelect, { label: "失败后改负责人为", options: memberOptions("（不变更）"), value: base.writeback.assigneeOnFailure, onChange: function (value) { base.writeback.assigneeOnFailure = value; refresh(); }, role: "members" })
+            )
+          )
+        );
+      }
+
       function openPolicyDrawer(policy, template) {
-        var isDraft = !policy;
-        var base = policy ? JSON.parse(JSON.stringify(policy)) : JSON.parse(JSON.stringify(Object.assign({
+        const isDraft = !policy;
+        const base = policy ? JSON.parse(JSON.stringify(policy)) : JSON.parse(JSON.stringify(Object.assign({
           id: "",
           name: "",
           enabled: true,
@@ -11714,190 +11900,11 @@ window.__ModuleLoader__.load({
           writeback: { comment: true, statusOnSuccess: "", statusOnConfirm: "", statusOnFailure: "", assigneeOnFailure: "" },
           concurrency: 2
         }, template || {})));
-        var dialog = yxModal(isDraft ? "新建处理规则" : "编辑规则：" + policy.name, true);
-        var followScope = !base.scope.accountId && !base.scope.projectId;
-
-        function group(titleText) {
-          var box = yxNode("div", "yx-policy-group");
-          box.append(yxNode("h4", "yx-policy-group-title", titleText));
-          return box;
-        }
-        function textField(labelText, value, placeholder, onChange) {
-          var control = yxInput("text", placeholder || "", value || "");
-          control.addEventListener("change", function () { onChange(control.value.trim()); });
-          return yxField(labelText, control);
-        }
-        function numberField(labelText, value, min, max, onChange) {
-          var control = yxInput("number", "", String(value == null ? "" : value));
-          control.min = String(min);
-          control.max = String(max);
-          control.addEventListener("change", function () { onChange(clampNumber(control.value, min, max)); });
-          return yxField(labelText, control);
-        }
-        function areaField(labelText, value, placeholder, onChange) {
-          var control = yxInput("textarea", placeholder || "", (value || []).join("，"));
-          control.rows = 2;
-          control.classList.add("yx-textarea-compact");
-          control.addEventListener("change", function () {
-            onChange(control.value.split(/[\n,，;；]/).map(function (item) { return item.trim(); }).filter(Boolean));
-          });
-          return yxField(labelText, control);
-        }
-        function checkField(labelText, checked, onChange) {
-          var control = yxInput("checkbox");
-          control.checked = Boolean(checked);
-          control.addEventListener("change", function () { onChange(control.checked); });
-          var wrap = yxNode("label", "yx-notify-toggle");
-          wrap.append(yxNode("span", "", labelText), control);
-          return wrap;
-        }
-        function selectField(labelText, options, value, onChange, role) {
-          var control = yxNode("select", "yx-select");
-          var current = value || "";
-          // 以模型值为准记录当前选择：候选项异步到位前 select.value 可能被浏览器置空。
-          control.dataset.current = current;
-          if (role) {
-            control.dataset.role = role;
-            control.dataset.emptyLabel = options[0] && options[0].value === "" ? options[0].label : "";
-          }
-          fillSelectOptions(control, options, current, role);
-          control.addEventListener("change", function () {
-            control.dataset.current = control.value;
-            onChange(control.value);
-          });
-          return yxField(labelText, control);
-        }
-        function fillSelectOptions(select, options, current, role) {
-          select.textContent = "";
-          if (current && !options.some(function (option) { return option.value === current; })) {
-            var missing = yxNode("option", "", current + (role === "status" ? "（当前项目无此状态）" : role === "members" ? "（当前 ID）" : ""));
-            missing.value = current;
-            missing.selected = true;
-            select.append(missing);
-          }
-          options.forEach(function (option) {
-            var element = yxNode("option", "", option.label);
-            element.value = option.value;
-            if (option.value === current) element.selected = true;
-            select.append(element);
-          });
-        }
-        function statusNameOptions() {
-          return [{ value: "", label: "（不流转）" }].concat((state.defectStatusOptions || []).map(function (item) {
-            return { value: item.name, label: item.name };
-          }));
-        }
-        function memberOptions(emptyLabel) {
-          return [{ value: "", label: emptyLabel }].concat((state.defectMembers || []).map(function (item) {
-            return { value: item.id, label: item.name };
-          }));
-        }
-        // 状态与成员候选是异步拉取的：就绪后就地刷新抽屉里对应的 select 候选项，
-        // 保持模型里的已选值；值不在新候选里时补一个标注项，避免视觉上被静默清空。
-        function refreshOptionLists() {
-          Array.from(dialog.body.querySelectorAll("select[data-role]")).forEach(function (select) {
-            var role = select.dataset.role;
-            var options = role === "status" ? statusNameOptions() : role === "members" ? memberOptions(select.dataset.emptyLabel || "（不变更）") : null;
-            if (!options) return;
-            fillSelectOptions(select, options, select.dataset.current || "", role);
-          });
-        }
-
-        var head1 = group("触发范围");
-        var followToggle = checkField("跟随当前账号与项目", followScope, function (checked) {
-          followScope = checked;
-          scopeRows.forEach(function (row) { row.style.display = checked ? "none" : ""; });
-        });
-        var accountOptions = [{ value: "", label: "（选择账号）" }].concat((state.server.accounts || []).map(function (account) {
-          return { value: account.id, label: account.name };
-        }));
-        var projectRow = textField("项目 ID（留空取该账号当前项目）", base.scope.projectId, "", function (value) { base.scope.projectId = value; });
-        var accountRow = selectField("云效账号", accountOptions, base.scope.accountId, function (value) { base.scope.accountId = value; });
-        var scopeRows = [accountRow, projectRow];
-        scopeRows.forEach(function (row) { row.style.display = followScope ? "none" : ""; });
-        head1.append(followToggle, accountRow, projectRow);
-        var kindRow = yxNode("div", "yx-field");
-        kindRow.append(yxNode("label", "", "触发状态"));
-        var kindWrap = yxNode("div", "yx-actions");
-        [["pending", "待确认"], ["reopened", "再次打开"]].forEach(function (item) {
-          kindWrap.append(checkField(item[1], (base.trigger.statusKinds || []).indexOf(item[0]) >= 0, function (checked) {
-            var kinds = base.trigger.statusKinds || [];
-            if (checked && kinds.indexOf(item[0]) < 0) kinds.push(item[0]);
-            if (!checked) base.trigger.statusKinds = kinds.filter(function (kind) { return kind !== item[0]; });
-          }));
-        });
-        kindRow.append(kindWrap);
-        head1.append(kindRow);
-        // 负责人筛选：引擎扫描时按该负责人过滤缺陷；留空处理全部。
-        head1.append(selectField("缺陷负责人（只处理该负责人的缺陷，留空不限）", memberOptions("（全部负责人）"), base.trigger.assigneeId, function (value) { base.trigger.assigneeId = value; }, "members"));
-        head1.append(numberField("轮询间隔（分钟）", base.trigger.pollMinutes, 1, 1440, function (value) { base.trigger.pollMinutes = value; }));
-        head1.append(checkField("处理存量缺陷（启用规则时已存在的也处理）", base.trigger.backfill, function (checked) { base.trigger.backfill = checked; }));
-
-        var head2 = group("匹配条件（全部满足才命中）");
-        head2.append(areaField("标题/描述包含关键词（任一）", base.match.keywordsAny, "样式，字段缺失，未显示", function (value) { base.match.keywordsAny = value; }));
-        head2.append(areaField("排除关键词（命中则不处理）", base.match.keywordsNone, "支付，结算", function (value) { base.match.keywordsNone = value; }));
-        head2.append(selectField("优先级上限", [
-          { value: "", label: "（不限）" },
-          { value: "P0", label: "P0" }, { value: "P1", label: "P0-P1" },
-          { value: "P2", label: "P0-P2" }, { value: "P3", label: "P0-P3" }
-        ], base.match.priorityCeiling, function (value) { base.match.priorityCeiling = value; }));
-        head2.append(areaField("工作项类型（留空不限）", base.match.typeAny, "缺陷", function (value) { base.match.typeAny = value; }));
-
-        var head3 = group("处理方式");
-        var modeRow = yxNode("div", "yx-field");
-        modeRow.append(yxNode("label", "", "模式"));
-        var modeWrap = yxNode("div", "yx-actions yx-policy-modes");
-        var modeHint = yxNode("div", "yx-note", POLICY_MODE_META[base.mode] ? POLICY_MODE_META[base.mode].hint : "");
-        Object.keys(POLICY_MODE_META).forEach(function (mode) {
-          // 单选语义用真正的 radio 表达，避免勾选框互相反选的手工同步。
-          var radio = yxInput("radio");
-          radio.name = "yx-policy-mode";
-          radio.value = mode;
-          radio.checked = base.mode === mode;
-          radio.addEventListener("change", function () {
-            if (!radio.checked) return;
-            base.mode = mode;
-            modeHint.textContent = POLICY_MODE_META[mode].hint || "";
-          });
-          var modeToggle = yxNode("label", "yx-notify-toggle yx-policy-mode-toggle");
-          modeToggle.append(yxNode("span", "", POLICY_MODE_META[mode].label), radio);
-          modeWrap.append(modeToggle);
-        });
-        modeRow.append(modeWrap);
-        head3.append(modeRow, modeHint);
-        var instructions = yxInput("textarea", "写给智能体的自由文本规则，会原样注入并最高优先级遵守", base.instructions);
-        instructions.rows = 4;
-        instructions.addEventListener("change", function () { base.instructions = instructions.value; });
-        head3.append(yxField("处理规则（注入智能体提示词）", instructions));
-        head3.append(numberField("智能体超时（分钟）", base.agent.maxMinutes, 1, 720, function (value) { base.agent.maxMinutes = value; }));
-        head3.append(textField("权限预设（留空自动选择无审批写入预设）", base.agent.permissionPreset, "auto-fix", function (value) { base.agent.permissionPreset = value; }));
-
-        var head4 = group("提交与回写");
-        head4.append(textField("Codeup 仓库数字 ID（创建 MR 必填）", base.submit.repoId, "创建合并请求接口要求数字 ID", function (value) { base.submit.repoId = value; }));
-        head4.append(textField("基分支（留空用仓库默认分支）", base.submit.baseBranch, "develop", function (value) { base.submit.baseBranch = value; }));
-        head4.append(textField("分支名模板", base.submit.branchPattern, "fix/{serial}-{slug}", function (value) { base.submit.branchPattern = value; }));
-        head4.append(textField("MR 目标分支（留空用仓库默认分支）", base.submit.mrTarget, "develop", function (value) { base.submit.mrTarget = value; }));
-        head4.append(textField("MR 标题模板", base.submit.mrTitle, "fix({serial}): {subject}", function (value) { base.submit.mrTitle = value; }));
-        head4.append(areaField("验证命令（逐条执行，失败不建 MR）", base.submit.verifyCommands, "pnpm lint，pnpm typecheck", function (value) { base.submit.verifyCommands = value; }));
-        head4.append(numberField("改动文件数上限", base.submit.maxChangedFiles, 1, 1000, function (value) { base.submit.maxChangedFiles = value; }));
-        head4.append(areaField("禁改路径（glob，命中即转人工）", base.submit.forbiddenPaths, "**/payment/**，.github/**", function (value) { base.submit.forbiddenPaths = value; }));
-        head4.append(checkField("结果评论回写到缺陷", base.writeback.comment, function (checked) { base.writeback.comment = checked; }));
-        head4.append(selectField("成功后状态流转到", statusNameOptions(), base.writeback.statusOnSuccess, function (value) { base.writeback.statusOnSuccess = value; }, "status"));
-        head4.append(selectField("分析完成后状态流转到（先析后确认）", statusNameOptions(), base.writeback.statusOnConfirm, function (value) { base.writeback.statusOnConfirm = value; }, "status"));
-        head4.append(selectField("失败后状态流转到", statusNameOptions(), base.writeback.statusOnFailure, function (value) { base.writeback.statusOnFailure = value; }, "status"));
-        head4.append(selectField("失败后改负责人为", memberOptions("（不变更）"), base.writeback.assigneeOnFailure, function (value) { base.writeback.assigneeOnFailure = value; }, "members"));
-
-        var form = yxNode("div", "yx-policy-form");
-        var nameControl = yxInput("text", "规则名称", base.name);
-        nameControl.addEventListener("change", function () { base.name = nameControl.value.trim(); });
-        form.append(yxField("规则名称", nameControl), head1, head2, head3, head4);
-        dialog.body.append(yxNode("div", "yx-note", "匹配顺序 = 规则列表顺序，首个命中的规则生效；保存时宿主会校验 MR 仓库 ID 与回写状态名。"), form);
-
-        dialog.foot.append(yxButton("试运行匹配", "", function () { testPolicyMatches(base); }));
-        dialog.foot.append(yxButton("取消", "", dialog.close));
-        dialog.foot.append(yxButton("保存规则", "primary", function () {
+        const dialog = yxModal(isDraft ? "新建处理规则" : "编辑规则：" + policy.name, true);
+        const model = { followScope: !base.scope.accountId && !base.scope.projectId };
+        const save = function () {
           if (!base.name) { yxToast("请填写规则名称", true); return; }
-          if (followScope) { base.scope = { accountId: "", projectId: "" }; }
+          if (model.followScope) { base.scope = { accountId: "", projectId: "" }; }
           if (!(base.trigger.statusKinds || []).length) { yxToast("至少选择一个触发状态", true); return; }
           setBusy(dialog.foot, true);
           yxRpc("policies.save", { policy: base }).then(function () {
@@ -11907,22 +11914,14 @@ window.__ModuleLoader__.load({
           }).catch(function (error) {
             yxToast("保存失败：" + error.message, true);
           }).then(function () { setBusy(dialog.foot, false); });
-        }));
-
-        // 状态名与负责人候选跟随规则绑定的项目；任一就绪后就地刷新下拉，读取失败不阻塞编辑。
-        var scopeProjectId = base.scope.projectId || (selectedProject() && selectedProject().id) || "";
-        if (scopeProjectId) {
-          yxRpc("defect.statusOptions", rpcArgs({ projectId: scopeProjectId })).then(function (result) {
-            state.defectStatusOptions = result.items || [];
-            if (!dialog.box.isConnected) return;
-            refreshOptionLists();
-          }).catch(function () {});
-          yxRpc("defect.members", rpcArgs({ projectId: scopeProjectId })).then(function (members) {
-            state.defectMembers = Array.isArray(members) ? members : (members && members.items) || [];
-            if (!dialog.box.isConnected) return;
-            refreshOptionLists();
-          }).catch(function () {});
-        }
+        };
+        dialog.renderBody(h(YxPolicyDrawerBody, { base: base, model: model }));
+        dialog.renderFoot(h(React.Fragment, null,
+          h(YxButton, { text: "试运行匹配", onClick: function () { testPolicyMatches(base); } }),
+          h(YxButton, { text: "取消", onClick: dialog.close }),
+          h(YxButton, { text: "保存规则", cls: "primary", onClick: save })
+        ));
+        return dialog;
       }
 
       function clampNumber(value, min, max) {
