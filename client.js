@@ -5126,108 +5126,123 @@ window.__ModuleLoader__.load({
         chip.append(icon(iconName || "layers"), el("span", "", name));
         return chip;
       }
+      function jdNameChipElement(name, iconName) {
+        return h("span", { className: "jd-name-chip" }, iconElement(iconName || "layers"), h("span", null, name));
+      }
+      function jdStatusBadgeElement(status) {
+        const tone = JD_STATUS_TONE[status] || "muted";
+        return h("span", { className: "dps-badge jd-run-badge tone-" + tone }, JD_STATUS_LABEL[status] || status || "状态未知");
+      }
+      function JdRunLoadingBody({ name }) {
+        return h(React.Fragment, null,
+          h("h3", null, "运行流水线"),
+          h("div", { className: "jd-dialog-sub" }, jdNameChipElement(name)),
+          h("div", { className: "jd-dialog-loading", role: "status" },
+            iconElement("loader"), h("span", null, "正在读取分支信息…"))
+        );
+      }
+      function JdRunErrorBody({ name, error, onRetry }) {
+        return h(React.Fragment, null,
+          h("h3", null, "运行流水线"),
+          h("div", { className: "jd-dialog-sub" }, jdNameChipElement(name)),
+          h("div", { className: "jd-dialog-error" },
+            iconElement("circleAlert"), h("span", null, "读取流水线信息失败：" + jdErrMsg(error))),
+          h("div", { className: "dps-dialog-actions dps-dialog-foot" },
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭")),
+            h("button", { type: "button", className: "dps-btn primary", onClick: onRetry }, iconElement("refresh"), h("span", null, "重试"))
+          )
+        );
+      }
+      function JdRunDialogBody({ info }) {
+        const name = info.displayName || info.name;
+        const hasBranches = Array.isArray(info.branches) && info.branches.length > 0;
+        const defBranch = info.branchParam ? (info.branchParam.defaultValue || "master") : "";
+        let initialBranch = defBranch;
+        if (hasBranches && !info.branches.includes(initialBranch)) initialBranch = info.branches[0];
+        const [branch, setBranch] = React.useState(initialBranch);
+        const [error, setError] = React.useState("");
+        const [busy, setBusy] = React.useState(false);
+        const go = () => {
+          if (info.building || busy) return;
+          setError("");
+          const payload = { name: info.name };
+          if (info.branchParam) {
+            const value = branch.trim();
+            if (!value) { setError("请选择或填写分支"); return; }
+            payload.branch = value;
+          }
+          setBusy(true);
+          jrpc("run", payload).then((res) => {
+            closeDrawer();
+            toast("已触发运行" + (res && res.queueId ? "（队列 #" + res.queueId + "）" : ""));
+            jdRestart();
+          }).catch((err) => { setError(jdErrMsg(err)); setBusy(false); });
+        };
+        const branchControl = info.branchParam
+          ? (hasBranches
+            ? h("select", {
+              className: "dps-select", value: branch, "aria-label": "部署分支",
+              onChange: (e) => setBranch(e.target.value)
+            }, info.branches.map((b, i) => h("option", { key: i, value: b }, b)))
+            : h("input", {
+              className: "dps-input", type: "text", placeholder: "例如 master", "aria-label": "部署分支",
+              value: branch, onChange: (e) => setBranch(e.target.value)
+            }))
+          : null;
+        return h(React.Fragment, null,
+          h("h3", null, "运行流水线"),
+          h("div", { className: "jd-dialog-sub" },
+            jdNameChipElement(name),
+            info.number && info.status && info.status !== "never"
+              ? h(React.Fragment, null,
+                h("span", { className: "jd-recent-note" }, "最近 #" + info.number),
+                jdStatusBadgeElement(info.status))
+              : null
+          ),
+          info.branchParam
+            ? h(React.Fragment, null,
+              h("div", { className: "dps-form jd-run-form" },
+                h("div", { className: "dps-field" }, h("label", null, "部署分支"), branchControl)),
+              hasBranches ? null : h("div", { className: "jd-callout" },
+                iconElement("circleAlert"),
+                h("span", null, "未自动读取到远程分支，请手动填写分支名（默认 " + defBranch + "）。")),
+              h("div", { className: "jd-callout" },
+                iconElement("route"),
+                h("span", null, "将部署所选分支到该流水线目标。"))
+            )
+            : h(React.Fragment, null,
+              h("div", { className: "dps-form jd-run-form" }),
+              h("div", { className: "jd-callout" },
+                iconElement("circleAlert"),
+                h("span", null, "此流水线未配置分支参数，将按任务默认配置运行。"))
+            ),
+          info.building
+            ? h("div", { className: "jd-callout warn" },
+              iconElement("clock"),
+              h("span", null, "最近一次运行仍在进行中，完成前不能再次运行。"))
+            : null,
+          h("div", { className: "jd-dialog-error" }, error),
+          h("div", { className: "dps-dialog-actions dps-dialog-foot" },
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
+            h("button", {
+              type: "button", className: "dps-btn primary" + (busy ? " dps-loading" : ""),
+              disabled: Boolean(info.building) || busy, onClick: go
+            }, iconElement("play"), h("span", null, "开始运行"))
+          )
+        );
+      }
       function openJdRun(name) {
-        openDrawer((d) => {
-          d.append(el("h3", "", "运行流水线"));
-          const sub = el("div", "jd-dialog-sub");
-          sub.append(jdNameChip(name));
-          d.append(sub);
-          const loading = el("div", "jd-dialog-loading");
-          loading.setAttribute("role", "status");
-          loading.append(icon("loader"), el("span", "", "正在读取分支信息…"));
-          d.append(loading);
-        });
+        openDrawer((body) => mountDrawerReact(body, h(JdRunLoadingBody, { name })));
         jrpc("pipeline", { name }).then((info) => {
           if (drawer.classList.contains("dps-hidden")) return;
           renderJdRunDialog(info);
         }).catch((error) => {
           if (drawer.classList.contains("dps-hidden")) return;
-          openDrawer((d) => {
-            d.append(el("h3", "", "运行流水线"));
-            const sub = el("div", "jd-dialog-sub");
-            sub.append(jdNameChip(name));
-            d.append(sub);
-            const err = el("div", "jd-dialog-error");
-            err.append(icon("circleAlert"), el("span", "", "读取流水线信息失败：" + jdErrMsg(error)));
-            d.append(err);
-            const foot = el("div", "dps-dialog-actions dps-dialog-foot");
-            foot.append(btn("关闭", "", closeDrawer), btn("重试", "primary", () => openJdRun(name), "refresh"));
-            d.append(foot);
-          });
+          openDrawer((body) => mountDrawerReact(body, h(JdRunErrorBody, { name, error, onRetry: () => openJdRun(name) })));
         });
       }
       function renderJdRunDialog(info) {
-        openDrawer((d) => {
-          const name = info.displayName || info.name;
-          d.append(el("h3", "", "运行流水线"));
-          const sub = el("div", "jd-dialog-sub");
-          sub.append(jdNameChip(name));
-          if (info.number && info.status && info.status !== "never") {
-            sub.append(el("span", "jd-recent-note", "最近 #" + info.number), jdStatusBadge(info.status));
-          }
-          d.append(sub);
-          const form = el("div", "dps-form jd-run-form");
-          let branchControl = null;
-          if (info.branchParam) {
-            const defBranch = info.branchParam.defaultValue || "master";
-            if (Array.isArray(info.branches) && info.branches.length) {
-              let initial = defBranch;
-              if (!info.branches.includes(initial)) initial = info.branches[0];
-              branchControl = selectEl(info.branches.map((b) => ({ value: b, label: b })), initial);
-            } else {
-              branchControl = inputEl("text", "例如 master", defBranch);
-            }
-            branchControl.setAttribute("aria-label", "部署分支");
-            form.append(fieldEl("部署分支", branchControl));
-            d.append(form);
-            if (!(info.branches && info.branches.length)) {
-              const note = el("div", "jd-callout");
-              note.append(icon("circleAlert"), el("span", "", "未自动读取到远程分支，请手动填写分支名（默认 " + defBranch + "）。"));
-              d.append(note);
-            }
-            const target = el("div", "jd-callout");
-            target.append(icon("route"), el("span", "", "将部署所选分支到该流水线目标。"));
-            d.append(target);
-          } else {
-            d.append(form);
-            const note = el("div", "jd-callout");
-            note.append(icon("circleAlert"), el("span", "", "此流水线未配置分支参数，将按任务默认配置运行。"));
-            d.append(note);
-          }
-          if (info.building) {
-            const warn = el("div", "jd-callout warn");
-            warn.append(icon("clock"), el("span", "", "最近一次运行仍在进行中，完成前不能再次运行。"));
-            d.append(warn);
-          }
-          const err = el("div", "jd-dialog-error");
-          d.append(err);
-          const foot = el("div", "dps-dialog-actions dps-dialog-foot");
-          foot.append(btn("取消", "", closeDrawer));
-          const go = btn("开始运行", "primary", () => {
-            if (info.building) return;
-            err.textContent = "";
-            const payload = { name: info.name };
-            if (info.branchParam) {
-              const branch = branchControl.value.trim();
-              if (!branch) { err.textContent = "请选择或填写分支"; return; }
-              payload.branch = branch;
-            }
-            go.disabled = true;
-            go.classList.add("dps-loading");
-            jrpc("run", payload).then((res) => {
-              closeDrawer();
-              toast("已触发运行" + (res && res.queueId ? "（队列 #" + res.queueId + "）" : ""));
-              jdRestart();
-            }).catch((error) => {
-              err.textContent = jdErrMsg(error);
-              go.disabled = false;
-              go.classList.remove("dps-loading");
-            });
-          }, "play");
-          if (info.building) go.disabled = true;
-          foot.append(go);
-          d.append(foot);
-        });
+        openDrawer((body) => mountDrawerReact(body, h(JdRunDialogBody, { info })));
       }
       function jdEmptyState(iconName, title, text, actions) {
         const box = el("div", "dps-empty jd-empty-state");

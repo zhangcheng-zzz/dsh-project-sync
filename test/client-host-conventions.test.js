@@ -126,3 +126,13 @@ test("pickTaskForReview and JdSettings bodies are React components", () => {
   assert.ok(client.includes("mountDrawerReact(body, h(JdSettingsBody"));
   assert.ok(!client.includes('const urlIn = inputEl("text", "http://127.0.0.1:8091"'));
 });
+
+test("JD run-pipeline loading / error / dialog views are React components", () => {
+  assert.ok(client.includes("function JdRunLoadingBody("));
+  assert.ok(client.includes("function JdRunErrorBody("));
+  assert.ok(client.includes("function JdRunDialogBody("));
+  assert.ok(client.includes("mountDrawerReact(body, h(JdRunDialogBody"));
+  assert.ok(client.includes("function jdNameChipElement("));
+  assert.ok(client.includes("function jdStatusBadgeElement("));
+  assert.ok(!client.includes("branchControl.value.trim()"));
+});
