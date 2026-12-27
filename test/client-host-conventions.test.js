@@ -278,3 +278,15 @@ test("tasks page is a React TasksPage with main items and subtask pane", () => {
   assert.ok(client.includes("mountPageReact(container, h(TasksPage))"));
   assert.ok(!client.includes("function buildMainItem(task)"));
 });
+
+test("local deploy page is a DeployPage React component", () => {
+  assert.ok(client.includes("function DeployPage()"));
+  assert.ok(client.includes("function DeployEnvCard({ s })"));
+  assert.ok(client.includes("function DeployRunsCard({ s })"));
+  assert.ok(client.includes("function DeployToolbar({ refresh })"));
+  assert.ok(client.includes("function DeployRunRow({ p, s })"));
+  assert.ok(client.includes("mountPageReact(container, h(DeployPage))"));
+  assert.ok(!client.includes("function jdRunRow(p, s)"));
+  assert.ok(!client.includes("function jdBuildToolbar()"));
+  assert.ok(!client.includes("function jdEmptyState("));
+});

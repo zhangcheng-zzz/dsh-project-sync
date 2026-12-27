@@ -6229,15 +6229,6 @@ window.__ModuleLoader__.load({
         const cfg = (jd.status && jd.status.config) || {};
         openDrawer((body) => mountDrawerReact(body, h(JdSettingsBody, { cfg })));
       }
-      function jdStatusBadge(status) {
-        const tone = JD_STATUS_TONE[status] || "muted";
-        return el("span", "dps-badge jd-run-badge tone-" + tone, JD_STATUS_LABEL[status] || status || "状态未知");
-      }
-      function jdNameChip(name, iconName) {
-        const chip = el("span", "jd-name-chip");
-        chip.append(icon(iconName || "layers"), el("span", "", name));
-        return chip;
-      }
       function jdNameChipElement(name, iconName) {
         return h("span", { className: "jd-name-chip" }, iconElement(iconName || "layers"), h("span", null, name));
       }
@@ -6356,82 +6347,198 @@ window.__ModuleLoader__.load({
       function renderJdRunDialog(info) {
         openDrawer((body) => mountDrawerReact(body, h(JdRunDialogBody, { info })));
       }
-      function jdEmptyState(iconName, title, text, actions) {
-        const box = el("div", "dps-empty jd-empty-state");
-        const ico = el("span", "jd-empty-ico");
-        ico.setAttribute("aria-hidden", "true");
-        ico.append(icon(iconName));
-        box.append(ico, el("strong", "", title), el("div", "", text));
+      // 本地部署页：jd 仍负责轮询/取数（数据在闭包里），React 负责全部渲染；
+      // 筛选/搜索/排序只触发组件内重绘，不再整页 renderAll（输入焦点与 IME 不受影响）。
+      function JdButton({ text, cls, onClick, icon, title, ariaLabel, disabled }) {
+        return h("button", {
+          type: "button",
+          className: "dps-btn" + (cls ? " " + cls : ""),
+          onClick: onClick || undefined,
+          title: title || undefined,
+          "aria-label": ariaLabel || undefined,
+          disabled: Boolean(disabled)
+        },
+          icon ? iconElement(icon) : null,
+          text ? h("span", null, trText(text)) : null
+        );
+      }
+      function DeployEmptyState({ iconName, title, text, actions }) {
         const list = (actions || []).filter(Boolean);
-        if (list.length) {
-          const cta = el("div", "dps-empty-cta");
-          list.forEach((a) => cta.append(a));
-          box.append(cta);
-        }
-        return box;
+        return h("div", { className: "dps-empty jd-empty-state" },
+          h("span", { className: "jd-empty-ico", "aria-hidden": "true" }, iconElement(iconName)),
+          h("strong", null, trText(title)),
+          h("div", null, text),
+          list.length ? h("div", { className: "dps-empty-cta" }, list) : null
+        );
       }
-      function jdSkeleton() {
-        const wrap = el("div", "jd-skeleton");
-        wrap.setAttribute("role", "status");
-        wrap.setAttribute("aria-label", "正在读取流水线");
+      function DeploySkeleton() {
+        const rows = [];
         for (let i = 0; i < 6; i += 1) {
-          const row = el("div", "jd-skeleton-row");
-          row.setAttribute("aria-hidden", "true");
-          row.append(el("span", "jd-sk-circle"), el("span", "jd-sk-bar w-name"), el("span", "jd-sk-bar w-meta"), el("span", "jd-sk-bar w-action"));
-          wrap.append(row);
+          rows.push(h("div", { key: i, className: "jd-skeleton-row", "aria-hidden": "true" },
+            h("span", { className: "jd-sk-circle" }),
+            h("span", { className: "jd-sk-bar w-name" }),
+            h("span", { className: "jd-sk-bar w-meta" }),
+            h("span", { className: "jd-sk-bar w-action" })
+          ));
         }
-        return wrap;
+        return h("div", { className: "jd-skeleton", role: "status", "aria-label": "正在读取流水线" }, ...rows);
       }
-      function jdRunIco(status) {
-        const box = el("span", "jd-run-ico tone-" + (JD_STATUS_TONE[status] || "muted"));
-        box.setAttribute("aria-hidden", "true");
-        box.append(icon(JD_STATUS_ICON[status] || "help"));
-        return box;
+      function DeploySvcTile({ name, state, sub, iconName, subMono, title, action }) {
+        const busy = state === "starting" || state === "stopping";
+        const tone = state === "running" ? "on" : busy ? "busy" : "";
+        return h("div", { className: "jd-svc" },
+          h("span", { className: "jd-svc-ico", "aria-hidden": "true" }, iconElement(iconName)),
+          h("div", { className: "jd-svc-main" },
+            h("div", { className: "jd-svc-title" },
+              h("span", { className: "jd-svc-name" }, name),
+              h("span", { className: "jd-svc-state " + tone },
+                h("span", { className: "jd-dot " + tone, "aria-hidden": "true" }),
+                h("span", null, trText(jdSvcLabel(state))))
+            ),
+            h("div", { className: "jd-svc-sub" + (subMono ? " jd-mono" : ""), title }, sub)
+          ),
+          action || null
+        );
       }
-      function jdRunRow(p, s) {
+      function DeployEnvCard({ s }) {
+        const trans = Boolean(s && (s.phase === "opening" || s.phase === "closing"));
+        const jState = s && s.jenkins ? s.jenkins.state : "stopped";
+        const oState = s && s.orbstack ? s.orbstack.state : "stopped";
+        const jUp = jState === "running";
+        const oUp = oState === "running";
+        let pillTone = "";
+        let pillText = "检测中…";
+        if (s) {
+          if (trans) { pillTone = "warn"; pillText = s.phase === "opening" ? "启动中…" : "停止中…"; }
+          else if (jUp && oUp) { pillTone = "ok"; pillText = "运行中 · 2/2"; }
+          else if (jUp || oUp) { pillTone = "warn"; pillText = "部分运行 · 1/2"; }
+          else { pillText = "已停止 · 0/2"; }
+        } else if (jd.statusError) { pillTone = "danger"; pillText = "无法读取状态"; }
+
+        let actions = null;
+        if (s) {
+          let inner;
+          if (trans || jd.busy) {
+            const busyText = trans ? (s.phase === "opening" ? "启动中…" : "停止中…") : "处理中…";
+            inner = h(JdButton, { text: busyText, cls: "primary jd-inflight", icon: "loader", disabled: true });
+          } else if (jUp && oUp) {
+            inner = h(JdButton, { text: "停止环境", cls: "jd-stop-btn", icon: "power", onClick: jdCloseAll });
+          } else {
+            inner = h(React.Fragment, null,
+              h(JdButton, { text: jUp || oUp ? "启动剩余服务" : "启动环境", cls: "primary", icon: "power", onClick: jdOpenAll }),
+              jUp || oUp ? h(JdButton, { text: "全部停止", cls: "jd-stop-btn", icon: "power", onClick: jdCloseAll }) : null
+            );
+          }
+          actions = h("div", { className: "jd-env-actions" }, inner);
+        }
+
+        let body;
+        if (!s) {
+          body = jd.statusError
+            ? h("div", { className: "jd-inline-error jd-inline-block" }, jd.statusError)
+            : h("div", { className: "jd-hint" }, "正在检测本机服务…");
+        } else {
+          const parts = [];
+          if (trans) {
+            parts.push(h("div", {
+              key: "progress", className: "jd-progress", role: "progressbar",
+              "aria-label": s.phase === "opening" ? "正在启动本地部署" : "正在停止本地部署"
+            }));
+          }
+          parts.push(h("div", { key: "grid", className: "jd-svc-grid" },
+            h(DeploySvcTile, {
+              name: "Jenkins", state: jState, sub: jdShortUrl(s.jenkins.url || JD_DEFAULT_URL), iconName: "server", subMono: true,
+              title: s.jenkins.url || JD_DEFAULT_URL,
+              action: jUp ? h(JdButton, {
+                text: "打开 Jenkins", icon: "external",
+                onClick: () => { try { window.open(s.jenkins.url || JD_DEFAULT_URL, "_blank", "noopener"); } catch { /* 弹窗被拦时忽略 */ } }
+              }) : null
+            }),
+            h(DeploySvcTile, {
+              name: "OrbStack", state: oState, sub: "Docker 容器环境", iconName: "package", subMono: false, title: "Docker 容器环境"
+            })
+          ));
+          const errText = jd.actionError || jd.statusError || (!trans && s.lastResult && !s.lastResult.ok ? s.lastResult.message : "");
+          if (errText) parts.push(h("div", { key: "err", className: "jd-inline-error jd-inline-block" }, errText));
+          if (!s.supported) parts.push(h("div", { key: "unsupported", className: "jd-inline-error jd-inline-block" }, "本机服务控制仅支持 macOS"));
+          body = parts;
+        }
+
+        return h("section", { className: "jd-env-card", "aria-label": "本机环境" },
+          h("div", { className: "jd-env-head" },
+            h("div", { className: "jd-env-title" },
+              h("h2", { className: "jd-h2" }, "本机环境"),
+              h("span", { className: "jd-pill" + (pillTone ? " " + pillTone : "") },
+                h("span", { className: "jd-pill-dot" }), h("span", null, pillText))
+            ),
+            actions
+          ),
+          body
+        );
+      }
+      function DeployToolbar({ refresh }) {
+        const searchRef = React.useRef(null);
+        return h("div", { className: "jd-toolbar" },
+          h("div", { className: "jd-tabs", role: "group", "aria-label": "按状态筛选流水线" },
+            JD_FILTERS.map((f) => {
+              const count = jdFilterCount(f.id);
+              const active = jd.filter === f.id;
+              return h("button", {
+                key: f.id, type: "button", className: "jd-tab", "aria-pressed": active ? "true" : "false", "data-jd-filter": f.id,
+                onClick: () => { jd.filter = f.id; refresh(); }
+              },
+                h("span", null, trText(f.label)),
+                h("span", { className: "jd-tab-count" + (count === 0 ? " zero" : "") }, String(count))
+              );
+            })
+          ),
+          h("div", { className: "jd-tools" },
+            h("div", { className: "jd-search" },
+              iconElement("search"),
+              h("input", {
+                ref: searchRef, type: "text", className: "dps-input jd-search-input", "data-jd-search": "", placeholder: "搜索流水线",
+                "aria-label": "搜索流水线", autoComplete: "off", spellCheck: false, value: jd.query,
+                onChange: (event) => { jd.query = event.target.value; refresh(); }
+              }),
+              h("button", {
+                type: "button", className: "jd-search-clear" + (jd.query ? "" : " dps-hidden"), title: "清除搜索", "aria-label": "清除搜索",
+                onClick: () => { jd.query = ""; refresh(); if (searchRef.current) searchRef.current.focus(); }
+              }, iconElement("x"))
+            ),
+            h("div", { className: "jd-sort-wrap" },
+              h("span", { className: "jd-tool-label" }, "排序"),
+              h("select", {
+                className: "dps-select jd-sort", "aria-label": "流水线排序", value: jd.sort,
+                onChange: (event) => { jd.sort = event.target.value; refresh(); }
+              }, JD_SORTS.map((o) => h("option", { key: o.value, value: o.value }, trText(o.label))))
+            )
+          )
+        );
+      }
+      function DeployRunRow({ p, s }) {
         const status = p.status || "unknown";
         const name = p.displayName || p.name || "未命名流水线";
-        const card = el("article", "jd-run");
-        card.setAttribute("role", "listitem");
-        card.dataset.status = status;
-        // 顶部：状态图标 + 任务名 + 状态徽标
-        const top = el("div", "jd-run-top");
-        top.append(jdRunIco(status));
-        const nameWrap = el("div", "jd-run-name-wrap");
-        const nameEl = el("span", "jd-run-name", name);
-        nameEl.title = p.name && p.name !== name ? name + "（" + p.name + "）" : name;
-        nameWrap.append(nameEl);
-        top.append(nameWrap, jdStatusBadge(status));
-        card.append(top);
-        // 元信息：分支 → 构建号 → 时间；无构建历史的状态用一句说明占位
-        const meta = el("div", "jd-run-meta");
-        const sep = () => { if (meta.childNodes.length) meta.append(el("span", "jd-meta-sep", "·")); };
+        const metaChildren = [];
+        const sep = () => { if (metaChildren.length) metaChildren.push(h("span", { key: "sep" + metaChildren.length, className: "jd-meta-sep" }, "·")); };
         let activity = "";
         let runningActivity = false;
-        if (status === "queued") {
-          meta.append(el("span", "jd-run-meta-note", "等待空闲执行器"));
-        } else if (status === "never") {
-          meta.append(el("span", "jd-run-meta-note", "尚未运行过"));
-        } else if (status === "not_built") {
-          meta.append(el("span", "jd-run-meta-note", "最近构建未执行"));
-        } else {
+        if (status === "queued") metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, "等待空闲执行器"));
+        else if (status === "never") metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, "尚未运行过"));
+        else if (status === "not_built") metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, "最近构建未执行"));
+        else {
           if (p.branch) {
-            const chip = el("span", "jd-branch");
-            chip.title = "分支 " + p.branch;
-            chip.append(icon("branch"), el("span", "", p.branch));
-            meta.append(chip);
+            metaChildren.push(h("span", { key: "branch", className: "jd-branch", title: "分支 " + p.branch },
+              iconElement("branch"), h("span", null, p.branch)));
           }
           if (p.number) {
             sep();
-            const num = el("span", "jd-run-num", "#" + p.number);
-            num.title = status === "running" ? "当前构建号" : "最近一次构建";
-            meta.append(num);
+            metaChildren.push(h("span", { key: "num", className: "jd-run-num", title: status === "running" ? "当前构建号" : "最近一次构建" }, "#" + p.number));
           }
           if (p.timestamp) {
             sep();
-            const stamp = el("span", "", fmtTime(new Date(p.timestamp).toISOString()));
-            stamp.title = (status === "running" ? "开始于 " : "构建时间 ") + jdFullTime(p.timestamp);
-            meta.append(stamp);
+            metaChildren.push(h("span", {
+              key: "stamp", title: (status === "running" ? "开始于 " : "构建时间 ") + jdFullTime(p.timestamp)
+            }, fmtTime(new Date(p.timestamp).toISOString())));
           }
           if (status === "running") {
             activity = p.timestamp ? "已运行 " + jdDur(Date.now() - p.timestamp) : "正在运行";
@@ -6439,157 +6546,124 @@ window.__ModuleLoader__.load({
           } else if (p.duration) {
             activity = "耗时 " + jdDur(p.duration);
           }
-          if (!meta.childNodes.length) meta.append(el("span", "jd-run-meta-note", "暂无构建信息"));
+          if (!metaChildren.length) metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, "暂无构建信息"));
         }
-        card.append(meta);
-        // 底栏：活动信息在左，运行 / 打开 Jenkins 在右
-        const bottom = el("div", "jd-run-bottom");
-        bottom.append(el("span", "jd-run-activity" + (runningActivity ? " is-running" : ""), activity));
-        const actions = el("div", "jd-run-actions");
         const activeRun = status === "running" || status === "queued" || p.building === true;
         const runLabel = activeRun ? (status === "queued" ? "排队中" : "运行中") : "运行";
         const runIconName = activeRun ? (status === "queued" ? "clock" : "loader") : "play";
         const busySpin = activeRun && status !== "queued";
-        const runBtn = btn(runLabel, "primary jd-run-btn" + (busySpin ? " is-busy" : ""), activeRun ? null : () => openJdRun(p.name), runIconName);
-        if (activeRun) {
-          runBtn.disabled = true;
-          runBtn.title = status === "queued" ? "已在队列中" : "正在运行中";
-          runBtn.setAttribute("aria-label", name + " " + runLabel);
-        } else {
-          runBtn.title = "选择分支并运行";
-          runBtn.setAttribute("aria-label", "运行流水线 " + name);
-        }
-        actions.append(runBtn);
-        const openBtn = el("button", "jd-open-btn");
-        openBtn.type = "button";
-        openBtn.title = "在 Jenkins 中打开";
-        openBtn.setAttribute("aria-label", "在 Jenkins 中打开 " + name);
-        openBtn.append(icon("external"));
-        openBtn.addEventListener("click", () => {
-          try { window.open(jdJobUrl(s, p), "_blank", "noopener"); } catch { /* 弹窗被拦时忽略 */ }
+        const runBtn = h(JdButton, {
+          text: runLabel, cls: "primary jd-run-btn" + (busySpin ? " is-busy" : ""), icon: runIconName,
+          disabled: activeRun,
+          title: activeRun ? (status === "queued" ? "已在队列中" : "正在运行中") : "选择分支并运行",
+          ariaLabel: activeRun ? name + " " + runLabel : "运行流水线 " + name,
+          onClick: activeRun ? null : () => openJdRun(p.name)
         });
-        actions.append(openBtn);
-        bottom.append(actions);
-        card.append(bottom);
-        return card;
+        return h("article", { className: "jd-run", role: "listitem", "data-status": status },
+          h("div", { className: "jd-run-top" },
+            h("span", { className: "jd-run-ico tone-" + (JD_STATUS_TONE[status] || "muted"), "aria-hidden": "true" }, iconElement(JD_STATUS_ICON[status] || "help")),
+            h("div", { className: "jd-run-name-wrap" },
+              h("span", { className: "jd-run-name", title: p.name && p.name !== name ? name + "（" + p.name + "）" : name }, name)),
+            jdStatusBadgeElement(status)
+          ),
+          h("div", { className: "jd-run-meta" }, metaChildren),
+          h("div", { className: "jd-run-bottom" },
+            h("span", { className: "jd-run-activity" + (runningActivity ? " is-running" : "") }, activity),
+            h("div", { className: "jd-run-actions" },
+              runBtn,
+              h("button", {
+                type: "button", className: "jd-open-btn", title: "在 Jenkins 中打开", "aria-label": "在 Jenkins 中打开 " + name,
+                onClick: () => { try { window.open(jdJobUrl(s, p), "_blank", "noopener"); } catch { /* 弹窗被拦时忽略 */ } }
+              }, iconElement("external"))
+            )
+          )
+        );
       }
-      function jdRenderResults(container, s) {
-        container.textContent = "";
-        if (jd.pipelinesError) container.append(el("div", "jd-inline-error jd-result-error", jd.pipelinesError));
+      function DeployResults({ s, refresh }) {
         const list = jdVisiblePipelines();
+        const parts = [];
+        if (jd.pipelinesError) parts.push(h("div", { key: "err", className: "jd-inline-error jd-result-error" }, jd.pipelinesError));
         if (!list.length) {
           if (!jd.pipelines.length) {
-            container.append(jdEmptyState("layers", "暂无流水线", "当前 Jenkins 中没有可部署的任务。", []));
-            return;
+            parts.push(h(DeployEmptyState, { key: "empty", iconName: "layers", title: "暂无流水线", text: "当前 Jenkins 中没有可部署的任务。", actions: [] }));
+          } else {
+            const activeFilter = JD_FILTERS.find((f) => f.id === jd.filter);
+            const hasQuery = Boolean(jd.query.trim());
+            const hasFilter = jd.filter !== "all";
+            let title = "没有匹配的流水线";
+            let text = "试试更换关键词或清除筛选条件。";
+            if (hasFilter && !hasQuery) {
+              title = "没有" + (activeFilter ? activeFilter.label : "") + "的流水线";
+              text = "当前没有处于该状态的流水线，可以切换到其他状态查看。";
+            } else if (hasQuery && !hasFilter) {
+              title = "未找到匹配的流水线";
+              text = "没有名称包含“" + jd.query.trim() + "”的流水线。";
+            }
+            parts.push(h(DeployEmptyState, {
+              key: "empty", iconName: "search", title, text,
+              actions: [h(JdButton, {
+                key: "clear", text: "清除筛选", cls: "dps-btn-sm", icon: "x",
+                onClick: () => { jd.query = ""; jd.filter = "all"; refresh(); }
+              })]
+            }));
           }
-          const activeFilter = JD_FILTERS.find((f) => f.id === jd.filter);
-          const hasQuery = Boolean(jd.query.trim());
-          const hasFilter = jd.filter !== "all";
-          let title = "没有匹配的流水线";
-          let text = "试试更换关键词或清除筛选条件。";
-          if (hasFilter && !hasQuery) {
-            title = "没有" + (activeFilter ? activeFilter.label : "") + "的流水线";
-            text = "当前没有处于该状态的流水线，可以切换到其他状态查看。";
-          } else if (hasQuery && !hasFilter) {
-            title = "未找到匹配的流水线";
-            text = "没有名称包含“" + jd.query.trim() + "”的流水线。";
-          }
-          container.append(jdEmptyState("search", title, text, [btn("清除筛选", "dps-btn-sm", jdResetFilters, "x")]));
-          return;
+          return h(React.Fragment, null, parts);
         }
         if (jd.query.trim() || jd.filter !== "all") {
-          container.append(el("div", "jd-result-summary", "显示 " + list.length + " / " + jd.pipelines.length + " 条流水线"));
+          parts.push(h("div", { key: "summary", className: "jd-result-summary" }, "显示 " + list.length + " / " + jd.pipelines.length + " 条流水线"));
         }
-        const runs = el("div", "jd-runs");
-        runs.setAttribute("role", "list");
-        runs.setAttribute("aria-label", "部署流水线卡片");
-        list.forEach((p) => runs.append(jdRunRow(p, s)));
-        container.append(runs);
+        parts.push(h("div", { key: "runs", className: "jd-runs", role: "list", "aria-label": "部署流水线卡片" },
+          list.map((p) => h(DeployRunRow, { key: p.name, p, s }))));
+        return h(React.Fragment, null, parts);
       }
-      function jdRefreshResults() {
-        if (!jdActive()) return;
-        const box = root.querySelector("#jd-results");
-        if (box) jdRenderResults(box, jd.status);
-      }
-      function jdResetFilters() {
-        jd.query = "";
-        jd.filter = "all";
-        renderAll();
-      }
-      function jdBuildToolbar() {
-        const bar = el("div", "jd-toolbar");
-        const tabs = el("div", "jd-tabs");
-        tabs.setAttribute("role", "group");
-        tabs.setAttribute("aria-label", "按状态筛选流水线");
-        const tabBtns = [];
-        JD_FILTERS.forEach((f) => {
-          const count = jdFilterCount(f.id);
-          const b = el("button", "jd-tab");
-          b.type = "button";
-          b.setAttribute("aria-pressed", jd.filter === f.id ? "true" : "false");
-          b.dataset.jdFilter = f.id;
-          b.append(el("span", "", f.label), el("span", "jd-tab-count" + (count === 0 ? " zero" : ""), String(count)));
-          b.addEventListener("click", () => {
-            jd.filter = f.id;
-            tabBtns.forEach((item) => item.setAttribute("aria-pressed", item === b ? "true" : "false"));
-            jdRefreshResults();
+      function DeployRunsCard({ s }) {
+        const [, setTick] = React.useState(0);
+        const refresh = () => setTick((n) => n + 1);
+        const cfg = s.config;
+        let body;
+        if (!cfg || !cfg.hasToken) {
+          body = h(DeployEmptyState, {
+            iconName: "plug", title: "尚未配置 Jenkins 连接", text: "填写 Jenkins 地址与访问凭据后即可查看部署流水线。",
+            actions: [h(JdButton, { key: "cfg", text: "配置连接", cls: "primary dps-btn-sm", icon: "plug", onClick: openJdSettings })]
           });
-          tabBtns.push(b);
-          tabs.append(b);
-        });
-        bar.append(tabs);
-        const tools = el("div", "jd-tools");
-        const search = el("div", "jd-search");
-        const searchInput = inputEl("text", "搜索流水线", jd.query);
-        searchInput.classList.add("jd-search-input");
-        searchInput.dataset.jdSearch = "";
-        searchInput.setAttribute("aria-label", "搜索流水线");
-        searchInput.setAttribute("autocomplete", "off");
-        searchInput.setAttribute("spellcheck", "false");
-        const clearBtn = el("button", "jd-search-clear");
-        clearBtn.type = "button";
-        clearBtn.title = "清除搜索";
-        clearBtn.setAttribute("aria-label", "清除搜索");
-        clearBtn.append(icon("x"));
-        const syncClear = () => clearBtn.classList.toggle("dps-hidden", !searchInput.value);
-        searchInput.addEventListener("input", () => {
-          jd.query = searchInput.value;
-          syncClear();
-          jdRefreshResults();
-        });
-        clearBtn.addEventListener("click", () => {
-          searchInput.value = "";
-          jd.query = "";
-          syncClear();
-          jdRefreshResults();
-          searchInput.focus();
-        });
-        syncClear();
-        search.append(icon("search"), searchInput, clearBtn);
-        tools.append(search);
-        const sortWrap = el("div", "jd-sort-wrap");
-        sortWrap.append(el("span", "jd-tool-label", "排序"));
-        const sortSel = selectEl(JD_SORTS.map((o) => ({ value: o.value, label: o.label })), jd.sort);
-        sortSel.classList.add("jd-sort");
-        sortSel.setAttribute("aria-label", "流水线排序");
-        sortSel.addEventListener("change", () => {
-          jd.sort = sortSel.value;
-          jdRefreshResults();
-        });
-        sortWrap.append(sortSel);
-        tools.append(sortWrap);
-        bar.append(tools);
-        return bar;
+        } else if (jd.pipelinesError && !jd.pipelines.length) {
+          body = h(DeployEmptyState, {
+            iconName: "circleAlert", title: "流水线读取失败", text: jd.pipelinesError,
+            actions: [
+              h(JdButton, { key: "retry", text: "重试", cls: "primary dps-btn-sm", icon: "refresh", onClick: () => jdRestart() }),
+              h(JdButton, { key: "cfg", text: "设置", cls: "dps-btn-sm", icon: "plug", onClick: openJdSettings })
+            ]
+          });
+        } else if (!jd.pipelinesLoaded) {
+          body = h(DeploySkeleton);
+        } else if (!jd.pipelines.length) {
+          body = h(DeployEmptyState, { iconName: "layers", title: "暂无流水线", text: "当前 Jenkins 中没有可部署的任务。", actions: [] });
+        } else {
+          body = h(React.Fragment, null,
+            h(DeployToolbar, { refresh }),
+            h("div", { className: "jd-results", id: "jd-results" }, h(DeployResults, { s, refresh }))
+          );
+        }
+        return h("section", { className: "jd-runs-card", "aria-label": "部署流水线" },
+          h("div", { className: "jd-runs-head" },
+            h("div", { className: "jd-runs-title" },
+              h("h2", { className: "jd-h2" }, "部署流水线"),
+              cfg && cfg.hasToken ? h("span", { className: "jd-count" }, jd.pipelinesLoaded ? String(jd.pipelines.length) : "…") : null),
+            jd.pipelinesLoaded && jd.fetchedAt
+              ? h("span", { className: "jd-updated", title: "状态更新于 " + jdFullTime(jd.fetchedAt) }, "更新于 " + jdClock(jd.fetchedAt))
+              : null
+          ),
+          body
+        );
+      }
+      function DeployPage() {
+        const s = jd.status;
+        return h("div", { className: "jd-page" },
+          h(DeployEnvCard, { s }),
+          s && s.ready ? h(DeployRunsCard, { s }) : null
+        );
       }
       function renderDeploy(container, headSlot) {
-        const s = jd.status;
-        const trans = Boolean(s && (s.phase === "opening" || s.phase === "closing"));
-        const jState = s && s.jenkins ? s.jenkins.state : "stopped";
-        const oState = s && s.orbstack ? s.orbstack.state : "stopped";
-        const jUp = jState === "running";
-        const oUp = oState === "running";
-
-        // 页头：返回 / 刷新 / 设置（页面级操作），状态与运行操作留在环境卡和列表行内
         const refreshBtn = btn("刷新", "dps-btn-sm", (event) => {
           const b = event.currentTarget;
           b.classList.add("jd-refreshing");
@@ -6603,126 +6677,7 @@ window.__ModuleLoader__.load({
           refreshBtn,
           btn("设置", "dps-btn-sm", openJdSettings, "plug")
         ]));
-
-        const page = el("div", "jd-page");
-        container.append(page);
-
-        // 上：本机环境卡 —— 标题 + 总体状态 → 启停操作 → Jenkins / OrbStack 服务项
-        const envCard = el("section", "jd-env-card");
-        envCard.setAttribute("aria-label", "本机环境");
-        const envHead = el("div", "jd-env-head");
-        const envTitle = el("div", "jd-env-title");
-        envTitle.append(el("h2", "jd-h2", "本机环境"));
-        let pillTone = "";
-        let pillText = "检测中…";
-        if (s) {
-          if (trans) { pillTone = "warn"; pillText = s.phase === "opening" ? "启动中…" : "停止中…"; }
-          else if (jUp && oUp) { pillTone = "ok"; pillText = "运行中 · 2/2"; }
-          else if (jUp || oUp) { pillTone = "warn"; pillText = "部分运行 · 1/2"; }
-          else { pillText = "已停止 · 0/2"; }
-        } else if (jd.statusError) { pillTone = "danger"; pillText = "无法读取状态"; }
-        const pill = el("span", "jd-pill" + (pillTone ? " " + pillTone : ""));
-        pill.append(el("span", "jd-pill-dot"), el("span", "", pillText));
-        envTitle.append(pill);
-        envHead.append(envTitle);
-        if (s) {
-          const envActions = el("div", "jd-env-actions");
-          if (trans || jd.busy) {
-            const busyBtn = btn(trans ? (s.phase === "opening" ? "启动中…" : "停止中…") : "处理中…", "primary jd-inflight", null, "loader");
-            busyBtn.disabled = true;
-            envActions.append(busyBtn);
-          } else if (jUp && oUp) {
-            envActions.append(btn("停止环境", "jd-stop-btn", jdCloseAll, "power"));
-          } else {
-            envActions.append(btn(jUp || oUp ? "启动剩余服务" : "启动环境", "primary", jdOpenAll, "power"));
-            if (jUp || oUp) envActions.append(btn("全部停止", "jd-stop-btn", jdCloseAll, "power"));
-          }
-          envHead.append(envActions);
-        }
-        envCard.append(envHead);
-        if (!s) {
-          if (jd.statusError) envCard.append(el("div", "jd-inline-error jd-inline-block", jd.statusError));
-          else envCard.append(el("div", "jd-hint", "正在检测本机服务…"));
-        } else {
-          if (trans) {
-            const bar = el("div", "jd-progress");
-            bar.setAttribute("role", "progressbar");
-            bar.setAttribute("aria-label", s.phase === "opening" ? "正在启动本地部署" : "正在停止本地部署");
-            envCard.append(bar);
-          }
-          const grid = el("div", "jd-svc-grid");
-          const svcTile = (name, state, sub, iconName, subMono, action) => {
-            const tile = el("div", "jd-svc");
-            const ico = el("span", "jd-svc-ico");
-            ico.setAttribute("aria-hidden", "true");
-            ico.append(icon(iconName));
-            const main = el("div", "jd-svc-main");
-            const title = el("div", "jd-svc-title");
-            title.append(el("span", "jd-svc-name", name));
-            const busy = state === "starting" || state === "stopping";
-            const stateWrap = el("span", "jd-svc-state " + (state === "running" ? "on" : busy ? "busy" : ""));
-            const dot = el("span", "jd-dot " + (state === "running" ? "on" : busy ? "busy" : ""));
-            dot.setAttribute("aria-hidden", "true");
-            stateWrap.append(dot, el("span", "", jdSvcLabel(state)));
-            title.append(stateWrap);
-            const subEl = el("div", "jd-svc-sub" + (subMono ? " jd-mono" : ""), sub);
-            subEl.title = subMono ? (s.jenkins.url || JD_DEFAULT_URL) : sub;
-            main.append(title, subEl);
-            tile.append(ico, main);
-            if (action) tile.append(action);
-            return tile;
-          };
-          grid.append(svcTile("Jenkins", jState, jdShortUrl(s.jenkins.url || JD_DEFAULT_URL), "server", true,
-            jUp ? btn("打开 Jenkins", "", () => {
-              try { window.open(s.jenkins.url || JD_DEFAULT_URL, "_blank", "noopener"); } catch { /* 弹窗被拦时忽略 */ }
-            }, "external") : null));
-          grid.append(svcTile("OrbStack", oState, "Docker 容器环境", "package", false, null));
-          envCard.append(grid);
-          const errText = jd.actionError || jd.statusError || (!trans && s.lastResult && !s.lastResult.ok ? s.lastResult.message : "");
-          if (errText) envCard.append(el("div", "jd-inline-error jd-inline-block", errText));
-          if (!s.supported) envCard.append(el("div", "jd-inline-error jd-inline-block", "本机服务控制仅支持 macOS"));
-        }
-        page.append(envCard);
-
-        // 下：部署流水线卡；未就绪（Jenkins 或 OrbStack 未运行）时不展示流水线列表
-        if (s && s.ready) {
-          const pcard = el("section", "jd-runs-card");
-          pcard.setAttribute("aria-label", "部署流水线");
-          const phead = el("div", "jd-runs-head");
-          const ptitle = el("div", "jd-runs-title");
-          ptitle.append(el("h2", "jd-h2", "部署流水线"));
-          if (s.config && s.config.hasToken) {
-            ptitle.append(el("span", "jd-count", jd.pipelinesLoaded ? String(jd.pipelines.length) : "…"));
-          }
-          phead.append(ptitle);
-          if (jd.pipelinesLoaded && jd.fetchedAt) {
-            const updated = el("span", "jd-updated", "更新于 " + jdClock(jd.fetchedAt));
-            updated.title = "状态更新于 " + jdFullTime(jd.fetchedAt);
-            phead.append(updated);
-          }
-          pcard.append(phead);
-          if (!s.config || !s.config.hasToken) {
-            pcard.append(jdEmptyState("plug", "尚未配置 Jenkins 连接", "填写 Jenkins 地址与访问凭据后即可查看部署流水线。", [
-              btn("配置连接", "primary dps-btn-sm", openJdSettings, "plug")
-            ]));
-          } else if (jd.pipelinesError && !jd.pipelines.length) {
-            pcard.append(jdEmptyState("circleAlert", "流水线读取失败", jd.pipelinesError, [
-              btn("重试", "primary dps-btn-sm", () => jdRestart(), "refresh"),
-              btn("设置", "dps-btn-sm", openJdSettings, "plug")
-            ]));
-          } else if (!jd.pipelinesLoaded) {
-            pcard.append(jdSkeleton());
-          } else if (!jd.pipelines.length) {
-            pcard.append(jdEmptyState("layers", "暂无流水线", "当前 Jenkins 中没有可部署的任务。", []));
-          } else {
-            pcard.append(jdBuildToolbar());
-            const results = el("div", "jd-results");
-            results.id = "jd-results";
-            jdRenderResults(results, s);
-            pcard.append(results);
-          }
-          page.append(pcard);
-        }
+        mountPageReact(container, h(DeployPage));
         // 首次进入 / 轮询结束后重新调度；已有定时器时为空操作
         jdSchedule(0);
       }

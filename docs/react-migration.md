@@ -35,9 +35,12 @@
 | 概览 | `OverviewPage` / `OverviewCard` / `RButton` / `DocPreview` / `TaskAttentionBadges` | `renderOverviewV5` → `mountPageReact` |
 | 任务 | `TasksPage` / `TaskMainItem` / `TaskSubtaskPane` | `renderTasksV5` → `mountPageReact`；筛选栏 React，看板/子任务行/行操作仍由旧 DOM 小件经 `DomChunk` 嵌入 |
 | 动态 | `ActivityList` | `renderActivity` → `mountPageReact` |
-| 文档页 | `DocsPage` / `DocRightContent` / `DocReadView` | 模式页签、文档树（搜索 state 过滤）、右侧阅读（`DocReadView`）/历史（`renderDocHistory` 异步挂 ref 容器）；垃圾箱视图暂用 `DomChunk` 包 `renderDocsTrash`；`docPartTabs`/`docPickerButton`/`docTocButton` 仍为 DomChunk 小件 |
+| 文档页 | `DocsPage` / `DocRightContent` / `DocReadView` | 模式页签、文档树（搜索 state 过滤）、右侧阅读（`DocReadView`）/历史（`renderDocHistory` 异步挂 ref 容器）；`docPartTabs`/`docPickerButton`/`docTocButton` 仍为 DomChunk 小件 |
+| 文档垃圾箱 | `DocsTrashView` / `DocTrashCard` / `DocTrashPaper` | 垃圾箱树、选中态、卡片（恢复/彻底删除）、正文与实现链路附卷；`trashPickerButton` 仍为 DomChunk 小件 |
 | 文档历史版本 | `DocHistoryBody` / `DocRevisionItem` | `renderDocHistory` 取数后 `mountPageReact(right, ...)` |
 | 会话 | `SessionsPage` | `renderSessions` → `mountPageReact`；选择集/全选/半选/批量按钮/更多菜单/引用（`openXrefCode`） |
+| 审核 | `ReviewsPage` / `ReviewDetailCard` / `FindingRow` | 左侧审核记录列表；右侧卡头、meta、变更集、摘要、五维结果、要求核对表、规范建议、裁决记录、动作栏（`reviewPickerButton` 仍为 DomChunk 小件） |
+| 本地部署 | `DeployPage` / `DeployEnvCard` / `DeploySvcTile` / `DeployRunsCard` / `DeployToolbar` / `DeployResults` / `DeployRunRow` / `DeployEmptyState` / `DeploySkeleton` / `JdButton` | `renderDeploy` 只留 `pageHead` 后 `mountPageReact`；`jd` 仍负责轮询/取数；筛选/搜索/排序只触发组件内 `setTick` 重绘（不再 `renderAll`），读取 `jd.*` 共享状态 |
 
 页面级 root 登记在 `pageReactRoots`：`renderAll()` 清空 `mainEl` 前统一 unmount；`dispose()` 兜底也清理。
 已经用 React 页面的 `pageHead` 仍是命令式 DOM 节点（`pageHead` 返回节点，不做转换）。
@@ -52,9 +55,9 @@
 
 ## 尚未迁移 / 已知缺口
 
-- **文档**：`renderDocsTrash` 垃圾箱视图仍为命令式 DOM（已迁为 `DocsTrashView`/`DocTrashCard`/`DocTrashPaper`）；`docPartTabs`/`docPickerButton`/`docTocButton`/`trashPickerButton` 仍为 DOM 小件经 DomChunk 嵌入。
+- **文档**：`docPartTabs`/`docPickerButton`/`docTocButton`/`trashPickerButton` 仍为 DOM 小件经 DomChunk 嵌入。
 - **任务页小件**：`buildSubtaskBoardV5`/`buildSubtaskRowV5`/`buildSubtaskRowActionsV5` 等仍为 DOM 构建器（经 DomChunk 嵌入 TasksPage）。
-- **本地部署页**：`renderDeploy` 及 `jdRunRow`/`jdBuildToolbar` 等仍为命令式 DOM（相关弹窗已 React）。
+- **本地部署页**：页面已 React；`jd` 轮询/取数与 `jdShortUrl`/`jdJobUrl` 等纯函数保留，旧 `jdEmptyState`/`jdSkeleton`/`jdRunRow`/`jdRenderResults`/`jdBuildToolbar`/`jdRefreshResults`/`jdResetFilters` 已删除。
 - **云效工作台**：`createYunxiaoWorkbench` 内全部页面（dashboard/overview/defects/pipelines/code/tests/packages/flows/runs/inbox/legacyCanvas…）仍为命令式 DOM；云效弹窗 `yxModal` 也是独立命令式实现。
 - `TaskDrawerBody` 的主按钮仍通过 `DomChunk` 嵌入 `btn()` 生成的 DOM；`taskRowActions`/`rowMenuBtn` 等仍返回 DOM 节点。
 - i18n 仍非“全量”：不少 JSX 内 hard-code 中文、模板字符串/拼接文案未提取成词条。词典/规则未命中的文案保持中文。
@@ -71,6 +74,6 @@
 
 ## 后续优先级建议
 
-1. 文档页正文/树 → 任务页 → 审核页 → 会话页 → 本地部署页 → 云效各页（按体量从小到大）；
+1. 云效工作台各页（dashboard/overview/defects/pipelines/code/tests/packages/flows/runs/inbox/legacyCanvas…）→ 剩余 DOM 小件；
 2. 把 `taskRowActions` / `rowMenuBtn` / `docTabs` 一类 DOM 节点构建器替换为 React 元素（逐步去掉 `DomChunk` 的 `mainBtn`）；
 3. 逐页把 JSX 内中文与模板字符串补进 `LOCALE_DICTS` / `TR_TEXT_RULES`，或继续用中文原文 key 的方式批量补。
