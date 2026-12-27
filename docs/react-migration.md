@@ -35,6 +35,7 @@
 | 概览 | `OverviewPage` / `OverviewCard` / `RButton` / `DocPreview` / `TaskAttentionBadges` | `renderOverviewV5` → `mountPageReact` |
 | 动态 | `ActivityList` | `renderActivity` → `mountPageReact` |
 | 文档历史版本 | `DocHistoryBody` / `DocRevisionItem` | `renderDocHistory` 取数后 `mountPageReact(right, ...)` |
+| 会话 | `SessionsPage` | `renderSessions` → `mountPageReact`；选择集/全选/半选/批量按钮/更多菜单/引用（`openXrefCode`） |
 
 页面级 root 登记在 `pageReactRoots`：`renderAll()` 清空 `mainEl` 前统一 unmount；`dispose()` 兜底也清理。
 已经用 React 页面的 `pageHead` 仍是命令式 DOM 节点（`pageHead` 返回节点，不做转换）。
@@ -52,7 +53,6 @@
 - **文档**：`renderDocs` 的文档树、正文阅读（`renderDocRead` + `docPartTabs`/`docPickerButton`/`docTocButton`）、垃圾箱视图仍为命令式 DOM（历史版本已 React）。
 - **任务页**：`renderTasksV5` 与 `taskRowActions` 等仍为命令式 DOM。
 - **审核页**：`renderReviews` / `reviewDetail` / `findingRow` 等仍为命令式 DOM。
-- **会话页**：`renderSessions`（含选择集、批量操作）仍为命令式 DOM。
 - **本地部署页**：`renderDeploy` 及 `jdRunRow`/`jdBuildToolbar` 等仍为命令式 DOM（相关弹窗已 React）。
 - **云效工作台**：`createYunxiaoWorkbench` 内全部页面（dashboard/overview/defects/pipelines/code/tests/packages/flows/runs/inbox/legacyCanvas…）仍为命令式 DOM；云效弹窗 `yxModal` 也是独立命令式实现。
 - `TaskDrawerBody` 的主按钮仍通过 `DomChunk` 嵌入 `btn()` 生成的 DOM；`taskRowActions`/`rowMenuBtn` 等仍返回 DOM 节点。

@@ -5364,20 +5364,20 @@ window.__ModuleLoader__.load({
         }).catch((e) => toast(e.message, true));
       }
 
+      function openXrefCode(code) {
+        if (code.startsWith("TASK-")) {
+          const task = B().tasks.find((t) => t.code === code);
+          if (task) { openTaskDrawerV5(task.id); return; }
+        }
+        if (code.startsWith("DOC-")) {
+          const doc = B().docs.find((x) => x.code === code);
+          if (doc) { closePanel(); state.tab = "docs"; state.docView = "docs"; state.docSelectedId = doc.id; state.docMode = "read"; state.docPart = "business"; rerenderAtTop(); return; }
+        }
+        toast(`未找到 ${code}`);
+      }
       function bindXref(scope) {
         scope.querySelectorAll(".dps-xref").forEach((node) => {
-          node.addEventListener("click", () => {
-            const code = node.getAttribute("data-code") || "";
-            if (code.startsWith("TASK-")) {
-              const task = B().tasks.find((t) => t.code === code);
-              if (task) { openTaskDrawerV5(task.id); return; }
-            }
-            if (code.startsWith("DOC-")) {
-              const doc = B().docs.find((x) => x.code === code);
-              if (doc) { closePanel(); state.tab = "docs"; state.docView = "docs"; state.docSelectedId = doc.id; state.docMode = "read"; state.docPart = "business"; rerenderAtTop(); return; }
-            }
-            toast(`未找到 ${code}`);
-          });
+          node.addEventListener("click", () => openXrefCode(node.getAttribute("data-code") || ""));
         });
       }
 
@@ -5721,6 +5721,149 @@ window.__ModuleLoader__.load({
       }
 
       // ---- Tab：会话（项目 ↔ DSH 会话记录） ----
+      function SessionsPage({ sessions }) {
+        const [selected, setSelected] = React.useState(() => state.selectedSessions.slice());
+        const selectAllRef = React.useRef(null);
+        const applySelected = (next) => { state.selectedSessions = next; setSelected(next.slice()); };
+        const toggle = (sessionId) => {
+          applySelected(selected.includes(sessionId) ? selected.filter((x) => x !== sessionId) : [...selected, sessionId]);
+        };
+        React.useEffect(() => {
+          if (selectAllRef.current) selectAllRef.current.indeterminate = selected.length > 0 && selected.length < sessions.length;
+        }, [selected, sessions.length]);
+        const newSession = () => startSession({ kind: "custom", toast: "正在新建会话…" });
+        if (!sessions.length) {
+          return h("div", { className: "dps-empty" },
+            h("strong", null, trText("还没有会话记录")),
+            h("div", null, ""),
+            h("div", { className: "dps-empty-cta" },
+              h("button", { type: "button", className: "dps-btn ai", onClick: newSession },
+                iconElement("sparkles"), h("span", null, trText("新建")))));
+        }
+        const n = selected.length;
+        const reviewSelected = () => {
+          if (!state.selectedSessions.length) return;
+          pickTaskForReview(`选择要审核的任务（对照所选 ${state.selectedSessions.length} 个会话）`, (t) => startReview(t, "sessions", state.selectedSessions.slice()));
+        };
+        const deleteSelected = () => {
+          const chosen = sessions.filter((s) => state.selectedSessions.includes(s.sessionId));
+          if (!chosen.length) return;
+          confirmModal("删除所选会话记录",
+            `删除所选的 ${chosen.length} 条会话纪要？不影响 DSH 会话、任务与审核记录。`,
+            () => rpc("session.unlinkMany", { projectId: B().project.id, ids: chosen.map((s) => s.id) }).then((res) => {
+              const removed = new Set(chosen.map((s) => s.sessionId));
+              state.selectedSessions = state.selectedSessions.filter((id) => !removed.has(id));
+              closeDrawer();
+              return reloadBundle().then(renderAll).then(() => toast(`已删除 ${res.removed} 条`));
+            }), true, "删除");
+        };
+        const openSession = (s) => {
+          if (!openHostSession(s.sessionId, {}, () => toast("无法自动打开，请在左侧工作区列表点击该会话", true))) {
+            toast("无法自动打开，请在左侧工作区列表点击该会话", true);
+          }
+        };
+        const copySessionId = (s) => { navigator.clipboard?.writeText(String(s.sessionId)).then(() => toast("会话 ID 已复制")).catch(() => {}); };
+        const openReviewByCode = (code) => {
+          const rv = (B().reviews || []).find((x) => x.code === code);
+          if (rv) { state.selectedReviewId = rv.id; goTab("reviews"); }
+        };
+        const out = [];
+        out.push(h("div", { key: "bar", className: "dps-sess-bar" },
+          h("label", { className: "dps-check" },
+            h("input", {
+              ref: selectAllRef, type: "checkbox", "aria-label": "全选会话",
+              checked: sessions.length > 0 && n === sessions.length,
+              onChange: (event) => applySelected(event.target.checked ? sessions.map((s) => s.sessionId) : [])
+            }),
+            h("span", null, trText("全选"))
+          ),
+          h("span", { className: "dps-muted" }, trText(n ? `已选 ${n} / ${sessions.length}` : `共 ${sessions.length} 条`)),
+          h("span", { className: "dps-spacer" }),
+          n ? h("div", { className: "dps-actions-cell" },
+            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: reviewSelected },
+              iconElement("review"), h("span", null, trText(`审核 (${n})`))),
+            h("button", { type: "button", className: "dps-btn dps-btn-sm danger", onClick: deleteSelected },
+              iconElement("trash"), h("span", null, trText("删除"))),
+            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => applySelected([]) },
+              h("span", null, trText("取消选择")))
+          ) : null
+        ));
+        sessions.forEach((s) => {
+          const menu = [
+            { label: "打开会话", icon: "external", onClick: () => openSession(s) },
+            {
+              label: "删除", icon: "trash", danger: true, onClick: () => {
+                confirmModal("删除会话记录", `删除「${s.title}」的会话纪要？不影响 DSH 会话、任务与审核记录。`, () => {
+                  rpc("session.unlink", { id: s.id }).then(() => {
+                    state.selectedSessions = state.selectedSessions.filter((x) => x !== s.sessionId);
+                    closeDrawer();
+                    return reloadBundle().then(renderAll);
+                  }).then(() => toast("已删除"));
+                }, true, "删除");
+              }
+            }
+          ];
+          const cardChildren = [];
+          cardChildren.push(h("div", { key: "head", className: "dps-sess-head" },
+            h("input", {
+              type: "checkbox", checked: selected.includes(s.sessionId),
+              "aria-label": `勾选会话「${s.title}」`,
+              onChange: () => toggle(s.sessionId)
+            }),
+            h("button", { type: "button", className: "dps-sess-title", title: trText("打开会话"), onClick: () => openSession(s) },
+              h("span", null, s.title), iconElement("external")),
+            h("span", { className: "dps-muted" }, fmtTime(s.linkedAt)),
+            s.deviceName ? h("span", { className: "dps-muted" }, trText("设备 ") + s.deviceName) : null,
+            h("span", { className: "dps-code dps-sess-id", title: "复制会话 ID：" + s.sessionId, onClick: () => copySessionId(s) },
+              iconElement("copy"),
+              h("span", null, String(s.sessionId).slice(0, 18) + (String(s.sessionId).length > 18 ? "…" : ""))),
+            h("span", { className: "dps-spacer" }),
+            h("button", {
+              type: "button", className: "dps-icon-btn dps-row-more",
+              title: `更多操作（${s.title}）`, "aria-label": `更多操作（${s.title}）`,
+              onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, menu); }
+            }, iconElement("more"))
+          ));
+          if (s.summary) {
+            cardChildren.push(h("div", { key: "summary", className: "dps-doc-view", dangerouslySetInnerHTML: { __html: mdToHtml(s.summary) } }));
+          }
+          if (s.decisions || s.outputs) {
+            const detailChildren = [h("summary", { key: "summary-label" }, trText("关键决策与产出"))];
+            if (s.decisions) {
+              detailChildren.push(h("div", { key: "decisions-label", className: "dps-sub" }, trText("关键决策")));
+              detailChildren.push(h("div", { key: "decisions", className: "dps-doc-view", dangerouslySetInnerHTML: { __html: mdToHtml(s.decisions) } }));
+            }
+            if (s.outputs) {
+              detailChildren.push(h("div", { key: "outputs-label", className: "dps-sub" }, trText("产出 / 下一步")));
+              detailChildren.push(h("div", { key: "outputs", className: "dps-doc-view", dangerouslySetInnerHTML: { __html: mdToHtml(s.outputs) } }));
+            }
+            cardChildren.push(h("details", { key: "details", className: "dps-details" }, detailChildren));
+          }
+          if (Array.isArray(s.expectations) && s.expectations.length) {
+            cardChildren.push(h("div", { key: "expectations", className: "dps-meta-line", style: { marginTop: "8px" } },
+              h("span", null, trText("要求清单")),
+              s.expectations.map((x, index) => h("span", { key: index, className: "dps-tag" }, x))));
+          }
+          if (Array.isArray(s.reviewRefs) && s.reviewRefs.length) {
+            cardChildren.push(h("div", { key: "reviewRefs", className: "dps-meta-line" },
+              h("span", null, trText("关联审核")),
+              s.reviewRefs.map((code, index) => h("span", {
+                key: index, className: "dps-badge confirmed", style: { cursor: "pointer" },
+                onClick: () => openReviewByCode(code)
+              }, code))));
+          }
+          if (Array.isArray(s.refs) && s.refs.length) {
+            cardChildren.push(h("div", { key: "refs", className: "dps-meta-line" },
+              h("span", null, trText("引用")),
+              s.refs.map((code, index) => h("span", {
+                key: index, className: "dps-xref", "data-code": code,
+                onClick: () => openXrefCode(code)
+              }, code))));
+          }
+          out.push(h("div", { key: s.sessionId, className: "dps-card dps-sess" }, cardChildren));
+        });
+        return h(React.Fragment, null, out);
+      }
       function renderSessions(container, headSlot) {
         const sessions = B().sessions || [];
         // 选择只对当前项目现有的会话有效（项目切换 / 关联被移除后自动收敛）
@@ -5741,159 +5884,7 @@ window.__ModuleLoader__.load({
             }
           }], "更多操作") : null
         ]));
-
-        if (!sessions.length) {
-          container.append(emptyState("还没有会话记录", "", [btn("新建", "ai", newSession, "sparkles")]));
-        }
-        // 批量操作：勾选后才出现「审核 / 删除 / 取消选择」，未勾选时不摆一排灰按钮
-        const boxes = [];
-        const reviewSelBtn = btn("审核", "dps-btn-sm", () => {
-          if (!state.selectedSessions.length) return;
-          pickTaskForReview(`选择要审核的任务（对照所选 ${state.selectedSessions.length} 个会话）`, (t) => startReview(t, "sessions", state.selectedSessions.slice()));
-        }, "review");
-        const deleteSelBtn = btn("删除", "dps-btn-sm danger", () => {
-          const chosen = sessions.filter((s) => state.selectedSessions.includes(s.sessionId));
-          if (!chosen.length) return;
-          confirmModal("删除所选会话记录",
-            `删除所选的 ${chosen.length} 条会话纪要？不影响 DSH 会话、任务与审核记录。`,
-            () => rpc("session.unlinkMany", { projectId: B().project.id, ids: chosen.map((s) => s.id) }).then((res) => {
-              const removed = new Set(chosen.map((s) => s.sessionId));
-              state.selectedSessions = state.selectedSessions.filter((id) => !removed.has(id));
-              closeDrawer();
-              return reloadBundle().then(renderAll).then(() => toast(`已删除 ${res.removed} 条`));
-            }), true, "删除");
-        }, "trash");
-        const bar = el("div", "dps-sess-bar");
-        const selectAllLabel = el("label", "dps-check");
-        const selectAll = el("input");
-        selectAll.type = "checkbox";
-        selectAll.setAttribute("aria-label", "全选会话");
-        selectAllLabel.append(selectAll, el("span", "", "全选"));
-        const selCount = el("span", "dps-muted", "");
-        const bulk = el("div", "dps-actions-cell");
-        bulk.hidden = true;
-        bulk.append(reviewSelBtn, deleteSelBtn, btn("取消选择", "dps-btn-sm", () => { state.selectedSessions = []; syncSelection(); }));
-        bar.append(selectAllLabel, selCount, el("span", "dps-spacer"), bulk);
-        const syncSelection = () => {
-          const n = state.selectedSessions.length;
-          boxes.forEach(({ cb, s }) => { cb.checked = state.selectedSessions.includes(s.sessionId); });
-          selectAll.checked = sessions.length > 0 && n === sessions.length;
-          selectAll.indeterminate = n > 0 && n < sessions.length;
-          selCount.textContent = n ? `已选 ${n} / ${sessions.length}` : `共 ${sessions.length} 条`;
-          bulk.hidden = n === 0;
-          const reviewLabel = reviewSelBtn.querySelector("span");
-          if (reviewLabel) reviewLabel.textContent = `审核 (${n})`;
-        };
-        selectAll.addEventListener("change", () => {
-          state.selectedSessions = selectAll.checked ? sessions.map((s) => s.sessionId) : [];
-          syncSelection();
-        });
-        if (sessions.length) container.append(bar);
-        sessions.forEach((s) => {
-          const card = el("div", "dps-card dps-sess");
-          const headRow = el("div", "dps-sess-head");
-          // 多选（按会话审核 / 批量移除关联）
-          const sel = el("input");
-          sel.type = "checkbox";
-          sel.checked = state.selectedSessions.includes(s.sessionId);
-          sel.setAttribute("aria-label", `勾选会话「${s.title}」`);
-          boxes.push({ cb: sel, s });
-          sel.addEventListener("change", () => {
-            if (sel.checked) { if (!state.selectedSessions.includes(s.sessionId)) state.selectedSessions.push(s.sessionId); }
-            else state.selectedSessions = state.selectedSessions.filter((x) => x !== s.sessionId);
-            syncSelection();
-          });
-          // 标题即「打开会话」入口：纪要对应的 DSH 会话可以直接进去看
-          const open = () => {
-            if (!openHostSession(s.sessionId, {}, () => toast("无法自动打开，请在左侧工作区列表点击该会话", true))) {
-              toast("无法自动打开，请在左侧工作区列表点击该会话", true);
-            }
-          };
-          const title = el("button", "dps-sess-title");
-          title.type = "button";
-          title.title = "打开会话";
-          title.append(el("span", "", s.title), icon("external"));
-          title.addEventListener("click", open);
-          headRow.append(sel, title);
-          headRow.append(el("span", "dps-muted", fmtTime(s.linkedAt)));
-          if (s.deviceName) headRow.append(el("span", "dps-muted", "设备 " + s.deviceName));
-          const sid = el("span", "dps-code dps-sess-id");
-          sid.title = "复制会话 ID：" + s.sessionId;
-          sid.append(icon("copy"), el("span", "", String(s.sessionId).slice(0, 18) + (String(s.sessionId).length > 18 ? "…" : "")));
-          sid.addEventListener("click", () => {
-            navigator.clipboard?.writeText(String(s.sessionId)).then(() => toast("会话 ID 已复制")).catch(() => {});
-          });
-          headRow.append(sid, el("span", "dps-spacer"), rowMenuBtn([
-            { label: "打开会话", icon: "external", onClick: open },
-            {
-              label: "删除", icon: "trash", danger: true, onClick: () => {
-                confirmModal("删除会话记录", `删除「${s.title}」的会话纪要？不影响 DSH 会话、任务与审核记录。`, () => {
-                  rpc("session.unlink", { id: s.id }).then(() => {
-                    state.selectedSessions = state.selectedSessions.filter((x) => x !== s.sessionId);
-                    closeDrawer();
-                    return reloadBundle().then(renderAll);
-                  }).then(() => toast("已删除"));
-                }, true, "删除");
-              }
-            }
-          ], `更多操作（${s.title}）`));
-          card.append(headRow);
-          if (s.summary) {
-            const body = el("div", "dps-doc-view");
-            body.innerHTML = mdToHtml(s.summary);
-            card.append(body);
-          }
-          if (s.decisions || s.outputs) {
-            const details = el("details", "dps-details");
-            details.append(el("summary", "", "关键决策与产出"));
-            if (s.decisions) {
-              details.append(el("div", "dps-sub", "关键决策"));
-              const d = el("div", "dps-doc-view");
-              d.innerHTML = mdToHtml(s.decisions);
-              details.append(d);
-            }
-            if (s.outputs) {
-              details.append(el("div", "dps-sub", "产出 / 下一步"));
-              const o = el("div", "dps-doc-view");
-              o.innerHTML = mdToHtml(s.outputs);
-              details.append(o);
-            }
-            card.append(details);
-          }
-          // 要求清单（按会话审核的依据）+ 关联审核 + 引用
-          if (Array.isArray(s.expectations) && s.expectations.length) {
-            const ex = el("div", "dps-meta-line");
-            ex.style.marginTop = "8px";
-            ex.append(el("span", "", "要求清单"));
-            s.expectations.forEach((x) => ex.append(el("span", "dps-tag", x)));
-            card.append(ex);
-          }
-          if (Array.isArray(s.reviewRefs) && s.reviewRefs.length) {
-            const rr = el("div", "dps-meta-line");
-            rr.append(el("span", "", "关联审核"));
-            s.reviewRefs.forEach((code) => {
-              const b = badge(code, "confirmed");
-              b.style.cursor = "pointer";
-              b.addEventListener("click", () => { const rv = (B().reviews || []).find((x) => x.code === code); if (rv) { state.selectedReviewId = rv.id; goTab("reviews"); } });
-              rr.append(b);
-            });
-            card.append(rr);
-          }
-          if (Array.isArray(s.refs) && s.refs.length) {
-            const refs = el("div", "dps-meta-line");
-            refs.append(el("span", "", "引用"));
-            s.refs.forEach((code) => {
-              const b = el("span", "dps-xref", code);
-              b.setAttribute("data-code", code);
-              refs.append(b);
-            });
-            card.append(refs);
-          }
-          container.append(card);
-        });
-        if (sessions.length) syncSelection();
-
-        bindXref(container);
+        mountPageReact(container, h(SessionsPage, { sessions }));
       }
 
       // ---- Tab：动态 ----

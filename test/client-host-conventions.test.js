@@ -227,3 +227,11 @@ test("yunxiao sidebar tab labels are plain strings translated via trText", () =>
   assert.ok(client.includes('b.append(icon(item.icon), el("span", "dps-nav-label", trText(item.label)));'));
   assert.ok(!client.includes('YX_TABS.forEach((item) => {\n          const b = el("button", "dps-nav-item" + (info.tab === item.key ? " active" : ""));\n          b.type = "button";\n          b.append(icon(item.icon), el("span", "dps-nav-label", item.label()));'));
 });
+
+test("sessions page body is a React component with controlled selection", () => {
+  assert.ok(client.includes("function SessionsPage({ sessions })"));
+  assert.ok(client.includes("mountPageReact(container, h(SessionsPage, { sessions }))"));
+  assert.ok(client.includes("function openXrefCode(code)"));
+  assert.ok(client.includes('indeterminate = selected.length > 0'));
+  assert.ok(!client.includes('const boxes = [];\n        const reviewSelBtn'));
+});
