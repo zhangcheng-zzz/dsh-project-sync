@@ -863,6 +863,15 @@ window.__ModuleLoader__.load({
       svg.innerHTML = ICONS[name] || ICONS.file;
       return svg;
     }
+    // React 侧的图标元素：与上面的命令式 icon() 输出相同的 svg（类名 / viewBox / aria-hidden）。
+    function iconElement(name, cls) {
+      return h("svg", {
+        className: "dps-i" + (cls ? " " + cls : ""),
+        viewBox: "0 0 24 24",
+        "aria-hidden": "true",
+        dangerouslySetInnerHTML: { __html: ICONS[name] || ICONS.file }
+      });
+    }
     function btn(text, className, handler, iconName, trailIconName) {
       const b = el("button", "dps-btn" + (className ? " " + className : ""));
       b.type = "button";
@@ -1159,8 +1168,8 @@ window.__ModuleLoader__.load({
         let toastRoot = null;
         let yxOverlayHostEl = null;
         let yxOverlayRoot = null;
-        let popMenuEl = null;
-        let popMenuAnchor = null;
+        let popMenuHostEl = null;
+        let popMenuRoot = null;
         let drawerReturnFocus = null;
 
       // 记忆上次打开的项目/页签（刷新或重开工作台回到原处）
@@ -1250,90 +1259,132 @@ window.__ModuleLoader__.load({
         return promise.finally(() => { if (busyEl) busyEl.classList.remove("dps-loading"); });
       }
 
-      // 全局浮动 ⋯ 菜单（挂载在 root 下，避免被 .dps-table overflow:hidden 裁切）
+      // 全局浮动 ⋯ 菜单：状态进 store，由 React 组件（PopMenuView）声明式渲染；锚点在 root 内，不被表格裁切。
+      let popMenuState = { open: false, anchor: null, items: [], seq: 0 };
+      let popMenuAnchor = null;
+      const popMenuListeners = new Set();
+      let popMenuSeq = 0;
+      function setPopMenu(patch) {
+        popMenuState = { ...popMenuState, ...patch };
+        for (const listener of [...popMenuListeners]) listener();
+      }
+      function subscribePopMenu(listener) {
+        popMenuListeners.add(listener);
+        return () => { popMenuListeners.delete(listener); };
+      }
+      function getPopMenuState() { return popMenuState; }
       function closePopMenu() {
-        if (popMenuEl) {
-          popMenuEl.classList.add("dps-hidden");
-          popMenuEl.textContent = "";
-        }
         if (popMenuAnchor) {
           popMenuAnchor.classList.remove("open");
           popMenuAnchor.setAttribute("aria-expanded", "false");
           popMenuAnchor = null;
         }
+        if (popMenuState.open) setPopMenu({ open: false, anchor: null, items: [] });
       }
       function openPopMenu(anchorBtn, items) {
-        if (!popMenuEl || !root) return;
-        if (popMenuAnchor === anchorBtn && !popMenuEl.classList.contains("dps-hidden")) {
-          closePopMenu();
-          return;
-        }
+        if (!root) return;
+        if (popMenuState.open && popMenuState.anchor === anchorBtn) { closePopMenu(); return; }
         closePopMenu();
         const valid = (items || []).filter(Boolean);
         if (!valid.length) return;
-        popMenuEl.scrollTop = 0;
-        popMenuEl.classList.toggle("dps-toc-menu", valid.some((it) => it.toc));
-        popMenuEl.classList.toggle("dps-doc-menu", valid.some((it) => it.doc || it.review));
-        valid.forEach((it) => {
-          if (it.sep) { popMenuEl.append(el("div", "dps-menu-sep")); return; }
-          if (it.heading) { popMenuEl.append(el("div", "dps-menu-heading", it.heading)); return; }
-          const pick = it.doc || it.review;
-          const item = el("button", "dps-menu-item"
-            + (it.danger ? " danger" : "")
-            + (it.toc ? " dps-toc-item" : "")
-            + (pick ? " dps-doc-option" + (pick.active ? " active" : "") : ""));
-          item.type = "button";
-          item.setAttribute("role", "menuitem");
-          if (it.toc) {
-            item.append(el("span", "dps-toc-num", String(it.index).padStart(2, "0")), el("span", "dps-toc-label", it.label));
-          } else if (pick) {
-            if (pick.active) item.setAttribute("aria-current", "true");
-            item.append(icon(pick.icon || (it.doc ? (it.doc.isOverview ? "overview" : "file") : "review")));
-            const copy = el("span", "dps-doc-option-copy");
-            copy.append(el("span", "dps-doc-option-title", pick.title));
-            const meta = el("span", "dps-doc-option-meta");
-            meta.append(el("code", "", pick.code));
-            if (it.doc && it.doc.isOverview) meta.append(el("span", "", "固定"));
-            (pick.meta || []).forEach((part) => meta.append(part));
-            if (pick.active) meta.append(el("span", "", "当前"));
-            copy.append(meta);
-            item.append(copy);
-            if (pick.active) item.append(icon("check"));
-          } else {
-            if (it.icon) item.append(icon(it.icon));
-            item.append(el("span", "", it.label));
-          }
-          item.addEventListener("click", (e) => {
-            e.stopPropagation();
-            closePopMenu();
-            if (typeof it.onClick === "function") it.onClick();
-          });
-          popMenuEl.append(item);
-        });
-        popMenuEl.classList.remove("dps-hidden");
-        popMenuEl.setAttribute("role", "menu");
-        const rr = root.getBoundingClientRect();
-        const br = anchorBtn.getBoundingClientRect();
-        const mw = popMenuEl.offsetWidth || 160;
-        const mh = popMenuEl.offsetHeight || 100;
-        let left = br.right - rr.left - mw;
-        if (left < 8) left = Math.max(8, br.left - rr.left);
-        if (left + mw > rr.width - 8) left = Math.max(8, rr.width - mw - 8);
-        let top = br.bottom - rr.top + 4;
-        if (top + mh > rr.height - 8) top = Math.max(8, br.top - rr.top - mh - 4);
-        popMenuEl.style.left = Math.round(left) + "px";
-        popMenuEl.style.top = Math.round(top) + "px";
-        // 列表较长时，打开后直接露出当前项，避免每次从头滚动查找
-        const activeDoc = popMenuEl.querySelector(".dps-doc-option.active");
-        if (activeDoc) {
-          const at = activeDoc.offsetTop;
-          const ab = at + activeDoc.offsetHeight;
-          if (ab > popMenuEl.clientHeight) popMenuEl.scrollTop = ab - popMenuEl.clientHeight + 6;
-          if (at < popMenuEl.scrollTop) popMenuEl.scrollTop = Math.max(0, at - 6);
-        }
         popMenuAnchor = anchorBtn;
         popMenuAnchor.classList.add("open");
         popMenuAnchor.setAttribute("aria-expanded", "true");
+        setPopMenu({ open: true, anchor: anchorBtn, items: valid, seq: ++popMenuSeq });
+      }
+      // 菜单里部分 meta 仍是命令式节点（badge / span）；用 display:contents 容器挂进来，不改变布局与选择器匹配。
+      function PopMenuNodes({ nodes }) {
+        const ref = React.useRef(null);
+        React.useEffect(() => {
+          const host = ref.current;
+          if (!host) return;
+          host.textContent = "";
+          for (const node of nodes || []) if (node != null) host.append(node);
+        }, [nodes]);
+        return h("span", { ref, style: { display: "contents" } });
+      }
+      function PopMenuItem({ item, onPick }) {
+        if (item.sep) return h("div", { className: "dps-menu-sep" });
+        if (item.heading) return h("div", { className: "dps-menu-heading" }, item.heading);
+        const pick = item.doc || item.review;
+        const className = "dps-menu-item"
+          + (item.danger ? " danger" : "")
+          + (item.toc ? " dps-toc-item" : "")
+          + (pick ? " dps-doc-option" + (pick.active ? " active" : "") : "");
+        const children = [];
+        if (item.toc) {
+          children.push(h("span", { className: "dps-toc-num" }, String(item.index).padStart(2, "0")));
+          children.push(h("span", { className: "dps-toc-label" }, item.label));
+        } else if (pick) {
+          children.push(iconElement(pick.icon || (item.doc ? (item.doc.isOverview ? "overview" : "file") : "review")));
+          const metaChildren = [h("code", null, pick.code)];
+          if (item.doc && item.doc.isOverview) metaChildren.push(h("span", null, "固定"));
+          if ((pick.meta || []).length) metaChildren.push(h(PopMenuNodes, { nodes: pick.meta }));
+          if (pick.active) metaChildren.push(h("span", null, "当前"));
+          children.push(h("span", { className: "dps-doc-option-copy" },
+            h("span", { className: "dps-doc-option-title" }, pick.title),
+            h("span", { className: "dps-doc-option-meta" }, ...metaChildren)
+          ));
+          if (pick.active) children.push(iconElement("check"));
+        } else {
+          if (item.icon) children.push(iconElement(item.icon));
+          children.push(h("span", null, item.label));
+        }
+        return h("button", {
+          type: "button",
+          role: "menuitem",
+          className,
+          "aria-current": pick && pick.active ? "true" : undefined,
+          onClick: (event) => {
+            event.stopPropagation();
+            onPick();
+          }
+        }, ...children);
+      }
+      function PopMenuView({ menu }) {
+        const ref = React.useRef(null);
+        const [position, setPosition] = React.useState({ left: 0, top: 0, seq: -1 });
+        React.useLayoutEffect(() => {
+          const node = ref.current;
+          const anchor = menu.anchor;
+          if (!node || !anchor || !root) return;
+          const rr = root.getBoundingClientRect();
+          const br = anchor.getBoundingClientRect();
+          const mw = node.offsetWidth || 160;
+          const mh = node.offsetHeight || 100;
+          let left = br.right - rr.left - mw;
+          if (left < 8) left = Math.max(8, br.left - rr.left);
+          if (left + mw > rr.width - 8) left = Math.max(8, rr.width - mw - 8);
+          let top = br.bottom - rr.top + 4;
+          if (top + mh > rr.height - 8) top = Math.max(8, br.top - rr.top - mh - 4);
+          setPosition({ left: Math.round(left), top: Math.round(top), seq: menu.seq });
+          // 列表较长时，打开后直接露出当前项，避免每次从头滚动查找
+          const activeDoc = node.querySelector(".dps-doc-option.active");
+          if (activeDoc) {
+            const at = activeDoc.offsetTop;
+            const ab = at + activeDoc.offsetHeight;
+            if (ab > node.clientHeight) node.scrollTop = ab - node.clientHeight + 6;
+            if (at < node.scrollTop) node.scrollTop = Math.max(0, at - 6);
+          }
+        }, [menu]);
+        const ready = position.seq === menu.seq;
+        const className = "dps-pop-menu"
+          + (menu.items.some((it) => it.toc) ? " dps-toc-menu" : "")
+          + (menu.items.some((it) => it.doc || it.review) ? " dps-doc-menu" : "");
+        return h("div", {
+          ref,
+          className,
+          role: "menu",
+          style: { left: position.left + "px", top: position.top + "px", visibility: ready ? "visible" : "hidden" }
+        }, menu.items.map((item, index) => h(PopMenuItem, {
+          key: index,
+          item,
+          onPick: () => { closePopMenu(); if (typeof item.onClick === "function") item.onClick(); }
+        })));
+      }
+      function PopMenuHost() {
+        const menu = React.useSyncExternalStore(subscribePopMenu, getPopMenuState, getPopMenuState);
+        return menu.open ? h(PopMenuView, { key: menu.seq, menu }) : null;
       }
       // 行尾折叠菜单按钮（低频 / 危险操作收纳入口）
       function rowMenuBtn(items, label) {
@@ -5371,15 +5422,13 @@ window.__ModuleLoader__.load({
         headEl = el("div", "dps-side-slot");
         mainEl = el("div", "dps-body");
         drawer = el("div", "dps-drawer dps-hidden");
-        popMenuEl = el("div", "dps-pop-menu dps-hidden");
-        popMenuAnchor = null;
         if (React && ReactDomClient && typeof ReactDomClient.createRoot === "function") {
           // toast 交给独立的 React root 渲染；容器 display:contents 保持 .dps-shell 的网格布局不变。
           toastHostEl = el("div", "dps-toast-host");
           toastHostEl.style.display = "contents";
           toastWrap = null;
           shellEl.append(headEl, mainEl, drawer, toastHostEl);
-          root.append(shellEl, popMenuEl, overlayLayerEl);
+          root.append(shellEl, overlayLayerEl);
           toastRoot = ReactDomClient.createRoot(toastHostEl);
           toastRoot.render(h(ToastHost));
         } else {
@@ -5387,7 +5436,7 @@ window.__ModuleLoader__.load({
           toastWrap.setAttribute("role", "status");
           toastWrap.setAttribute("aria-live", "polite");
           shellEl.append(headEl, mainEl, drawer, toastWrap);
-          root.append(shellEl, popMenuEl, overlayLayerEl);
+          root.append(shellEl, overlayLayerEl);
         }
         if (React && ReactDomClient && typeof ReactDomClient.createRoot === "function") {
           // 云效全局浮层（灯箱 / 右键菜单 / 应用内通知）：React root 挂在 .dps-global-layer 内。
@@ -5397,10 +5446,18 @@ window.__ModuleLoader__.load({
           yxOverlayRoot = ReactDomClient.createRoot(yxOverlayHostEl);
           yxOverlayRoot.render(h(YxOverlayHost));
         }
+        if (React && ReactDomClient && typeof ReactDomClient.createRoot === "function") {
+          // 全局弹出菜单：React root 挂在 root 内（与旧命令式 popMenuEl 同层）。
+          popMenuHostEl = el("div", "dps-popmenu-host");
+          popMenuHostEl.style.display = "contents";
+          root.append(popMenuHostEl);
+          popMenuRoot = ReactDomClient.createRoot(popMenuHostEl);
+          popMenuRoot.render(h(PopMenuHost));
+        }
         const onDocClick = () => closePopMenu();
         const onDocKey = (e) => {
           if (e.key === "Escape") {
-            if (popMenuEl && !popMenuEl.classList.contains("dps-hidden")) { closePopMenu(); return; }
+            if (popMenuState.open) { closePopMenu(); return; }
             if (drawer && !drawer.classList.contains("dps-hidden")) { e.preventDefault(); closeDrawer(); }
             return;
           }
@@ -5472,8 +5529,9 @@ window.__ModuleLoader__.load({
         if (root) root.remove();
         root = null;
         overlayLayerEl = null;
-        popMenuEl = null;
-        popMenuAnchor = null;
+        if (popMenuRoot) { try { popMenuRoot.unmount(); } catch { /* 已卸载 */ } popMenuRoot = null; }
+        popMenuHostEl = null;
+        if (popMenuState.open) setPopMenu({ open: false, anchor: null, items: [] });
       }
 
       const api = { mount, dispose, rerender: renderAll };

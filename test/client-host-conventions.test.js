@@ -65,3 +65,13 @@ test("yunxiao global overlays render through the React overlay host", () => {
   assert.ok(!client.includes("var lightboxState = null;"));
   assert.ok(!client.includes("imageMenuEl.remove()"));
 });
+
+test("pop menu renders through its React host with an imperative store", () => {
+  assert.ok(client.includes("function PopMenuHost()"));
+  assert.ok(client.includes("function PopMenuView("));
+  assert.ok(client.includes("function PopMenuItem("));
+  assert.ok(client.includes("function iconElement("));
+  assert.ok(client.includes("ReactDomClient.createRoot(popMenuHostEl)"));
+  assert.ok(!client.includes("popMenuEl.classList"));
+  assert.ok(!client.includes("popMenuEl.append"));
+});
