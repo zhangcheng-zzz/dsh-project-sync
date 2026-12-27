@@ -46,3 +46,11 @@ test("client locale dictionaries are symmetric and cover every tr() key", () => 
   }
   assert.ok(client.includes("scope.locale.register(LOCALE_NS, LOCALE_DICTS)"));
 });
+
+test("toast module renders through the host-provided react-dom root with a legacy fallback", () => {
+  assert.ok(client.includes('require("react-dom/client")'));
+  assert.ok(client.includes("ReactDomClient.createRoot(toastHostEl)"));
+  assert.ok(client.includes("function ToastHost()"));
+  assert.ok(client.includes("toastRoot.unmount()"));
+  assert.ok(client.includes('toastWrap.append(item)'), "keeps the old imperative toast when react-dom is absent");
+});

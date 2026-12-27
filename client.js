@@ -4,6 +4,8 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = (() => { try { return require("react"); } catch { return null; } })();
     const h = React ? React.createElement : null;
+    // 宿主 Client 的共享模块表提供 react-dom/client（与 React 同源，不另装依赖）；取不到时 toast 走旧命令式实现。
+    const ReactDomClient = (() => { try { return require("react-dom/client"); } catch { return null; } })();
     // 宿主客户端服务引用（immediately 插件须经 ctx.inject 拿，ctx.get 取不到）：会话清单 / 打开会话 / 输入框
     const hostServices = { sessions: null, uiWorkspace: null, conversation: null };
 
@@ -1153,6 +1155,8 @@ window.__ModuleLoader__.load({
         let mainEl = null;
         let drawer = null;
         let toastWrap = null;
+        let toastHostEl = null;
+        let toastRoot = null;
         let popMenuEl = null;
         let popMenuAnchor = null;
         let drawerReturnFocus = null;
@@ -1197,7 +1201,42 @@ window.__ModuleLoader__.load({
         scrollReset: true         // 下一次 renderAll 是否把内容区滚回顶部（切页签 / 切项目 / 切选中项时置位）
       };
 
+      // Toast 模块：React 组件声明式渲染（首个从命令式 DOM 迁出的模块）。
+      // 消息队列由小 store 持有；React 不可用 / slot 无 react-dom 时退回原命令式节点。
+      const toastItems = [];
+      const toastListeners = new Set();
+      let toastSeq = 0;
+      function notifyToast() { for (const listener of [...toastListeners]) listener(); }
+      function dismissToast(id) {
+        const index = toastItems.findIndex((item) => item.id === id);
+        if (index < 0) return;
+        toastItems.splice(index, 1);
+        notifyToast();
+      }
+      function pushToast(message, isError) {
+        const id = ++toastSeq;
+        toastItems.push({ id, message: String(message), error: Boolean(isError) });
+        while (toastItems.length > 5) toastItems.shift();
+        notifyToast();
+        setTimeout(() => dismissToast(id), 3600);
+      }
+      function ToastHost() {
+        const [items, setItems] = React.useState(() => toastItems.slice());
+        React.useEffect(() => {
+          const onChange = () => setItems(toastItems.slice());
+          toastListeners.add(onChange);
+          onChange();
+          return () => { toastListeners.delete(onChange); };
+        }, []);
+        return h("div", { className: "dps-toast-wrap", role: "status", "aria-live": "polite" },
+          items.map((item) => h("div", {
+            key: item.id,
+            className: "dps-toast" + (item.error ? " error" : ""),
+            role: item.error ? "alert" : "status"
+          }, item.message)));
+      }
       function toast(message, isError) {
+        if (toastRoot) { pushToast(message, isError); return; }
         if (!toastWrap) return;
         const item = el("div", "dps-toast" + (isError ? " error" : ""), message);
         item.setAttribute("role", isError ? "alert" : "status");
@@ -5330,13 +5369,24 @@ window.__ModuleLoader__.load({
         headEl = el("div", "dps-side-slot");
         mainEl = el("div", "dps-body");
         drawer = el("div", "dps-drawer dps-hidden");
-        toastWrap = el("div", "dps-toast-wrap");
-        toastWrap.setAttribute("role", "status");
-        toastWrap.setAttribute("aria-live", "polite");
         popMenuEl = el("div", "dps-pop-menu dps-hidden");
         popMenuAnchor = null;
-        shellEl.append(headEl, mainEl, drawer, toastWrap);
-        root.append(shellEl, popMenuEl, overlayLayerEl);
+        if (React && ReactDomClient && typeof ReactDomClient.createRoot === "function") {
+          // toast 交给独立的 React root 渲染；容器 display:contents 保持 .dps-shell 的网格布局不变。
+          toastHostEl = el("div", "dps-toast-host");
+          toastHostEl.style.display = "contents";
+          toastWrap = null;
+          shellEl.append(headEl, mainEl, drawer, toastHostEl);
+          root.append(shellEl, popMenuEl, overlayLayerEl);
+          toastRoot = ReactDomClient.createRoot(toastHostEl);
+          toastRoot.render(h(ToastHost));
+        } else {
+          toastWrap = el("div", "dps-toast-wrap");
+          toastWrap.setAttribute("role", "status");
+          toastWrap.setAttribute("aria-live", "polite");
+          shellEl.append(headEl, mainEl, drawer, toastWrap);
+          root.append(shellEl, popMenuEl, overlayLayerEl);
+        }
         const onDocClick = () => closePopMenu();
         const onDocKey = (e) => {
           if (e.key === "Escape") {
@@ -5391,6 +5441,11 @@ window.__ModuleLoader__.load({
       }
       function dispose() {
         mountedWorkspaces.delete(api);
+        if (toastRoot) { try { toastRoot.unmount(); } catch { /* 已卸载 */ } toastRoot = null; }
+        toastHostEl = null;
+        toastWrap = null;
+        toastItems.length = 0;
+        toastListeners.clear();
         jdStop();
         closePopMenu();
         disposers.splice(0).forEach((fn) => fn());
