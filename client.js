@@ -9973,11 +9973,10 @@ window.__ModuleLoader__.load({
         var project = selectedProject();
         var subNode = React.useMemo(function () {
           if (!account || !project) return null;
+          if (sub === "rules" || sub === "inbox") return null;
           var holder = document.createElement("div");
           holder.style.display = "contents";
-          if (sub === "rules") renderPoliciesPage(holder);
-          else if (sub === "runs") renderRunsPage(holder);
-          else if (sub === "inbox") renderInboxPage(holder);
+          if (sub === "runs") renderRunsPage(holder);
           else renderLegacyCanvasPage(holder);
           return holder;
         }, [sub, account && account.id, project && project.id]);
@@ -10034,6 +10033,8 @@ window.__ModuleLoader__.load({
               }, h("span", null, trText(item[1])));
             })
           ),
+          sub === "rules" ? h(YxPoliciesPage) : null,
+          sub === "inbox" ? h(YxInboxPage) : null,
           subNode ? h(DomChunk, { node: subNode }) : null
         );
       }
@@ -10046,75 +10047,96 @@ window.__ModuleLoader__.load({
         }));
       }
 
-      function renderPoliciesPage(section) {
-        var actions = yxNode("div", "yx-actions");
-        actions.append(yxButton("刷新", "", function () { loadPolicies(); }));
-        POLICY_TEMPLATES.forEach(function (template) {
-          actions.append(yxButton("模板：" + template.name, "", function () { openPolicyDrawer(null, template); }));
-        });
-        actions.append(yxButton("新建空白规则", "primary", function () { openPolicyDrawer(null, null); }));
-        section.append(actions);
-        if (!state.policies.items.length) {
-          var starter = yxNode("div", "yx-card");
-          starter.append(empty("还没有处理规则", "从上面的模板开始；规则保存后引擎按周期自动扫描命中缺陷。命中的先后顺序即列表顺序（上移/下移调整）。"));
-          section.append(starter);
-          return;
-        }
-        var grid = yxNode("div", "yx-record-list yx-tile-grid");
-        state.policies.items.forEach(function (policy, index) { grid.append(policyCard(policy, index)); });
-        section.append(grid);
-      }
-
-      function policyCard(policy, index) {
-        var card = yxNode("article", "yx-record yx-record-clickable yx-tile-card" + (policy.enabled ? " tone-ok" : ""));
-        var head = yxNode("div", "yx-record-head");
-        head.append(policyModeBadge(policy.mode), yxNode("span", "yx-badge", policy.enabled ? "已启用" : "已停用"));
-        var title = yxNode("button", "yx-link yx-record-title", policy.name);
-        title.type = "button";
-        title.title = policy.name;
-        title.addEventListener("click", function () { openPolicyDrawer(policy, null); });
-        var meta = yxNode("div", "yx-record-meta");
-        meta.append(yxNode("span", "", policyScopeLabel(policy) + " · 每 " + policy.trigger.pollMinutes + " 分钟" + policyAssigneeLabel(policy)));
+      // 云效「编排 · 规则」子页：React 卡片；规则编辑抽屉、模板、删除确认仍走既有 openPolicyDrawer/testPolicyMatches/yxConfirm。
+      function YxPolicyCard({ policy, index }) {
+        var cardRef = React.useRef(null);
+        var mode = POLICY_MODE_META[policy.mode] || POLICY_MODE_META["analyze-confirm"];
+        var meta = state.policies.items || [];
         var matchText = policyMatchSummary(policy);
-        if (matchText) meta.append(yxNode("span", "", matchText));
-        if (policy.instructions) meta.append(yxNode("span", "", String(policy.instructions).slice(0, 60) + (String(policy.instructions).length > 60 ? "…" : "")));
-        var lastRun = state.runs.items.find(function (run) { return run.policyId === policy.id; });
-        var foot = yxNode("div", "yx-record-foot");
-        foot.append(yxNode("span", "yx-muted", lastRun
-          ? "最近 " + runBadge(lastRun.status).textContent + " · " + shortDateTime(lastRun.startedAt) + " · " + (lastRun.serial || "")
-          : "暂无运行"));
-        var actions = yxNode("div", "yx-actions");
-        var toggle = yxInput("checkbox");
-        toggle.checked = Boolean(policy.enabled);
-        toggle.setAttribute("aria-label", "启用规则");
-        var toggleWrap = yxNode("label", "yx-notify-toggle");
-        toggleWrap.append(yxNode("span", "", "启用"), toggle);
-        toggle.addEventListener("change", function () {
-          var next = toggle.checked;
-          setBusy(card, true);
-          yxRpc("policies.save", { policy: Object.assign({}, policy, { enabled: next }) }).then(function () {
-            yxToast(next ? "规则已启用，引擎将按周期扫描" : "规则已停用");
-            loadPolicies();
-          }).catch(function (error) {
-            yxToast("保存失败：" + error.message, true);
-          }).then(function () { setBusy(card, false); });
-        });
-        actions.append(toggleWrap);
-        actions.append(yxButton("试运行", "", function () { testPolicyMatches(policy); }));
-        actions.append(yxButton("编辑", "", function () { openPolicyDrawer(policy, null); }));
-        if (index > 0) actions.append(yxButton("↑", "", function () { movePolicy(index, index - 1); }));
-        if (index < state.policies.items.length - 1) actions.append(yxButton("↓", "", function () { movePolicy(index, index + 1); }));
-        actions.append(yxButton("删除", "danger", function () {
-          yxConfirm("删除规则「" + policy.name + "」？历史运行记录保留。", function () {
-            return yxRpc("policies.delete", { policyId: policy.id }).then(function () {
-              yxToast("规则已删除");
-              loadPolicies();
-            });
-          }, { title: "删除规则", danger: true, okLabel: "删除" });
-        }));
-        foot.append(actions);
-        card.append(head, title, meta, foot);
-        return card;
+        var instructions = policy.instructions ? String(policy.instructions) : "";
+        var lastRun = (state.runs.items || []).find(function (run) { return run.policyId === policy.id; });
+        var lastRunLabel = lastRun ? (RUN_STATUS_META[lastRun.status] || [lastRun.status || "未知", ""])[0] : "";
+        return h("article", {
+          ref: cardRef,
+          className: "yx-record yx-record-clickable yx-tile-card" + (policy.enabled ? " tone-ok" : "")
+        },
+          h("div", { className: "yx-record-head" },
+            h("span", { className: "dps-badge " + (mode.tone || "") }, trText(mode.label)),
+            h("span", { className: "dps-badge" }, trText(policy.enabled ? "已启用" : "已停用"))
+          ),
+          h("button", {
+            type: "button", className: "yx-link yx-record-title", title: policy.name,
+            onClick: function () { openPolicyDrawer(policy, null); }
+          }, trText(policy.name)),
+          h("div", { className: "yx-record-meta" },
+            h("span", null, trText(policyScopeLabel(policy) + " · 每 " + policy.trigger.pollMinutes + " 分钟" + policyAssigneeLabel(policy))),
+            matchText ? h("span", null, trText(matchText)) : null,
+            instructions ? h("span", null, trText(instructions.slice(0, 60) + (instructions.length > 60 ? "…" : ""))) : null
+          ),
+          h("div", { className: "yx-record-foot" },
+            h("span", { className: "dps-muted" }, trText(lastRun
+              ? "最近 " + lastRunLabel + " · " + shortDateTime(lastRun.startedAt) + " · " + (lastRun.serial || "")
+              : "暂无运行")),
+            h("div", { className: "yx-actions" },
+              h("label", { className: "yx-notify-toggle" },
+                h("span", null, trText("启用")),
+                h("input", {
+                  type: "checkbox", defaultChecked: Boolean(policy.enabled), "aria-label": "启用规则",
+                  onChange: function (event) {
+                    var next = event.target.checked;
+                    var card = cardRef.current;
+                    setBusy(card, true);
+                    yxRpc("policies.save", { policy: Object.assign({}, policy, { enabled: next }) }).then(function () {
+                      yxToast(next ? "规则已启用，引擎将按周期扫描" : "规则已停用");
+                      loadPolicies();
+                    }).catch(function (error) {
+                      yxToast("保存失败：" + error.message, true);
+                    }).then(function () { setBusy(card, false); });
+                  }
+                })
+              ),
+              h(YxButton, { text: "试运行", onClick: function () { testPolicyMatches(policy); } }),
+              h(YxButton, { text: "编辑", onClick: function () { openPolicyDrawer(policy, null); } }),
+              index > 0 ? h(YxButton, { text: "↑", onClick: function () { movePolicy(index, index - 1); } }) : null,
+              index < meta.length - 1 ? h(YxButton, { text: "↓", onClick: function () { movePolicy(index, index + 1); } }) : null,
+              h(YxButton, {
+                text: "删除", cls: "danger",
+                onClick: function () {
+                  yxConfirm("删除规则「" + policy.name + "」？历史运行记录保留。", function () {
+                    return yxRpc("policies.delete", { policyId: policy.id }).then(function () {
+                      yxToast("规则已删除");
+                      loadPolicies();
+                    });
+                  }, { title: "删除规则", danger: true, okLabel: "删除" });
+                }
+              })
+            )
+          )
+        );
+      }
+      function YxPoliciesPage() {
+        var items = state.policies.items || [];
+        return h(React.Fragment, null,
+          h("div", { className: "yx-actions" },
+            h(YxButton, { key: "refresh", text: "刷新", onClick: function () { loadPolicies(); } }),
+            POLICY_TEMPLATES.map(function (template) {
+              return h(YxButton, {
+                key: "tpl-" + template.name, text: "模板：" + template.name,
+                onClick: function () { openPolicyDrawer(null, template); }
+              });
+            }),
+            h(YxButton, { key: "new", text: "新建空白规则", cls: "primary", onClick: function () { openPolicyDrawer(null, null); } })
+          ),
+          !items.length
+            ? h("div", { className: "dps-card" },
+                h(YxEmpty, { title: "还没有处理规则", detail: "从上面的模板开始；规则保存后引擎按周期自动扫描命中缺陷。命中的先后顺序即列表顺序（上移/下移调整）。" })
+              )
+            : h("div", { className: "yx-record-list yx-tile-grid" },
+                items.map(function (policy, index) {
+                  return h(YxPolicyCard, { key: policy.id || index, policy: policy, index: index });
+                })
+              )
+        );
       }
 
       function movePolicy(from, to) {
@@ -10588,41 +10610,50 @@ window.__ModuleLoader__.load({
         }
       }
 
-      function renderInboxPage(section) {
-        var inbox = state.runs.items.filter(function (run) { return run.status === "awaiting-confirm"; });
-        var actions = yxNode("div", "yx-actions");
-        actions.append(yxButton("刷新", "", function () { loadRuns(); }));
-        section.append(actions);
+      // 云效「编排 · 待确认」子页：React 卡片；裁决仍走 confirmRun（批准/转人工/忽略）。
+      function YxInboxPage() {
+        var inbox = (state.runs.items || []).filter(function (run) { return run.status === "awaiting-confirm"; });
+        var actions = h("div", { className: "yx-actions" },
+          h(YxButton, { text: "刷新", onClick: function () { loadRuns(); } })
+        );
         if (!inbox.length) {
-          var inboxEmpty = yxNode("div", "yx-card");
-          inboxEmpty.append(empty("没有待确认的分析", "「先析后确认」规则的分析结论会出现在这里，裁决后智能体才会实施修复"));
-          section.append(inboxEmpty);
-          return;
+          return h(React.Fragment, null, actions,
+            h("div", { className: "dps-card" },
+              h(YxEmpty, { title: "没有待确认的分析", detail: "「先析后确认」规则的分析结论会出现在这里，裁决后智能体才会实施修复" })
+            )
+          );
         }
-        var list = yxNode("div", "yx-record-list");
-        inbox.forEach(function (run) {
-          var card = yxNode("article", "yx-record yx-tile-card tone-run");
-          var head = yxNode("div", "yx-record-head");
-          head.append(runBadge(run.status), yxNode("strong", "", (run.serial || run.defectId) + " " + (run.subject || "")));
-          var meta = yxNode("div", "yx-record-meta");
-          meta.append(yxNode("span", "", "规则：" + (run.policyName || run.policyId)));
-          var result = run.result || {};
-          if (result.rootCause) meta.append(yxNode("span", "", "根因：" + result.rootCause));
-          if (result.plan) meta.append(yxNode("span", "", "方案：" + result.plan));
-          if (result.risk) meta.append(yxNode("span", "", "风险：" + result.risk));
-          if ((result.changedFiles || []).length) meta.append(yxNode("span", "", "涉及：" + result.changedFiles.slice(0, 6).join("、") + (result.changedFiles.length > 6 ? " 等" : "")));
-          var foot = yxNode("div", "yx-record-foot");
-          foot.append(yxNode("span", "yx-muted", shortDateTime(run.startedAt)));
-          var actions2 = yxNode("div", "yx-actions");
-          if (run.sessionId) actions2.append(yxButton("打开会话", "ai", function () { openRunSession(run); }));
-          actions2.append(yxButton("✓ 批准并修复", "primary", function () { confirmRun(run, "approve"); }));
-          actions2.append(yxButton("✍ 转人工", "", function () { confirmRun(run, "handoff"); }));
-          actions2.append(yxButton("✕ 忽略", "danger", function () { confirmRun(run, "reject"); }));
-          foot.append(actions2);
-          card.append(head, meta, foot);
-          list.append(card);
-        });
-        section.append(list);
+        return h(React.Fragment, null, actions,
+          h("div", { className: "yx-record-list" },
+            inbox.map(function (run) {
+              var result = run.result || {};
+              var changed = result.changedFiles || [];
+              var statusMeta = RUN_STATUS_META[run.status] || [run.status || "未知", ""];
+              return h("article", { key: run.id || run.defectId || run.serial, className: "yx-record yx-tile-card tone-run" },
+                h("div", { className: "yx-record-head" },
+                  h("span", { className: "dps-badge " + statusMeta[1] }, trText(statusMeta[0])),
+                  h("strong", null, trText((run.serial || run.defectId) + " " + (run.subject || "")))
+                ),
+                h("div", { className: "yx-record-meta" },
+                  h("span", null, trText("规则：" + (run.policyName || run.policyId))),
+                  result.rootCause ? h("span", null, trText("根因：" + result.rootCause)) : null,
+                  result.plan ? h("span", null, trText("方案：" + result.plan)) : null,
+                  result.risk ? h("span", null, trText("风险：" + result.risk)) : null,
+                  changed.length ? h("span", null, trText("涉及：" + changed.slice(0, 6).join("、") + (changed.length > 6 ? " 等" : ""))) : null
+                ),
+                h("div", { className: "yx-record-foot" },
+                  h("span", { className: "dps-muted" }, trText(shortDateTime(run.startedAt))),
+                  h("div", { className: "yx-actions" },
+                    run.sessionId ? h(YxButton, { text: "打开会话", cls: "ai", onClick: function () { openRunSession(run); } }) : null,
+                    h(YxButton, { text: "✓ 批准并修复", cls: "primary", onClick: function () { confirmRun(run, "approve"); } }),
+                    h(YxButton, { text: "✍ 转人工", onClick: function () { confirmRun(run, "handoff"); } }),
+                    h(YxButton, { text: "✕ 忽略", cls: "danger", onClick: function () { confirmRun(run, "reject"); } })
+                  )
+                )
+              );
+            })
+          )
+        );
       }
 
       // 旧画布只读：仅展示历史流程定义；执行已全部收编到规则引擎。

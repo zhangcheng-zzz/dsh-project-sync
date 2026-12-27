@@ -357,11 +357,29 @@ test("yunxiao defects page is React with DomChunk table and notification side", 
 test("yunxiao flows shell is React with DomChunk subpages", () => {
   assert.ok(client.includes("function YxFlowsPage()"));
   assert.ok(client.includes("mountYxReact(main, h(YxFlowsPage))"));
-  assert.ok(client.includes("renderPoliciesPage(holder)"));
+  assert.ok(client.includes("function YxPoliciesPage()"));
+  assert.ok(client.includes("function YxPolicyCard({ policy, index })"));
+  assert.ok(client.includes("function YxInboxPage()"));
+  assert.ok(client.includes("sub === \"rules\" ? h(YxPoliciesPage) : null"));
+  assert.ok(client.includes("sub === \"inbox\" ? h(YxInboxPage) : null"));
   assert.ok(client.includes("renderRunsPage(holder)"));
-  assert.ok(client.includes("renderInboxPage(holder)"));
   assert.ok(client.includes("renderLegacyCanvasPage(holder)"));
+  assert.ok(!client.includes("function renderPoliciesPage(section)"));
+  assert.ok(!client.includes("function renderInboxPage(section)"));
+  assert.ok(!client.includes("function policyCard(policy, index)"));
   assert.ok(client.includes("drawFlowEdges();"));
   assert.ok(!client.includes('yxNode("div", "yx-card", empty("暂无运行记录"'));
   assert.ok(!client.includes('yxNode("div", "yx-card", empty("没有待确认的分析"'));
+});
+
+test("yunxiao policy and inbox subpages are React", () => {
+  assert.ok(client.includes("function YxPolicyCard({ policy, index })"));
+  assert.ok(client.includes("function YxPoliciesPage()"));
+  assert.ok(client.includes("function YxInboxPage()"));
+  assert.ok(client.includes("sub === \"rules\" ? h(YxPoliciesPage) : null"));
+  assert.ok(client.includes("sub === \"inbox\" ? h(YxInboxPage) : null"));
+  assert.ok(client.includes('defaultChecked: Boolean(policy.enabled)'));
+  assert.ok(client.includes('yxConfirm("删除规则「" + policy.name + "」？历史运行记录保留。"'));
+  assert.ok(client.includes('text: "✓ 批准并修复"'));
+  assert.ok(!client.includes("function policyCard(policy, index)"));
 });
