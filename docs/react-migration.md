@@ -33,6 +33,7 @@
 |---|---|---|
 | 项目列表 | `ProjectListBody` | `renderProjectList` → `mountPageReact` |
 | 概览 | `OverviewPage` / `OverviewCard` / `RButton` / `DocPreview` / `TaskAttentionBadges` | `renderOverviewV5` → `mountPageReact` |
+| 任务 | `TasksPage` / `TaskMainItem` / `TaskSubtaskPane` | `renderTasksV5` → `mountPageReact`；筛选栏 React，看板/子任务行/行操作仍由旧 DOM 小件经 `DomChunk` 嵌入 |
 | 动态 | `ActivityList` | `renderActivity` → `mountPageReact` |
 | 文档页 | `DocsPage` / `DocRightContent` / `DocReadView` | 模式页签、文档树（搜索 state 过滤）、右侧阅读（`DocReadView`）/历史（`renderDocHistory` 异步挂 ref 容器）；垃圾箱视图暂用 `DomChunk` 包 `renderDocsTrash`；`docPartTabs`/`docPickerButton`/`docTocButton` 仍为 DomChunk 小件 |
 | 文档历史版本 | `DocHistoryBody` / `DocRevisionItem` | `renderDocHistory` 取数后 `mountPageReact(right, ...)` |
@@ -52,7 +53,7 @@
 ## 尚未迁移 / 已知缺口
 
 - **文档**：`renderDocsTrash` 垃圾箱视图仍为命令式 DOM（已迁为 `DocsTrashView`/`DocTrashCard`/`DocTrashPaper`）；`docPartTabs`/`docPickerButton`/`docTocButton`/`trashPickerButton` 仍为 DOM 小件经 DomChunk 嵌入。
-- **任务页**：`renderTasksV5` 与 `taskRowActions` 等仍为命令式 DOM。
+- **任务页小件**：`buildSubtaskBoardV5`/`buildSubtaskRowV5`/`buildSubtaskRowActionsV5` 等仍为 DOM 构建器（经 DomChunk 嵌入 TasksPage）。
 - **本地部署页**：`renderDeploy` 及 `jdRunRow`/`jdBuildToolbar` 等仍为命令式 DOM（相关弹窗已 React）。
 - **云效工作台**：`createYunxiaoWorkbench` 内全部页面（dashboard/overview/defects/pipelines/code/tests/packages/flows/runs/inbox/legacyCanvas…）仍为命令式 DOM；云效弹窗 `yxModal` 也是独立命令式实现。
 - `TaskDrawerBody` 的主按钮仍通过 `DomChunk` 嵌入 `btn()` 生成的 DOM；`taskRowActions`/`rowMenuBtn` 等仍返回 DOM 节点。

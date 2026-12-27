@@ -4745,6 +4745,172 @@ window.__ModuleLoader__.load({
         }
         return acts;
       }
+      function TaskSubtaskPane({ task, sum }) {
+        const kids = taskKidsV5(task.id);
+        const available = ["all"].concat(["doing", "review", "done", "todo", "cancelled"].filter((key) => sum.counts[key] > 0));
+        let active = state.subtaskFilters[task.id] || "all";
+        if (!available.includes(active)) { active = "all"; state.subtaskFilters[task.id] = "all"; }
+        const visible = active === "all" ? kids : kids.filter((k) => k.status === active);
+        const [, forceRender] = React.useReducer((n) => n + 1, 0);
+        const select = (key) => {
+          if (state.subtaskFilters[task.id] === key) return;
+          state.subtaskFilters[task.id] = key;
+          forceRender();
+        };
+        const onTabsKeyDown = (event) => {
+          const items = [...event.currentTarget.querySelectorAll(".dps-st-tab")];
+          const index = items.indexOf(document.activeElement);
+          if (index < 0) return;
+          let next = -1;
+          if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % items.length;
+          else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index - 1 + items.length) % items.length;
+          else if (event.key === "Home") next = 0;
+          else if (event.key === "End") next = items.length - 1;
+          if (next >= 0) { event.preventDefault(); items[next].click(); }
+        };
+        let domKey = 0;
+        return h("div", { className: "dps-st-pane" },
+          h("div", { className: "dps-st-pane-bar" },
+            h("div", {
+              className: "dps-st-tabs", role: "tablist", "aria-label": trText(`${task.code} 子任务筛选`),
+              onKeyDown: onTabsKeyDown
+            }, available.map((key) => {
+              const count = key === "all" ? sum.total : sum.counts[key];
+              const selected = key === active;
+              return h("button", {
+                key, type: "button", className: "dps-st-tab" + (selected ? " active" : ""),
+                role: "tab", id: `dps-st-tab-${task.id}-${key}`, "aria-selected": selected ? "true" : "false",
+                tabIndex: selected ? 0 : -1, "data-subtask-filter": String(task.id), "data-status": key,
+                "aria-controls": `dps-st-sublist-${task.id}`, onClick: () => select(key)
+              }, trText(key === "all" ? "全部" : (L.task[key] || key)),
+                h("span", { className: "dps-st-tab-count" }, String(count)));
+            })),
+            h("span", { className: "dps-st-pane-hint" }, trText(active === "all" ? `${sum.total} 项` : `${visible.length} / ${sum.total} 项`))
+          ),
+          h("div", { className: "dps-st-listwrap" },
+            h("div", { className: "dps-st-sublist-head", "aria-hidden": "true" },
+              ["编号", "子任务", "状态", "推进", "操作"].map((x, i) => h("span", { key: i }, trText(x)))),
+            visible.length
+              ? h("ul", {
+                id: `dps-st-sublist-${task.id}`, role: "tabpanel",
+                "aria-labelledby": `dps-st-tab-${task.id}-${active}`, className: "dps-st-sublist"
+              }, visible.map((k) => h(DomChunk, { key: k.id, node: buildSubtaskRowV5(k) })))
+              : h("div", {
+                id: `dps-st-sublist-${task.id}`, role: "tabpanel",
+                "aria-labelledby": `dps-st-tab-${task.id}-${active}`, className: "dps-st-empty"
+              }, trText("当前筛选下没有子任务"))
+          )
+        );
+      }
+      function TaskMainItem({ task, rerender }) {
+        const kids = taskKidsV5(task.id);
+        const sum = summarizeTasksV5(kids);
+        const open = kids.length > 0 && state.taskOpen.has(task.id);
+        const toggleKids = (event) => {
+          event.stopPropagation();
+          if (state.taskOpen.has(task.id)) state.taskOpen.delete(task.id);
+          else {
+            state.taskOpen.add(task.id);
+            if (!state.subtaskFilters[task.id]) state.subtaskFilters[task.id] = "all";
+          }
+          rerender();
+        };
+        const titleChildren = [
+          h("button", { key: "title", type: "button", className: "dps-st-titlebtn dps-st-main-title" }, task.title),
+          (task.priority === "P0" || task.priority === "P1") ? h("span", { key: "priority", className: "dps-tag" }, task.priority) : null,
+          (task.blockedBy || []).length ? h("span", { key: "blocked", className: "dps-badge blocked" }, "阻塞：" + task.blockedBy.join("、")) : null
+        ];
+        if (kids.length) {
+          const markLabel = `${open ? "收起" : "展开"} ${task.code} 的子任务与进度看板（平均推进 ${sum.progress}%）`;
+          titleChildren.push(h("button", {
+            key: "kidmark", type: "button", className: "dps-st-kidmark",
+            "data-subtask-toggle": String(task.id), "data-state": sum.status,
+            "aria-expanded": open ? "true" : "false", "aria-controls": `dps-st-panel-${task.id}`,
+            "aria-label": markLabel, title: markLabel, onClick: toggleKids
+          },
+            iconElement("layers"),
+            h("span", null, trText("含子任务")),
+            h("span", { className: "dps-st-kidmark-count" }, String(sum.total)),
+            h("span", { className: "dps-st-kidmark-chev" }, iconElement("chevron"))
+          ));
+        }
+        const titleCell = h("div", { className: "dps-st-titlecell" }, ...titleChildren);
+        return h("article", { className: "dps-st-item" + (open ? " open" : ""), "data-task": String(task.id) },
+          h("div", { className: "dps-st-mainrow", onClick: () => openTaskDrawerV5(task.id) },
+            h("div", { className: "dps-st-code" }, task.code),
+            titleCell,
+            h("div", { className: "dps-st-status" }, h(TaskStatusBadge, { task }), h(TaskAttentionBadges, { task })),
+            h("div", { className: "dps-st-actions" },
+              kids.length ? null : h(DomChunk, { node: buildSubtaskRowActionsV5(taskRowActions(task), "dps-st-actions") })
+            )
+          ),
+          open ? h("section", {
+            className: "dps-st-panel", id: `dps-st-panel-${task.id}`,
+            "aria-label": trText(`${task.code} 子任务与进度看板`)
+          },
+            h(DomChunk, { node: buildSubtaskBoardV5(task, sum) }),
+            h(TaskSubtaskPane, { task, sum })
+          ) : null
+        );
+      }
+      function TasksPage() {
+        const summary = B().summary || { readyTasks: [], blockedTasks: [] };
+        const tasks = B().tasks || [];
+        const mainTasks = taskMainV5();
+        const [statusFilter, setStatusFilter] = React.useState(() => state.taskFilterStatus || "");
+        const [typeFilter, setTypeFilter] = React.useState(() => state.taskFilterType || "");
+        const [query, setQuery] = React.useState(() => state.taskFilterQ || "");
+        const [, forceRender] = React.useReducer((n) => n + 1, 0);
+        const hasKids = (t) => taskKidsV5(t.id).length > 0;
+        const q = query.trim().toLowerCase();
+        const visible = mainTasks.filter((t) => (!statusFilter || taskDisplayStatus(t).key === statusFilter)
+          && (!typeFilter || (typeFilter === "with_subtasks" ? hasKids(t) : !hasKids(t)))
+          && (!q || String(t.title).toLowerCase().includes(q) || String(t.code).toLowerCase().includes(q)));
+        const overview = buildSubtaskOverviewV5(mainTasks, taskActiveSubtasksV5());
+        const withSubtasks = mainTasks.filter(hasKids).length;
+        const plain = mainTasks.length - withSubtasks;
+        const countText = visible.length === mainTasks.length ? `${mainTasks.length} 项` : `${visible.length} / ${mainTasks.length} 项`;
+        const statusOptions = [{ value: "", label: "全部状态" }, ...["todo", "doing", "reviewing", "review", "done", "cancelled"].map((value) => ({ value, label: L.task[value] }))];
+        const typeOptions = [
+          { value: "", label: "全部类型" },
+          { value: "plain", label: "普通任务" },
+          { value: "with_subtasks", label: "存在子任务" }
+        ];
+        return h(React.Fragment, null,
+          h("div", { className: "dps-filterbar" },
+            h("select", {
+              className: "dps-select", "aria-label": "任务状态", value: statusFilter,
+              onChange: (event) => { setStatusFilter(event.target.value); state.taskFilterStatus = event.target.value; }
+            }, statusOptions.map((o, i) => h("option", { key: i, value: o.value }, trText(o.label)))),
+            h("select", {
+              className: "dps-select", "aria-label": "任务类型", title: "任务类型", value: typeFilter,
+              onChange: (event) => { setTypeFilter(event.target.value); state.taskFilterType = event.target.value; }
+            }, typeOptions.map((o, i) => h("option", { key: i, value: o.value }, trText(o.label)))),
+            h("input", {
+              className: "dps-input", type: "search", placeholder: "搜索主任务标题或编号", "aria-label": "搜索主任务",
+              value: query,
+              onChange: (event) => { setQuery(event.target.value); state.taskFilterQ = event.target.value; }
+            }),
+            h("span", { className: "dps-spacer" }),
+            h("span", { className: "dps-muted" },
+              trText(`可开工 ${summary.readyTasks.length} · 被阻塞 ${summary.blockedTasks.length} · 子任务 ${taskActiveSubtasksV5().length}`))
+          ),
+          overview ? h("div", { className: "dps-st-ov-slot" }, h(DomChunk, { node: overview })) : null,
+          h("div", { className: "dps-st-list-slot" },
+            h("div", { className: "dps-st-listbar" },
+              h("h2", null, trText("主任务")),
+              h("small", null, trText(`${countText} · 普通任务 ${plain} · 存在子任务 ${withSubtasks}`))
+            ),
+            visible.length
+              ? h(React.Fragment, null,
+                h("div", { className: "dps-st-head", "aria-hidden": "true" },
+                  ["编号", "主任务", "状态", "操作"].map((x, i) => h("span", { key: i }, trText(x)))),
+                h("div", { className: "dps-st-list" }, visible.map((t) => h(TaskMainItem, { key: t.id, task: t, rerender: forceRender })))
+              )
+              : h("div", { className: "dps-st-noresult" }, trText("没有匹配的主任务"))
+          )
+        );
+      }
       function renderTasksV5(container, headSlot) {
         const summary = B().summary || { readyTasks: [], blockedTasks: [] };
         const tasks = B().tasks || [];
@@ -4756,189 +4922,7 @@ window.__ModuleLoader__.load({
           container.append(emptyState("还没有任务", "", [btn("新建", "ai", talk, "sparkles")]));
           return;
         }
-        const mainTasks = taskMainV5();
-        const bar = el("div", "dps-filterbar");
-        const statusSel = selectEl([{ value: "", label: "全部状态" }, ...["todo", "doing", "reviewing", "review", "done", "cancelled"].map((value) => ({ value, label: L.task[value] }))], state.taskFilterStatus);
-        statusSel.setAttribute("aria-label", "任务状态");
-        const typeSel = selectEl([
-          { value: "", label: "全部类型" },
-          { value: "plain", label: "普通任务" },
-          { value: "with_subtasks", label: "存在子任务" }
-        ], state.taskFilterType);
-        typeSel.setAttribute("aria-label", "任务类型");
-        typeSel.title = "任务类型";
-        const search = inputEl("search", "搜索主任务标题或编号", state.taskFilterQ);
-        search.setAttribute("aria-label", "搜索主任务");
-        const statsHint = el("span", "dps-muted", `可开工 ${summary.readyTasks.length} · 被阻塞 ${summary.blockedTasks.length} · 子任务 ${taskActiveSubtasksV5().length}`);
-        bar.append(statusSel, typeSel, search, el("span", "dps-spacer"), statsHint);
-        container.append(bar);
-        const overviewSlot = el("div", "dps-st-ov-slot");
-        const listSlot = el("div", "dps-st-list-slot");
-        container.append(overviewSlot, listSlot);
-
-        function buildTasksPane(task, sum) {
-          const pane = el("div", "dps-st-pane");
-          const kids = taskKidsV5(task.id);
-          const available = ["all"].concat(["doing", "review", "done", "todo", "cancelled"].filter((key) => sum.counts[key] > 0));
-          let active = state.subtaskFilters[task.id] || "all";
-          if (!available.includes(active)) { active = "all"; state.subtaskFilters[task.id] = "all"; }
-          const visible = active === "all" ? kids : kids.filter((k) => k.status === active);
-          const paneBar = el("div", "dps-st-pane-bar");
-          const tabs = el("div", "dps-st-tabs");
-          tabs.setAttribute("role", "tablist");
-          tabs.setAttribute("aria-label", `${task.code} 子任务筛选`);
-          available.forEach((key) => {
-            const count = key === "all" ? sum.total : sum.counts[key];
-            const selected = key === active;
-            const tab = el("button", "dps-st-tab" + (selected ? " active" : ""));
-            tab.type = "button";
-            tab.setAttribute("role", "tab");
-            tab.setAttribute("aria-selected", selected ? "true" : "false");
-            tab.tabIndex = selected ? 0 : -1;
-            tab.dataset.subtaskFilter = String(task.id);
-            tab.dataset.status = key;
-            tab.id = `dps-st-tab-${task.id}-${key}`;
-            tab.setAttribute("aria-controls", `dps-st-sublist-${task.id}`);
-            tab.append(document.createTextNode(key === "all" ? "全部" : (L.task[key] || key)), el("span", "dps-st-tab-count", String(count)));
-            tab.addEventListener("click", () => {
-              state.subtaskFilters[task.id] = key;
-              drawTasksList();
-              const again = listSlot.querySelector(`[data-subtask-filter="${task.id}"][data-status="${key}"]`);
-              if (again) again.focus({ preventScroll: true });
-            });
-            tabs.append(tab);
-          });
-          tabs.addEventListener("keydown", (e) => {
-            const items = Array.from(tabs.querySelectorAll(".dps-st-tab"));
-            const idx = items.indexOf(document.activeElement);
-            if (idx < 0) return;
-            let next = -1;
-            if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (idx + 1) % items.length;
-            else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (idx - 1 + items.length) % items.length;
-            else if (e.key === "Home") next = 0;
-            else if (e.key === "End") next = items.length - 1;
-            if (next >= 0) { e.preventDefault(); items[next].click(); }
-          });
-          const hintText = active === "all" ? `${sum.total} 项` : `${visible.length} / ${sum.total} 项`;
-          paneBar.append(tabs, el("span", "dps-st-pane-hint", hintText));
-          const wrap = el("div", "dps-st-listwrap");
-          const head = el("div", "dps-st-sublist-head");
-          head.setAttribute("aria-hidden", "true");
-          ["编号", "子任务", "状态", "推进", "操作"].forEach((x) => head.append(el("span", "", x)));
-          wrap.append(head);
-          if (visible.length) {
-            const ul = el("ul", "dps-st-sublist");
-            ul.id = `dps-st-sublist-${task.id}`;
-            ul.setAttribute("role", "tabpanel");
-            ul.setAttribute("aria-labelledby", `dps-st-tab-${task.id}-${active}`);
-            visible.forEach((k) => ul.append(buildSubtaskRowV5(k)));
-            wrap.append(ul);
-          } else {
-            const empty = el("div", "dps-st-empty", "当前筛选下没有子任务");
-            empty.id = `dps-st-sublist-${task.id}`;
-            empty.setAttribute("role", "tabpanel");
-            empty.setAttribute("aria-labelledby", `dps-st-tab-${task.id}-${active}`);
-            wrap.append(empty);
-          }
-          pane.append(paneBar, wrap);
-          return pane;
-        }
-
-        function buildMainItem(task) {
-          const kids = taskKidsV5(task.id);
-          const sum = summarizeTasksV5(kids);
-          const open = kids.length > 0 && state.taskOpen.has(task.id);
-          const item = el("article", "dps-st-item" + (open ? " open" : ""));
-          item.dataset.task = String(task.id);
-          const row = el("div", "dps-st-mainrow");
-          // 整行可点开右侧详情；行内的展开胶囊 / 操作按钮自行 stopPropagation，互不触发
-          row.addEventListener("click", () => openTaskDrawerV5(task.id));
-          const code = el("div", "dps-st-code", task.code);
-          const titleCell = el("div", "dps-st-titlecell");
-          const titleBtn = el("button", "dps-st-titlebtn dps-st-main-title", task.title);
-          titleBtn.type = "button";
-          titleCell.append(titleBtn);
-          if (task.priority === "P0" || task.priority === "P1") titleCell.append(el("span", "dps-tag", task.priority));
-          if ((task.blockedBy || []).length) titleCell.append(badge("阻塞：" + task.blockedBy.join("、"), "blocked"));
-          const status = el("div", "dps-st-status");
-          status.append(taskStatusBadge(task));
-          taskAttentionBadges(task).forEach((b) => status.append(b));
-          if (kids.length) {
-            const markLabel = `${open ? "收起" : "展开"} ${task.code} 的子任务与进度看板（平均推进 ${sum.progress}%）`;
-            const mark = el("button", "dps-st-kidmark");
-            mark.type = "button";
-            mark.dataset.subtaskToggle = String(task.id);
-            mark.dataset.state = sum.status;
-            mark.setAttribute("aria-expanded", open ? "true" : "false");
-            mark.setAttribute("aria-controls", `dps-st-panel-${task.id}`);
-            mark.setAttribute("aria-label", markLabel);
-            mark.title = markLabel;
-            const chev = el("span", "dps-st-kidmark-chev");
-            chev.append(icon("chevron"));
-            mark.append(icon("layers"), el("span", "", "含子任务"), el("span", "dps-st-kidmark-count", String(sum.total)), chev);
-            mark.addEventListener("click", (e) => {
-              e.stopPropagation();
-              if (state.taskOpen.has(task.id)) state.taskOpen.delete(task.id);
-              else {
-                state.taskOpen.add(task.id);
-                if (!state.subtaskFilters[task.id]) state.subtaskFilters[task.id] = "all";
-              }
-              drawTasksList();
-              const again = listSlot.querySelector(`[data-subtask-toggle="${task.id}"]`);
-              if (again) again.focus({ preventScroll: true });
-            });
-            titleCell.append(mark);
-          }
-          const actions = el("div", "dps-st-actions");
-          // 含子任务的行：展开胶囊就是它的行内操作，详情由整行点击打开（不再放与标题重复的「查看」）
-          if (!kids.length) actions.append(buildSubtaskRowActionsV5(taskRowActions(task), "dps-st-actions"));
-          row.append(code, titleCell, status, actions);
-          item.append(row);
-          if (open) {
-            const panel = el("section", "dps-st-panel");
-            panel.id = `dps-st-panel-${task.id}`;
-            panel.setAttribute("aria-label", `${task.code} 子任务与进度看板`);
-            panel.append(buildSubtaskBoardV5(task, sum), buildTasksPane(task, sum));
-            item.append(panel);
-          }
-          return item;
-        }
-
-        function drawTasksList() {
-          const q = state.taskFilterQ.trim().toLowerCase();
-          const st = state.taskFilterStatus;
-          const type = state.taskFilterType || "";
-          const hasKids = (t) => taskKidsV5(t.id).length > 0;
-          const matches = (t) => (!st || taskDisplayStatus(t).key === st)
-            && (!type || (type === "with_subtasks" ? hasKids(t) : !hasKids(t)))
-            && (!q || String(t.title).toLowerCase().includes(q) || String(t.code).toLowerCase().includes(q));
-          const visible = mainTasks.filter(matches);
-          overviewSlot.textContent = "";
-          const overview = buildSubtaskOverviewV5(mainTasks, taskActiveSubtasksV5());
-          if (overview) overviewSlot.append(overview);
-          listSlot.textContent = "";
-          const listBar = el("div", "dps-st-listbar");
-          const withSubtasks = mainTasks.filter(hasKids).length;
-          const plain = mainTasks.length - withSubtasks;
-          const countText = visible.length === mainTasks.length ? `${mainTasks.length} 项` : `${visible.length} / ${mainTasks.length} 项`;
-          listBar.append(el("h2", "", "主任务"), el("small", "", `${countText} · 普通任务 ${plain} · 存在子任务 ${withSubtasks}`));
-          listSlot.append(listBar);
-          if (!visible.length) {
-            listSlot.append(el("div", "dps-st-noresult", "没有匹配的主任务"));
-            return;
-          }
-          const head = el("div", "dps-st-head");
-          head.setAttribute("aria-hidden", "true");
-          ["编号", "主任务", "状态", "操作"].forEach((x) => head.append(el("span", "", x)));
-          const list = el("div", "dps-st-list");
-          visible.forEach((t) => list.append(buildMainItem(t)));
-          listSlot.append(head, list);
-        }
-        // 筛选只重绘任务区，保留筛选控件焦点与滚动位置
-        statusSel.addEventListener("change", () => { state.taskFilterStatus = statusSel.value; drawTasksList(); });
-        typeSel.addEventListener("change", () => { state.taskFilterType = typeSel.value; drawTasksList(); });
-        search.addEventListener("input", () => { state.taskFilterQ = search.value; drawTasksList(); });
-        drawTasksList();
+        mountPageReact(container, h(TasksPage));
       }
 
       // ---- Tab：文档（固定概览文档 + 自由格式、无分类的其他文档） ----

@@ -270,3 +270,11 @@ test("docs trash view is React (DocsTrashView / DocTrashCard / DocTrashPaper)", 
   assert.ok(!client.includes("function renderDocTrash(right, doc)"));
   assert.ok(client.includes('className: "dps-doc-trash-at"'));
 });
+
+test("tasks page is a React TasksPage with main items and subtask pane", () => {
+  assert.ok(client.includes("function TasksPage()"));
+  assert.ok(client.includes("function TaskMainItem({ task, rerender })"));
+  assert.ok(client.includes("function TaskSubtaskPane({ task, sum })"));
+  assert.ok(client.includes("mountPageReact(container, h(TasksPage))"));
+  assert.ok(!client.includes("function buildMainItem(task)"));
+});
