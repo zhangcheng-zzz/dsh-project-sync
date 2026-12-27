@@ -1,0 +1,75 @@
+# 客户端 React / i18n 渐进迁移进度
+
+> 记录 2026-12-27 的渐进迁移批次。原则：不整页重写，按模块拆出 React 组件；每步在本地 DSH GUI 验证后提交；
+> 无 react-dom 时能退回的实现保留退化路径（至少 toast）。本轮结束时的测试基线：`npm test` 79/79 通过。
+
+## 已迁移的模块
+
+### 浮层 / 对话框
+
+| 模块 | React 组件 | 说明 |
+|---|---|---|
+| Toast | `ToastHost` + `createRoot(toastHostEl)` | 独立 root、小 store；`react-dom/client` 缺少时保留旧命令式 toast |
+| 云效图片灯箱 / 右键菜单 / 应用内通知 | `YxOverlayHost` / `YxImagePreview` / `YxImageMenu` / `YxGlobalNotice` | 模块级 store + `useSyncExternalStore`；`.yx-overlay-host` 在 `.dps-global-layer` 内 |
+| 全局弹出菜单 | `PopMenuHost` / `PopMenuView` / `PopMenuItem` | 保留锚点定位、滚动到当前项、`doc`/`review` 菜单；`meta` 里的旧 DOM 节点由 `PopMenuNodes` 嵌入 |
+| 抽屉 / 对话框外壳 | `DrawerHost` / `DrawerView` | 内容仍由 `buildContent(body)` 填充；标题/aria/footer 提取改为 `MutationObserver` 订阅，兼容异步子 root |
+| 通用表单 | `FormModalBody` / `FormField` | `formModal` 走 `mountDrawerReact`；受控输入、提交 busy、toast 报错 |
+| 确认框 | `ConfirmModalBody` | `confirmModal` |
+| 绑定管理 | `BindingsModalBody` | `bindingsModal` |
+| 会话手动词 / 会话已创建 | `SessionManualModalBody` / `SessionCreatedModalBody` | |
+| 文档多选 | `DocPickerModalBody` | 受控复选框、计数、全选/清空、开始按钮禁用态 |
+| 审核任务选择 | `PickTaskForReviewBody` | 状态徽标用 `taskDisplayStatus` 重建为 React span |
+| Jenkins 连接设置 | `JdSettingsBody` | 受控输入、错误显示、busy |
+| 运行流水线（加载/失败/表单） | `JdRunLoadingBody` / `JdRunErrorBody` / `JdRunDialogBody` | 分支 select/input、building 禁用、空分支校验 |
+| 任务详情抽屉 | `TaskDrawerBody` + `TaskStatusBadge` | 主按钮仍经 `DomChunk` 嵌入命令式 `btn()` 节点 |
+| 交互式任务结果卡 | `TaskResultCard` / `ResultRawText` / `ResultChoiceItem` / `ResultRequestItem` | 单选/多选/补充输入、草稿 Map、`data-ask-*`、修改回答；仍调用原 `submitTaskAnswer` |
+
+`openDrawer((d) => {` 形式的旧回调在本轮结束时为 0 处；新增内容一律走 `mountDrawerReact(body, element)`，子 root 通过
+`data-dps-react-root` 标记，`DrawerView` 卸载时（延后一个宏任务）逐个 `unmount`。
+
+### 页面
+
+| 页面 | React 组件 | 入口 |
+|---|---|---|
+| 项目列表 | `ProjectListBody` | `renderProjectList` → `mountPageReact` |
+| 概览 | `OverviewPage` / `OverviewCard` / `RButton` / `DocPreview` / `TaskAttentionBadges` | `renderOverviewV5` → `mountPageReact` |
+| 动态 | `ActivityList` | `renderActivity` → `mountPageReact` |
+| 文档历史版本 | `DocHistoryBody` / `DocRevisionItem` | `renderDocHistory` 取数后 `mountPageReact(right, ...)` |
+
+页面级 root 登记在 `pageReactRoots`：`renderAll()` 清空 `mainEl` 前统一 unmount；`dispose()` 兜底也清理。
+已经用 React 页面的 `pageHead` 仍是命令式 DOM 节点（`pageHead` 返回节点，不做转换）。
+
+### i18n
+
+- `LOCALE_DICTS`：中英对照 528 个 key（业务状态词、常用按钮、状态词表、辅助函数文案、云效/本地部署常见词……）。
+- `trText(text)`：先查 `ctx.locale` 精确词典；落不到且 locale 非中文时按 `TR_TEXT_RULES`（58 条正则模板）翻译动态字符串。
+- 接入点：`btn` / `pageHead` / `emptyState` / `fieldEl` 的文本参数、`el()` / `yxNode()` 的 `textContent`、`toast()`。
+- `L.task/doc/specCat/review/reviewType/conformance/sev/cat/exp` 改为按 locale 惰性取值的 getter（全站调用点不动）。
+- 切换语言只重绘已挂载的工作台（`mountedWorkspaces`）；`localeId` 跟踪 active locale，模板规则只在非 `zh*` locale 下生效。
+
+## 尚未迁移 / 已知缺口
+
+- **文档**：`renderDocs` 的文档树、正文阅读（`renderDocRead` + `docPartTabs`/`docPickerButton`/`docTocButton`）、垃圾箱视图仍为命令式 DOM（历史版本已 React）。
+- **任务页**：`renderTasksV5` 与 `taskRowActions` 等仍为命令式 DOM。
+- **审核页**：`renderReviews` / `reviewDetail` / `findingRow` 等仍为命令式 DOM。
+- **会话页**：`renderSessions`（含选择集、批量操作）仍为命令式 DOM。
+- **本地部署页**：`renderDeploy` 及 `jdRunRow`/`jdBuildToolbar` 等仍为命令式 DOM（相关弹窗已 React）。
+- **云效工作台**：`createYunxiaoWorkbench` 内全部页面（dashboard/overview/defects/pipelines/code/tests/packages/flows/runs/inbox/legacyCanvas…）仍为命令式 DOM；云效弹窗 `yxModal` 也是独立命令式实现。
+- `TaskDrawerBody` 的主按钮仍通过 `DomChunk` 嵌入 `btn()` 生成的 DOM；`taskRowActions`/`rowMenuBtn` 等仍返回 DOM 节点。
+- i18n 仍非“全量”：不少 JSX 内 hard-code 中文、模板字符串/拼接文案未提取成词条。词典/规则未命中的文案保持中文。
+
+## 约定与注意
+
+- `mountPageReact(container, element)` 会 `createRoot(container)` 并把 root 加入 `pageReactRoots`；禁止绕过它直接往页面容器再开 root。
+- 嵌套 React root 的内容（原 `display:contents` host 内）不再匹配 `.dps-dialog-body>h3` / `.dps-dialog-body>.dps-btn` 这类直接子选择器；
+  已为该 host 补 `.dps-react-in-drawer>h3` / `.dps-react-in-drawer>.dps-btn` 等价样式，新增直接子选择器时要同时考虑这条。
+- 本地 GUI 验证方式：临时在 `index.js` 的 `webServer` 注入里 emit `webserver/entry-url` 取本机登录 URL 写到临时文件（不打印令牌），
+  用 ego-browser 打开并驱动页面；验证完成后删除临时探针、重新 `plugin_manager set_plugin` 并删除临时文件。
+- 回归提醒：批量 `replaceAll` 改 `item.label` 曾误伤云效 `YX_TABS`（字符串 label 被当函数调用），已在 `buildYxSide` 用 `trText(item.label)` 修复；
+  类似全局替换要检查同名调用点。
+
+## 后续优先级建议
+
+1. 文档页正文/树 → 任务页 → 审核页 → 会话页 → 本地部署页 → 云效各页（按体量从小到大）；
+2. 把 `taskRowActions` / `rowMenuBtn` / `docTabs` 一类 DOM 节点构建器替换为 React 元素（逐步去掉 `DomChunk` 的 `mainBtn`）；
+3. 逐页把 JSX 内中文与模板字符串补进 `LOCALE_DICTS` / `TR_TEXT_RULES`，或继续用中文原文 key 的方式批量补。

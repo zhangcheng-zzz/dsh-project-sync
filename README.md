@@ -215,6 +215,7 @@ dsh-project-sync/
 ## 文档
 
 - [实现说明 DETAIL.md](docs/DETAIL.md)（v0.8）
+- [客户端 React / i18n 渐进迁移进度](docs/react-migration.md)（已完成模块、剩余缺口、约定与验证方式）
 - [云效工作台说明 docs/yunxiao/README.md](docs/yunxiao/README.md)（v0.9：能力、令牌权限、规则引擎、数据文件与配置）· [流程引擎重设计](docs/yunxiao/flow-engine-redesign.md)
 - [需求文档（v0.7 基线）](docs/REQUIREMENTS.html)
 - [初版子任务模式交互原型（历史）](docs/subtasks-prototype.html) · [演示模拟数据](docs/subtasks-mock.json)
