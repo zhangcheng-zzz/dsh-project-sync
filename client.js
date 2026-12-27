@@ -9964,16 +9964,28 @@ window.__ModuleLoader__.load({
         return parts.join(" · ");
       }
 
-      function renderFlows() {
-        var section = yxNode("section", "yx-section yx-flow-section");
-        var title = yxNode("div", "yx-title");
-        var copy = yxNode("div");
-        copy.append(yxNode("h2", "", "编排"), yxNode("p", "", "输入处理规则后由宿主引擎自动执行：命中规则的缺陷按模式分级处理——样式/缺字段全自动修复提交，后台逻辑先析后确认，其余仅通知；结果与 MR 自动回写缺陷。"));
-        title.append(copy);
-        section.append(title);
-        if (!renderRequirement(section)) { main.append(section); return; }
+      // 云效「编排」页外壳：统计条 + 子页签（规则 / 运行记录 / 待确认 / 旧版画布）React 化；
+      // 四个子页暂沿用原命令式渲染函数，结果装入 display:contents 容器经 DomChunk 嵌入；
+      // 画布连线依赖挂载后的尺寸，放在 useEffect（子组件 effect 之后）里由 drawFlowEdges 绘制。
+      function YxFlowsPage() {
         var sub = state.flows.sub || "rules";
-        var runsAll = state.runs.items;
+        var account = selectedAccount();
+        var project = selectedProject();
+        var subNode = React.useMemo(function () {
+          if (!account || !project) return null;
+          var holder = document.createElement("div");
+          holder.style.display = "contents";
+          if (sub === "rules") renderPoliciesPage(holder);
+          else if (sub === "runs") renderRunsPage(holder);
+          else if (sub === "inbox") renderInboxPage(holder);
+          else renderLegacyCanvasPage(holder);
+          return holder;
+        }, [sub, account && account.id, project && project.id]);
+        React.useEffect(function () {
+          if (sub === "canvas" && account && project) drawFlowEdges();
+        }, [sub, subNode]);
+        if (!account || !project) return h(YxRequirementCard, { account: account, project: project });
+        var runsAll = state.runs.items || [];
         var inboxCount = runsAll.filter(function (run) { return run.status === "awaiting-confirm"; }).length;
         var engineStatus = state.engine.status;
         var activeCount = engineStatus ? engineStatus.active.length + (engineStatus.queued || 0) : 0;
@@ -9983,31 +9995,55 @@ window.__ModuleLoader__.load({
         }).length;
         var openCount = runsAll.filter(function (run) { return run.status === "failed" || run.status === "needs-human"; }).length;
         var enabledCount = state.policies.items.filter(function (item) { return item.enabled; }).length;
-        var strip = yxNode("div", "yx-statstrip");
-        strip.append(
-          statTile({ label: "启用规则", tone: enabledCount ? "ok" : "", value: enabledCount, hint: "共 " + state.policies.items.length + " 条规则", onClick: function () { setFlowsSub("rules"); } }),
-          statTile({ label: "运行中", tone: activeCount ? "run" : "", value: activeCount, hint: engineStatus && engineStatus.available ? "宿主引擎" : "引擎不可用", onClick: function () { setFlowsSub("runs"); } }),
-          statTile({ label: "待确认", tone: inboxCount ? "pending" : "", value: inboxCount, hint: "分析完成待裁决", onClick: function () { setFlowsSub("inbox"); } }),
-          statTile({ label: "今日完成", value: todayCount, hint: "成功 / 需人工 / 失败", onClick: function () { setFlowsSub("runs"); } }),
-          statTile({ label: "需处理", tone: openCount ? "fail" : "", value: openCount, hint: "失败与需人工，可重试", onClick: function () { setFlowsSub("runs"); } })
+        var tabs = [
+          ["rules", "规则"],
+          ["runs", "运行记录"],
+          ["inbox", "待确认" + (inboxCount ? "（" + inboxCount + "）" : "")],
+          ["canvas", "旧版画布"]
+        ];
+        return h("section", { className: "yx-section yx-flow-section" },
+          h("div", { className: "dps-stats yx-stats" },
+            h(YxStatTile, {
+              label: "启用规则", tone: enabledCount ? "ok" : "", value: enabledCount, hint: "共 " + state.policies.items.length + " 条规则",
+              onClick: function () { setFlowsSub("rules"); }
+            }),
+            h(YxStatTile, {
+              label: "运行中", tone: activeCount ? "run" : "", value: activeCount,
+              hint: engineStatus && engineStatus.available ? "宿主引擎" : "引擎不可用",
+              onClick: function () { setFlowsSub("runs"); }
+            }),
+            h(YxStatTile, {
+              label: "待确认", tone: inboxCount ? "pending" : "", value: inboxCount, hint: "分析完成待裁决",
+              onClick: function () { setFlowsSub("inbox"); }
+            }),
+            h(YxStatTile, {
+              label: "今日完成", value: todayCount, hint: "成功 / 需人工 / 失败",
+              onClick: function () { setFlowsSub("runs"); }
+            }),
+            h(YxStatTile, {
+              label: "需处理", tone: openCount ? "fail" : "", value: openCount, hint: "失败与需人工，可重试",
+              onClick: function () { setFlowsSub("runs"); }
+            })
+          ),
+          h("div", { className: "yx-flow-subtabs" },
+            tabs.map(function (item) {
+              return h("button", {
+                key: item[0], type: "button",
+                className: item[0] === sub ? "active" : undefined,
+                onClick: function () { setFlowsSub(item[0]); }
+              }, h("span", null, trText(item[1])));
+            })
+          ),
+          subNode ? h(DomChunk, { node: subNode }) : null
         );
-        section.append(strip);
-        var tabs = yxNode("div", "yx-flow-subtabs");
-        [["rules", "规则"], ["runs", "运行记录"], ["inbox", "待确认" + (inboxCount ? "（" + inboxCount + "）" : "")], ["canvas", "旧版画布"]].forEach(function (item) {
-          var tab = yxNode("button", item[0] === sub ? "active" : "");
-          tab.type = "button";
-          tab.append(yxNode("span", "", item[1]));
-          tab.addEventListener("click", function () { setFlowsSub(item[0]); });
-          tabs.append(tab);
-        });
-        section.append(tabs);
-        if (sub === "rules") renderPoliciesPage(section);
-        else if (sub === "runs") renderRunsPage(section);
-        else if (sub === "inbox") renderInboxPage(section);
-        else renderLegacyCanvasPage(section);
-        main.append(section);
-        // 连线绘制依赖 DOM 尺寸，必须在挂载后执行。
-        if (sub === "canvas") drawFlowEdges();
+      }
+      function renderFlows() {
+        mountYxReact(main, h(YxFlowsPage));
+        if (headSlot) mountYxReact(headSlot, h(YxPageHead, {
+          title: "编排",
+          desc: "输入处理规则后由宿主引擎自动执行：命中规则的缺陷按模式分级处理——样式/缺字段全自动修复提交，后台逻辑先析后确认，其余仅通知；结果与 MR 自动回写缺陷。",
+          actions: []
+        }));
       }
 
       function renderPoliciesPage(section) {
@@ -10387,7 +10423,9 @@ window.__ModuleLoader__.load({
         head.append(line);
         section.append(head);
         if (!state.runs.items.length) {
-          section.append(yxNode("div", "yx-card", empty("暂无运行记录", "规则命中缺陷后会在这里生成运行台账")));
+          var runsEmpty = yxNode("div", "yx-card");
+          runsEmpty.append(empty("暂无运行记录", "规则命中缺陷后会在这里生成运行台账"));
+          section.append(runsEmpty);
           return;
         }
         var list = yxNode("div", "yx-record-list");
@@ -10556,7 +10594,9 @@ window.__ModuleLoader__.load({
         actions.append(yxButton("刷新", "", function () { loadRuns(); }));
         section.append(actions);
         if (!inbox.length) {
-          section.append(yxNode("div", "yx-card", empty("没有待确认的分析", "「先析后确认」规则的分析结论会出现在这里，裁决后智能体才会实施修复")));
+          var inboxEmpty = yxNode("div", "yx-card");
+          inboxEmpty.append(empty("没有待确认的分析", "「先析后确认」规则的分析结论会出现在这里，裁决后智能体才会实施修复"));
+          section.append(inboxEmpty);
           return;
         }
         var list = yxNode("div", "yx-record-list");

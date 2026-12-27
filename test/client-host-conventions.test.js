@@ -353,3 +353,15 @@ test("yunxiao defects page is React with DomChunk table and notification side", 
   assert.ok(!client.includes("function fillStatusFilterOptions(select)"));
   assert.ok(!client.includes("defectStatusFilterControl"));
 });
+
+test("yunxiao flows shell is React with DomChunk subpages", () => {
+  assert.ok(client.includes("function YxFlowsPage()"));
+  assert.ok(client.includes("mountYxReact(main, h(YxFlowsPage))"));
+  assert.ok(client.includes("renderPoliciesPage(holder)"));
+  assert.ok(client.includes("renderRunsPage(holder)"));
+  assert.ok(client.includes("renderInboxPage(holder)"));
+  assert.ok(client.includes("renderLegacyCanvasPage(holder)"));
+  assert.ok(client.includes("drawFlowEdges();"));
+  assert.ok(!client.includes('yxNode("div", "yx-card", empty("暂无运行记录"'));
+  assert.ok(!client.includes('yxNode("div", "yx-card", empty("没有待确认的分析"'));
+});
