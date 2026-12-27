@@ -342,3 +342,14 @@ test("yunxiao pipelines and code pages are React", () => {
   assert.ok(!client.includes("function pipelineTable(items)"));
   assert.ok(!client.includes("function repoGrid(items)"));
 });
+
+test("yunxiao defects page is React with DomChunk table and notification side", () => {
+  assert.ok(client.includes("function YxDefectsPage()"));
+  assert.ok(client.includes("function YxDefectFilterControl("));
+  assert.ok(client.includes("h(DomChunk, { node: tableNode })"));
+  assert.ok(client.includes("h(DomChunk, { node: noticeNode })"));
+  assert.ok(client.includes("mountYxReact(main, h(YxDefectsPage))"));
+  assert.ok(client.includes("defectReactRefresh"));
+  assert.ok(!client.includes("function fillStatusFilterOptions(select)"));
+  assert.ok(!client.includes("defectStatusFilterControl"));
+});

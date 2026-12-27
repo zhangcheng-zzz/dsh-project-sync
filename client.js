@@ -7631,8 +7631,8 @@ window.__ModuleLoader__.load({
       var main = null;
       var headSlot = null;
       var started = false;
-      var defectStatusFilterControl;
-      var defectAssigneeFilterControl;
+      // 缺陷页筛选控件已由 React 受控渲染：异步选项合并后调用它触发页面重绘（原先直接改下拉 DOM）。
+      var defectReactRefresh = null;
       var defectLoadRevision = 0;
       var defectFilterOptionsScope = "";
       var defectFilterOptionsLoading = false;
@@ -8136,127 +8136,156 @@ window.__ModuleLoader__.load({
         return true;
       }
 
-      function renderDefects() {
-        var section = yxNode("section", "yx-section");
-        var title = yxNode("div", "yx-title");
-        var copy = yxNode("div");
-        copy.append(yxNode("h2", "", "缺陷"), yxNode("p", "", "实时读取云效工作项，按创建时间从新到旧排列；点击顶部统计卡可按状态快速筛选。"));
-        title.append(copy, yxButton("刷新", "", loadDefects));
-        section.append(title);
-        if (!renderRequirement(section)) { main.append(section); return; }
+      // 云效「缺陷」页：统计条（可点选状态筛选）+ 受控筛选下拉 + 分页；缺陷卡片（defectTable，含行内状态下拉/草稿/处理）
+      // 与右侧缺陷通知配置卡暂经 DomChunk 嵌入，保留既有命令式交互。
+      function YxDefectFilterControl({ value, ariaLabel, clearLabel, onChange, children }) {
+        return h("div", { className: "yx-filter-control" },
+          h("select", {
+            className: "dps-select", "aria-label": ariaLabel, value: value,
+            onChange: function (event) { onChange(event.target.value); }
+          }, children),
+          h("button", {
+            type: "button", className: "yx-filter-clear", "aria-label": clearLabel, hidden: !value,
+            onClick: function () { if (!value) return; onChange(""); }
+          }, "×")
+        );
+      }
+      function YxDefectsPage() {
+        var [, setTick] = React.useState(0);
+        var account = selectedAccount();
+        var project = selectedProject();
         var items = state.defects.items || [];
+        // mergeDefectOptions 合并异步选项后通知页面重绘（原实现直接改筛选下拉的 DOM）。
+        React.useEffect(function () {
+          var refresh = function () { setTick(function (n) { return n + 1; }); };
+          defectReactRefresh = refresh;
+          return function () { if (defectReactRefresh === refresh) defectReactRefresh = null; };
+        }, []);
+        var tableNode = React.useMemo(function () {
+          if (!account || !project || !items.length) return null;
+          return defectTable(items);
+        }, [items, account && account.id, project && project.id]);
+        var noticeNode = React.useMemo(function () {
+          if (!account) return null;
+          var holder = document.createElement("div");
+          holder.style.display = "contents";
+          renderDefectNotification(holder, account);
+          return holder;
+        }, [account && account.id, account && account.selectedProject && account.selectedProject.id]);
+        if (!account || !project) return h(YxRequirementCard, { account: account, project: project });
+
         var activeStatus = state.defectFilters.statusName || "";
+        // 选项异步到达/失效后校验当前筛选值（原 fillStatusFilterOptions 与 mergeDefectOptions 里的控件校验）。
+        var statusNames = [];
+        state.defectStatusOptions.forEach(function (item) { if (statusNames.indexOf(item.name) < 0) statusNames.push(item.name); });
+        if (activeStatus && statusNames.indexOf(activeStatus) < 0) {
+          state.defectFilters.statusName = "";
+          activeStatus = "";
+        }
+        if (state.defectFilters.assignedToId && !state.defectAssigneeOptions.some(function (item) { return item.id === state.defectFilters.assignedToId; })) {
+          state.defectFilters.assignedToId = "";
+        }
         // 统计卡点击即切换状态筛选：再次点击已选中的卡取消筛选，“全部”用于清空。
         function setDefectStatusFilter(name) {
           state.defectFilters.statusName = name || "";
-          if (defectStatusFilterControl) {
-            defectStatusFilterControl.value = name || "";
-            var wrap = defectStatusFilterControl.closest(".yx-filter-control");
-            var clear = wrap ? wrap.querySelector(".yx-filter-clear") : null;
-            if (clear) clear.hidden = !name;
-          }
           state.defects.page = 1;
+          setTick(function (n) { return n + 1; });
           loadDefects();
         }
         function kindCount(kind) {
           return items.filter(function (item) { return defectStatusKind(item.statusName) === kind; }).length;
         }
-        // 统计条：“全部”取服务端总数，状态计数来自当前页。
-        var strip = yxNode("div", "yx-statstrip");
-        var specialCount = kindCount("pending") + kindCount("processing") + kindCount("reopened");
-        strip.append(
-          statTile({ label: "全部缺陷", value: state.defects.total || items.length, hint: "本页 " + items.length + " 条", active: !activeStatus, onClick: function () { if (activeStatus) setDefectStatusFilter(""); } }),
-          statTile({ label: "待确认", tone: "pending", value: kindCount("pending"), hint: "本页计数", active: activeStatus === "待确认", onClick: function () { setDefectStatusFilter(activeStatus === "待确认" ? "" : "待确认"); } }),
-          statTile({ label: "处理中", tone: "processing", value: kindCount("processing"), hint: "本页计数", active: activeStatus === "处理中", onClick: function () { setDefectStatusFilter(activeStatus === "处理中" ? "" : "处理中"); } }),
-          statTile({ label: "再次打开", tone: "reopened", value: kindCount("reopened"), hint: "本页计数", active: activeStatus === "再次打开", onClick: function () { setDefectStatusFilter(activeStatus === "再次打开" ? "" : "再次打开"); } }),
-          statTile({ label: "其他状态", value: Math.max(0, items.length - specialCount), hint: "本页计数" })
-        );
-        var card = yxNode("div", "yx-card");
-        var tools = yxNode("div", "yx-defect-filters");
-        var status = yxNode("select", "yx-select");
-        status.setAttribute("aria-label", "按状态筛选");
-        fillStatusFilterOptions(status);
-        var assignee = yxNode("select", "yx-select");
-        assignee.setAttribute("aria-label", "按负责人筛选");
-        var assigneePlaceholder = yxNode("option", "", "请选择负责人");
-        assigneePlaceholder.value = "";
-        assignee.append(assigneePlaceholder);
-        state.defectAssigneeOptions.forEach(function (item) { var option = yxNode("option", "", item.name); option.value = item.id; assignee.append(option); });
-        var wantedAssignee = state.defectFilters.assignedToId || "";
-        var hasWantedAssignee = Array.from(assignee.options).some(function (option) { return option.value === wantedAssignee; });
-        if (!hasWantedAssignee) state.defectFilters.assignedToId = "";
-        assignee.value = hasWantedAssignee ? wantedAssignee : "";
-        defectStatusFilterControl = status;
-        defectAssigneeFilterControl = assignee;
         function autoQuery() {
           state.defects.page = 1;
           loadDefects();
         }
-        function filterWithClear(select, key, label) {
-          var wrap = yxNode("div", "yx-filter-control");
-          var clear = yxNode("button", "yx-filter-clear", "×");
-          clear.type = "button";
-          clear.setAttribute("aria-label", "清空" + label);
-          clear.hidden = !select.value;
-          select.addEventListener("change", function () {
-            state.defectFilters[key] = select.value;
-            clear.hidden = !select.value;
-            autoQuery();
-          });
-          clear.addEventListener("click", function () {
-            if (!select.value) return;
-            select.value = "";
-            state.defectFilters[key] = "";
-            clear.hidden = true;
-            autoQuery();
-          });
-          wrap.append(select, clear);
-          return wrap;
+        function changeStatus(value) {
+          state.defectFilters.statusName = value;
+          setTick(function (n) { return n + 1; });
+          autoQuery();
         }
-        tools.append(yxField("状态", filterWithClear(status, "statusName", "状态")), yxField("负责人", filterWithClear(assignee, "assignedToId", "负责人")));
-        function onPage(next) { state.defects.page = next; loadDefects(); }
-        var toolbar = yxNode("div", "yx-list-toolbar");
-        toolbar.append(tools, pager(state.defects, onPage));
-        card.append(toolbar);
-        if (state.defects.stale) card.append(yxNode("div", "yx-stale", "云效暂时不可用，当前为 " + formatDate(state.defects.cachedAt) + " 的缓存。"));
-        if (!items.length) card.append(empty("暂无缺陷", "可调整筛选条件后重新查询。"));
-        else card.append(defectTable(items));
-        card.append(pager(state.defects, onPage));
-        // 双栏布局：列表在左，缺陷通知配置在右（宽容器并排，窄容器回落到下方）。
-        var layout = yxNode("div", "yx-defects-layout");
-        var column = yxNode("div", "yx-defects-main");
-        var side = yxNode("div", "yx-defects-side");
-        column.append(strip, card);
-        layout.append(column, side);
-        section.append(layout);
-        renderDefectNotification(side, selectedAccount());
-        main.append(section);
+        function changeAssignee(value) {
+          state.defectFilters.assignedToId = value;
+          setTick(function (n) { return n + 1; });
+          autoQuery();
+        }
+        function onDefectPage(next) {
+          state.defects.page = next;
+          loadDefects();
+        }
+        var specialCount = kindCount("pending") + kindCount("processing") + kindCount("reopened");
+        var statusOptions = [h("option", { key: "", value: "" }, trText("请选择状态"))];
+        statusNames.forEach(function (name) { statusOptions.push(h("option", { key: name, value: name }, trText(name))); });
+        var assigneeOptions = [h("option", { key: "", value: "" }, trText("请选择负责人"))];
+        state.defectAssigneeOptions.forEach(function (item) {
+          assigneeOptions.push(h("option", { key: item.id, value: item.id }, trText(item.name)));
+        });
+        return h("section", { className: "yx-section" },
+          h("div", { className: "yx-defects-layout" },
+            h("div", { className: "yx-defects-main" },
+              // 统计条：“全部”取服务端总数，状态计数来自当前页。
+              h("div", { className: "dps-stats yx-stats" },
+                h(YxStatTile, {
+                  label: "全部缺陷", value: state.defects.total || items.length, hint: "本页 " + items.length + " 条",
+                  active: !activeStatus,
+                  onClick: function () { if (activeStatus) setDefectStatusFilter(""); }
+                }),
+                h(YxStatTile, {
+                  label: "待确认", tone: "pending", value: kindCount("pending"), hint: "本页计数",
+                  active: activeStatus === "待确认",
+                  onClick: function () { setDefectStatusFilter(activeStatus === "待确认" ? "" : "待确认"); }
+                }),
+                h(YxStatTile, {
+                  label: "处理中", tone: "processing", value: kindCount("processing"), hint: "本页计数",
+                  active: activeStatus === "处理中",
+                  onClick: function () { setDefectStatusFilter(activeStatus === "处理中" ? "" : "处理中"); }
+                }),
+                h(YxStatTile, {
+                  label: "再次打开", tone: "reopened", value: kindCount("reopened"), hint: "本页计数",
+                  active: activeStatus === "再次打开",
+                  onClick: function () { setDefectStatusFilter(activeStatus === "再次打开" ? "" : "再次打开"); }
+                }),
+                h(YxStatTile, { label: "其他状态", value: Math.max(0, items.length - specialCount), hint: "本页计数" })
+              ),
+              h("div", { className: "dps-card" },
+                h("div", { className: "yx-list-toolbar" },
+                  h("div", { className: "yx-defect-filters" },
+                    h(YxField, { label: "状态" },
+                      h(YxDefectFilterControl, {
+                        value: state.defectFilters.statusName || "", ariaLabel: "按状态筛选", clearLabel: "清空状态", onChange: changeStatus
+                      }, statusOptions)
+                    ),
+                    h(YxField, { label: "负责人" },
+                      h(YxDefectFilterControl, {
+                        value: state.defectFilters.assignedToId || "", ariaLabel: "按负责人筛选", clearLabel: "清空负责人", onChange: changeAssignee
+                      }, assigneeOptions)
+                    )
+                  ),
+                  h(YxPager, { pageData: state.defects, onPage: onDefectPage })
+                ),
+                state.defects.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.defects.cachedAt) + " 的缓存。")) : null,
+                items.length
+                  ? h(DomChunk, { node: tableNode })
+                  : h(YxEmpty, { title: "暂无缺陷", detail: "可调整筛选条件后重新查询。" }),
+                h(YxPager, { pageData: state.defects, onPage: onDefectPage })
+              )
+            ),
+            // 双栏布局：列表在左，缺陷通知配置在右（宽容器并排，窄容器回落到下方）。
+            h("div", { className: "yx-defects-side" }, h(DomChunk, { node: noticeNode }))
+          )
+        );
+      }
+      function renderDefects() {
+        mountYxReact(main, h(YxDefectsPage));
+        if (headSlot) mountYxReact(headSlot, h(YxPageHead, {
+          title: "缺陷",
+          desc: "实时读取云效工作项，按创建时间从新到旧排列；点击顶部统计卡可按状态快速筛选。",
+          actions: [h(YxButton, { key: "refresh", text: "刷新", onClick: loadDefects })]
+        }));
       }
 
       // 不同缺陷工作项类型下同名状态的 ID 不同，筛选下拉按状态名称去重，
       // 查询时通过 statusIds 携带同名状态的各个 ID。
-      function fillStatusFilterOptions(select) {
-        var byName = new Map();
-        state.defectStatusOptions.forEach(function (item) {
-          if (!byName.has(item.name)) byName.set(item.name, []);
-          byName.get(item.name).push(item.id);
-        });
-        select.textContent = "";
-        var placeholder = yxNode("option", "", "请选择状态");
-        placeholder.value = "";
-        select.append(placeholder);
-        byName.forEach(function (ids, name) {
-          var option = yxNode("option", "", name);
-          option.value = name;
-          select.append(option);
-        });
-        var wanted = state.defectFilters.statusName || "";
-        var hasWanted = Array.from(select.options).some(function (option) { return option.value === wanted; });
-        if (!hasWanted) state.defectFilters.statusName = "";
-        select.value = hasWanted ? wanted : "";
-        return byName;
-      }
-
       function statusIdsForFilter() {
         var name = state.defectFilters.statusName;
         if (!name) return [];
@@ -8333,22 +8362,8 @@ window.__ModuleLoader__.load({
         (Array.isArray(members) ? members : []).forEach(function (item) { if (item.id && item.name) assigneeMap.set(item.id, item); });
         state.defectStatusOptions = Array.from(statusMap.values());
         state.defectAssigneeOptions = Array.from(assigneeMap.values());
-        if (defectStatusFilterControl && defectStatusFilterControl.isConnected) {
-          fillStatusFilterOptions(defectStatusFilterControl);
-        }
-        if (defectAssigneeFilterControl && defectAssigneeFilterControl.isConnected) {
-          var selectedAssignee = defectAssigneeFilterControl.value;
-          defectAssigneeFilterControl.textContent = "";
-          var assigneePlaceholder = yxNode("option", "", "请选择负责人");
-          assigneePlaceholder.value = "";
-          defectAssigneeFilterControl.append(assigneePlaceholder);
-          state.defectAssigneeOptions.forEach(function (item) { var option = yxNode("option", "", item.name); option.value = item.id; defectAssigneeFilterControl.append(option); });
-          var hasAssignee = Array.from(defectAssigneeFilterControl.options).some(function (option) { return option.value === selectedAssignee; });
-          if (!hasAssignee) {
-            selectedAssignee = "";
-            state.defectFilters.assignedToId = "";
-          }
-          defectAssigneeFilterControl.value = selectedAssignee;
+        if (typeof defectReactRefresh === "function") {
+          try { defectReactRefresh(); } catch (error) { /* 缺陷页未挂载或已卸载 */ }
         }
       }
 
