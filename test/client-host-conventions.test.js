@@ -499,3 +499,12 @@ test("i18n batch covers deployment, yunxiao and flow texts with dynamic rules", 
   assert.ok(client.includes('[/^共 (\\d+) 个账号$/, "$1 account(s) in total"]'));
   assert.ok(client.includes('[/^已切换到“(.+)”$/, "Switched to “$1”"]'));
 });
+
+test("i18n final batch covers policies, runs, code/tests/packages and rules", () => {
+  for (const pair of ['"流水线详情": "Pipeline details"', '"全部代码库": "All repositories"', '"全部计划": "All plans"', '"全部制品库": "All artifact repositories"', '"触发范围": "Trigger scope"', '"保存规则": "Save rule"', '"旧版编排画布（只读）": "Legacy orchestration canvas (read-only)"', '"规则": "Rules"']) {
+    assert.ok(client.includes(pair), pair);
+  }
+  assert.ok(client.includes("every $2 min"));
+  assert.ok(client.includes("Template: Style / missing field auto-fix"));
+  assert.ok(client.includes('[/^活跃 (.+)$/, "Active $1"]'));
+});
