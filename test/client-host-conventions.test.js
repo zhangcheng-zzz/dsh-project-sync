@@ -173,3 +173,9 @@ test("trText has dynamic-template rules that only apply outside Chinese locales"
   assert.ok(client.includes("Previous handoffs ($1)"));
   assert.ok(client.includes("let active = scope.locale.getLocale().active;"));
 });
+
+test("high-frequency Chinese labels are in the text dictionary", () => {
+  for (const pair of ['"可开工": "Ready to start"', '"未关闭审核": "Open reviews"', '"会话纪要": "Session records"', '"子任务推进": "Subtask progress"', '"主流程": "Main flow"']) {
+    assert.ok(client.includes(pair), pair);
+  }
+});
