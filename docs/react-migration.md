@@ -11,7 +11,7 @@
 |---|---|---|
 | Toast | `ToastHost` + `createRoot(toastHostEl)` | 独立 root、小 store；`react-dom/client` 缺少时保留旧命令式 toast |
 | 云效图片灯箱 / 右键菜单 / 应用内通知 | `YxOverlayHost` / `YxImagePreview` / `YxImageMenu` / `YxGlobalNotice` | 模块级 store + `useSyncExternalStore`；`.yx-overlay-host` 在 `.dps-global-layer` 内 |
-| 全局弹出菜单 | `PopMenuHost` / `PopMenuView` / `PopMenuItem` | 保留锚点定位、滚动到当前项、`doc`/`review` 菜单；`meta` 里的旧 DOM 节点由 `PopMenuNodes` 嵌入 |
+| 全局弹出菜单 | `PopMenuHost` / `PopMenuView` / `PopMenuItem` | 保留锚点定位、滚动到当前项、`doc`/`review` 菜单；`review` 菜单项的 `meta` 为 React 元素（`PopMenuNodes` 已删除） |
 | 抽屉 / 对话框外壳 | `DrawerHost` / `DrawerView` | 内容仍由 `buildContent(body)` 填充；标题/aria/footer 提取改为 `MutationObserver` 订阅，兼容异步子 root |
 | 通用表单 | `FormModalBody` / `FormField` | `formModal` 走 `mountDrawerReact`；受控输入、提交 busy、toast 报错 |
 | 确认框 | `ConfirmModalBody` | `confirmModal` |
@@ -66,8 +66,8 @@
 ## 迁移状态 / 已知缺口
 
 - **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`（正文仍由调用方命令式填充）。
-- **`DomChunk`**：客户端已无实际 `h(DomChunk, ...)` 调用（仅保留辅助函数定义与 `PopMenuNodes` 等弹层旧节点容器）；项目工作台页面 root 由 `pageReactRoots` 管理，云效页面 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact`/`unmountYxReact`）管理，`render()`/`stop()` 前统一 unmount；React 页不走 `yxLiftPageHead`。
-- **仍返回 DOM 节点的构建器**：`rowMenuBtn`、`btn`、`el`、`yxNode`、`empty`、`personBadge`/`defectChip`（部分位置）等通用工具仍被弹窗正文、命令式子部件等调用；弹层菜单的旧节点通过 `PopMenuNodes` 嵌入 React 菜单。
+- **`DomChunk`**：`DomChunk` 与 `PopMenuNodes` 辅助组件已删除，客户端不再用占位容器嵌旧 DOM；项目工作台页面 root 由 `pageReactRoots` 管理，云效页面 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact`/`unmountYxReact`）管理，`render()`/`stop()` 前统一 unmount；React 页不走 `yxLiftPageHead`。
+- **仍返回 DOM 节点的构建器**：`rowMenuBtn`、`btn`、`el`、`yxNode`、`empty`、`personBadge`/`defectChip`（部分位置）等通用工具仍用于页头/侧栏/弹窗正文等命令式区域；弹层菜单项不再嵌旧 DOM。
 - **i18n 仍非“全量”**：不少 JSX 内 hard-code 中文、模板字符串/拼接文案未提取成词条。词典/规则未命中的文案保持中文。
 
 ## 约定与注意
@@ -82,6 +82,6 @@
 
 ## 后续优先级建议
 
-1. 清理 `rowMenuBtn` 等仍返回 DOM 节点的构建器（项目列表/文档/审核菜单等）与已无引用的 `DomChunk` 辅助函数；
+1. 清理 `rowMenuBtn` 等仍返回 DOM 节点的构建器（项目页头/侧栏/会话页头等）；
 2. 逐页把 JSX 内中文与模板字符串补进 `LOCALE_DICTS` / `TR_TEXT_RULES`，或继续用中文原文 key 的方式批量补；
 3. 视需要把云效 `yxModal` 的正文内容（缺陷详情、流水线/运行详情、规则抽屉等）进一步迁为 React（外壳已是 React）。

@@ -157,7 +157,8 @@ test("el()/yxNode() text parameters go through trText and the dictionary covers 
 test("task detail drawer body and the interactive result card are React components", () => {
   assert.ok(client.includes("function TaskDrawerBody("));
   assert.ok(client.includes("function TaskStatusBadge("));
-  assert.ok(client.includes("function DomChunk("));
+  assert.ok(!client.includes("function DomChunk("));
+  assert.ok(!client.includes("function PopMenuNodes("));
   assert.ok(client.includes("function TaskResultCard("));
   assert.ok(client.includes("function ResultChoiceItem("));
   assert.ok(client.includes("function ResultRequestItem("));
@@ -479,4 +480,11 @@ test("yunxiao defect notification card is React", () => {
   assert.ok(client.includes("notifier.loadAssignees()"));
   assert.ok(!client.includes("function renderDefectNotification("));
   assert.ok(!client.includes("h(DomChunk"));
+});
+
+test("popup menu review meta is React elements; DomChunk helpers removed", () => {
+  assert.ok(!client.includes("function DomChunk("));
+  assert.ok(!client.includes("function PopMenuNodes("));
+  assert.ok(client.includes("for (const node of (pick.meta || [])) metaChildren.push(node);"));
+  assert.ok(client.includes('h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) }'));
 });

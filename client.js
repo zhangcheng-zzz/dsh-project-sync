@@ -1950,18 +1950,6 @@ window.__ModuleLoader__.load({
       });
     }
 
-    // 把仍由命令式构建的 DOM 节点嵌进 React 树；display:contents 不改变布局。
-    function DomChunk({ node }) {
-      const ref = React.useRef(null);
-      React.useEffect(() => {
-        const host = ref.current;
-        if (!host) return undefined;
-        host.textContent = "";
-        if (node) host.append(node);
-        return () => { if (node && node.parentNode === host) host.removeChild(node); };
-      }, [node]);
-      return h("span", { ref, style: { display: "contents" } });
-    }
     function btn(text, className, handler, iconName, trailIconName) {
       const b = el("button", "dps-btn" + (className ? " " + className : ""));
       b.type = "button";
@@ -2400,17 +2388,6 @@ window.__ModuleLoader__.load({
         popMenuAnchor.setAttribute("aria-expanded", "true");
         setPopMenu({ open: true, anchor: anchorBtn, items: valid, seq: ++popMenuSeq });
       }
-      // 菜单里部分 meta 仍是命令式节点（badge / span）；用 display:contents 容器挂进来，不改变布局与选择器匹配。
-      function PopMenuNodes({ nodes }) {
-        const ref = React.useRef(null);
-        React.useEffect(() => {
-          const host = ref.current;
-          if (!host) return;
-          host.textContent = "";
-          for (const node of nodes || []) if (node != null) host.append(node);
-        }, [nodes]);
-        return h("span", { ref, style: { display: "contents" } });
-      }
       function PopMenuItem({ item, onPick }) {
         if (item.sep) return h("div", { className: "dps-menu-sep" });
         if (item.heading) return h("div", { className: "dps-menu-heading" }, item.heading);
@@ -2427,7 +2404,7 @@ window.__ModuleLoader__.load({
           children.push(iconElement(pick.icon || (item.doc ? (item.doc.isOverview ? "overview" : "file") : "review")));
           const metaChildren = [h("code", null, pick.code)];
           if (item.doc && item.doc.isOverview) metaChildren.push(h("span", null, tr("popmenu.pinned")));
-          if ((pick.meta || []).length) metaChildren.push(h(PopMenuNodes, { nodes: pick.meta }));
+          for (const node of (pick.meta || [])) metaChildren.push(node);
           if (pick.active) metaChildren.push(h("span", null, tr("popmenu.current")));
           children.push(h("span", { className: "dps-doc-option-copy" },
             h("span", { className: "dps-doc-option-title" }, pick.title),
@@ -5586,8 +5563,8 @@ window.__ModuleLoader__.load({
                 title: rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : "当前工作区未提交代码（不关联任务）",
                 active: rv.id === current.id,
                 meta: [
-                  badge(rv.stale ? "已过期" : (L.review[rv.status] || rv.status), rv.stale ? "stale" : rv.status),
-                  el("span", "", `${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`)
+                  h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) }, trText(rv.stale ? "已过期" : (L.review[rv.status] || rv.status))),
+                  h("span", null, trText(`${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`))
                 ]
               },
               onClick: () => {
