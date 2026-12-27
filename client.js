@@ -2552,37 +2552,45 @@ window.__ModuleLoader__.load({
         attempt();
         return true;
       }
+      function SessionManualModalBody({ hint, wsName, promptText }) {
+        const copy = () => { navigator.clipboard?.writeText(promptText).then(() => toast("已复制")).catch(() => {}); };
+        return h(React.Fragment, null,
+          h("h3", null, "手动发起会话"),
+          hint ? h("div", { className: "dps-callout warn" }, hint) : null,
+          h("div", { className: "dps-muted" }, `在左侧工作区「${wsName}」新建会话，粘贴提示词后发送。`),
+          h("div", { className: "dps-field" },
+            h("label", null, "提示词"),
+            h("textarea", { className: "dps-textarea", spellCheck: false, readOnly: true, value: promptText, style: { minHeight: "88px" } })
+          ),
+          h("div", { className: "dps-dialog-actions" },
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭")),
+            h("button", { type: "button", className: "dps-btn primary", onClick: copy }, iconElement("copy"), h("span", null, "复制"))
+          )
+        );
+      }
       function sessionManualModal(hint, wsName, promptText) {
-        openDrawer((d) => {
-          d.append(el("h3", "", "手动发起会话"));
-          if (hint) d.append(el("div", "dps-callout warn", hint));
-          d.append(el("div", "dps-muted", `在左侧工作区「${wsName}」新建会话，粘贴提示词后发送。`));
-          const ta = textareaEl("", promptText);
-          ta.readOnly = true;
-          ta.style.minHeight = "88px";
-          d.append(fieldEl("提示词", ta));
-          const actions = el("div", "dps-dialog-actions");
-          actions.append(
-            btn("关闭", "", closeDrawer),
-            btn("复制", "primary", () => { navigator.clipboard?.writeText(promptText).then(() => toast("已复制")).catch(() => {}); }, "copy")
-          );
-          d.append(actions);
-        });
+        openDrawer((body) => mountDrawerReact(body, h(SessionManualModalBody, { hint, wsName, promptText })));
+      }
+      function SessionCreatedModalBody({ res }) {
+        const promptText = res.prompt || "";
+        const copy = () => { navigator.clipboard?.writeText(promptText).then(() => toast("已复制")).catch(() => {}); };
+        const open = () => {
+          if (openHostSession(res.sessionId, res, () => toast("无法自动打开，请在左侧工作区列表点击该会话", true))) closeDrawer();
+          else toast("无法自动打开，请在左侧工作区列表点击该会话", true);
+        };
+        return h(React.Fragment, null,
+          h("h3", null, "会话已创建"),
+          h("div", { className: "dps-muted" }, "未能自动打开：可在左侧工作区列表找到它，粘贴提示词后发送。"),
+          h("div", { className: "dps-muted" }, "会话 ID：" + res.sessionId),
+          h("div", { className: "dps-dialog-actions" },
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭")),
+            h("button", { type: "button", className: "dps-btn", onClick: copy }, iconElement("copy"), h("span", null, "复制提示词")),
+            h("button", { type: "button", className: "dps-btn primary", onClick: open }, h("span", null, "打开"))
+          )
+        );
       }
       function sessionCreatedModal(res) {
-        const promptText = res.prompt || "";
-        openDrawer((d) => {
-          d.append(el("h3", "", "会话已创建"));
-          d.append(el("div", "dps-muted", "未能自动打开：可在左侧工作区列表找到它，粘贴提示词后发送。"));
-          d.append(el("div", "dps-muted", "会话 ID：" + res.sessionId));
-          const actions = el("div", "dps-dialog-actions");
-          actions.append(
-            btn("关闭", "", closeDrawer),
-            btn("复制提示词", "", () => { navigator.clipboard?.writeText(promptText).then(() => toast("已复制")).catch(() => {}); }, "copy"),
-            btn("打开", "primary", () => { if (openHostSession(res.sessionId, res, () => toast("无法自动打开，请在左侧工作区列表点击该会话", true))) closeDrawer(); else toast("无法自动打开，请在左侧工作区列表点击该会话", true); })
-          );
-          d.append(actions);
-        });
+        openDrawer((body) => mountDrawerReact(body, h(SessionCreatedModalBody, { res })));
       }
       // opts: { kind: execute | review | review-sessions | doc | docs-init | task | custom, taskCode?, reviewCode?, docCode?, docCodes?, sessionIds?, prompt? }
       function startSession(opts) {
@@ -2615,52 +2623,52 @@ window.__ModuleLoader__.load({
         }).catch((e) => toast(e instanceof Error ? e.message : String(e), true));
       }
       // 和 agent 沟通文档：先多选目标文档（当前文档默认勾选），再新建文档会话；正文由 agent 总结后经 pm_update_doc 写入并留版
+      function DocPickerModalBody({ docs, presetIds }) {
+        const [selected, setSelected] = React.useState(() => new Set(presetIds));
+        const toggle = (id) => setSelected((prev) => {
+          const next = new Set(prev);
+          if (next.has(id)) next.delete(id); else next.add(id);
+          return next;
+        });
+        const setAll = (on) => setSelected(on ? new Set(docs.map((d) => d.id)) : new Set());
+        const chosen = docs.filter((d) => selected.has(d.id));
+        const submit = () => {
+          if (!chosen.length) { toast("请至少勾选一篇文档", true); return; }
+          closeDrawer();
+          startDocSession(chosen);
+        };
+        return h(React.Fragment, null,
+          h("h3", null, "选择文档"),
+          h("div", { className: "dps-pick-bar" },
+            h("span", { className: "dps-muted" }, `已选 ${chosen.length} / ${docs.length} 篇`),
+            h("span", { className: "dps-spacer" }),
+            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => setAll(true) }, h("span", null, "全选")),
+            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => setAll(false) }, h("span", null, "清空"))
+          ),
+          h("div", { className: "dps-check-list dps-doc-pick-list" },
+            docs.map((doc) => h("label", { className: "dps-check dps-check-row dps-doc-pick-row", key: doc.id },
+              h("input", { type: "checkbox", value: String(doc.id), checked: selected.has(doc.id), onChange: () => toggle(doc.id) }),
+              h("span", { className: "dps-doc-pick-main" },
+                iconElement(doc.isOverview ? "overview" : "file"),
+                h("span", { className: "dps-check-text" }, doc.title)
+              ),
+              h("span", { className: "dps-tree-code" }, doc.code)
+            ))
+          ),
+          h("div", { className: "dps-dialog-actions" },
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
+            h("button", { type: "button", className: "dps-btn ai", disabled: chosen.length === 0, onClick: submit },
+              iconElement("sparkles"),
+              h("span", null, chosen.length ? `开始（${chosen.length} 篇）` : "开始"))
+          )
+        );
+      }
       function openDocPickerModal(seedDocs) {
         const docs = docTree().map((x) => x.d);
         if (!docs.length) { toast("还没有文档", true); return; }
         const preset = new Set((Array.isArray(seedDocs) ? seedDocs : [seedDocs]).filter(Boolean).map((d) => d.id));
         if (!preset.size && state.docSelectedId) preset.add(state.docSelectedId);
-        openDrawer((d) => {
-          d.append(el("h3", "", "选择文档"));
-          const bar = el("div", "dps-pick-bar");
-          const count = el("span", "dps-muted", "");
-          const list = el("div", "dps-check-list dps-doc-pick-list");
-          const boxes = [];
-          docs.forEach((doc) => {
-            const row = el("label", "dps-check dps-check-row dps-doc-pick-row");
-            const cb = el("input");
-            cb.type = "checkbox";
-            cb.value = String(doc.id);
-            cb.checked = preset.has(doc.id);
-            const main = el("span", "dps-doc-pick-main");
-            main.append(icon(doc.isOverview ? "overview" : "file"), el("span", "dps-check-text", doc.title));
-            row.append(cb, main, el("span", "dps-tree-code", doc.code));
-            boxes.push({ cb, doc });
-            list.append(row);
-          });
-          const picked = () => boxes.filter((x) => x.cb.checked).map((x) => x.doc);
-          const submit = btn("开始", "ai", null, "sparkles");
-          const refresh = () => {
-            const n = picked().length;
-            count.textContent = `已选 ${n} / ${docs.length} 篇`;
-            submit.disabled = n === 0;
-            const label = submit.querySelector("span");
-            if (label) label.textContent = n ? `开始（${n} 篇）` : "开始";
-          };
-          const setAll = (on) => { boxes.forEach((x) => { x.cb.checked = on; }); refresh(); };
-          boxes.forEach((x) => x.cb.addEventListener("change", refresh));
-          submit.addEventListener("click", () => {
-            const chosen = picked();
-            if (!chosen.length) { toast("请至少勾选一篇文档", true); return; }
-            closeDrawer();
-            startDocSession(chosen);
-          });
-          bar.append(count, el("span", "dps-spacer"), btn("全选", "dps-btn-sm", () => setAll(true)), btn("清空", "dps-btn-sm", () => setAll(false)));
-          const actions = el("div", "dps-dialog-actions");
-          actions.append(btn("取消", "", closeDrawer), submit);
-          d.append(bar, list, actions);
-          refresh();
-        });
+        openDrawer((body) => mountDrawerReact(body, h(DocPickerModalBody, { docs, presetIds: [...preset] })));
       }
       function pickDocsForSession(seedDocs) {
         if (!(B().docs || []).length) { toast("还没有文档", true); return; }

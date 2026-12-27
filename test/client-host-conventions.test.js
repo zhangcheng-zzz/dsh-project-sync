@@ -108,3 +108,13 @@ test("bindingsModal body is a React component", () => {
   assert.ok(client.includes("mountDrawerReact(body, h(BindingsModalBody))"));
   assert.ok(!client.includes('d.append(el("h3", "", "绑定管理"))'));
 });
+
+test("session manual/created modals and the doc picker body are React components", () => {
+  assert.ok(client.includes("function SessionManualModalBody("));
+  assert.ok(client.includes("function SessionCreatedModalBody("));
+  assert.ok(client.includes("function DocPickerModalBody("));
+  assert.ok(client.includes("mountDrawerReact(body, h(SessionManualModalBody"));
+  assert.ok(client.includes("mountDrawerReact(body, h(SessionCreatedModalBody"));
+  assert.ok(client.includes("mountDrawerReact(body, h(DocPickerModalBody"));
+  assert.ok(!client.includes("const picked = () => boxes.filter((x) => x.cb.checked).map((x) => x.doc);"));
+});
