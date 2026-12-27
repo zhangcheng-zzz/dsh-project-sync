@@ -9476,33 +9476,63 @@ window.__ModuleLoader__.load({
         );
       }
 
+      // 云效账号表单正文（React，受控输入）：值同步写进 model.values，供页脚「保存」读取。
+      function YxAccountFormBody({ model, editing }) {
+        const [values, setValues] = React.useState(model.values);
+        const bind = function (key) {
+          return function (event) {
+            const value = event.target.value;
+            model.values[key] = value;
+            setValues(function (prev) { return Object.assign({}, prev, { [key]: value }); });
+          };
+        };
+        return h("div", { className: "dps-form" },
+          h(YxField, { label: "账号名称 *" },
+            h("input", { className: "dps-input", type: "text", placeholder: "例如：研发账号", value: values.name, onChange: bind("name") })),
+          h(YxField, { label: "组织 ID *" },
+            h("input", { className: "dps-input", type: "text", placeholder: "云效组织 ID", value: values.organizationId, onChange: bind("organizationId") })),
+          h(YxField, { label: editing ? "个人访问令牌（留空不修改）" : "个人访问令牌 *" },
+            h("input", { className: "dps-input", type: "password", placeholder: editing ? "留空表示不修改" : "个人访问令牌", value: values.token, onChange: bind("token") })),
+          h(YxField, { label: "备注" },
+            h("textarea", { className: "dps-textarea yx-textarea", placeholder: "用途或备注", value: values.remark, onChange: bind("remark") }))
+        );
+      }
+      // 账号表单页脚（React）：保存期间禁用按钮；失败由调用方回调 reject，此处 toast 并恢复可点。
+      function YxAccountFormActions({ onSave, onCancel }) {
+        const [busy, setBusy] = React.useState(false);
+        const save = function () {
+          if (busy) return;
+          setBusy(true);
+          Promise.resolve().then(onSave)
+            .catch(function (error) { yxToast((error && error.message) || String(error), true); })
+            .finally(function () { setBusy(false); });
+        };
+        return h(React.Fragment, null,
+          h(YxButton, { text: "取消", onClick: onCancel }),
+          h(YxButton, { text: "保存", cls: "primary", disabled: busy, onClick: save })
+        );
+      }
       function openAccountForm(account) {
-        var dialog = yxModal(account ? "编辑云效账号" : "新增云效账号");
-        var form = yxNode("div", "yx-form");
-        var nameInput = yxInput("text", "例如：研发账号", account && account.name || "");
-        var orgInput = yxInput("text", "云效组织 ID", account && account.organizationId || "");
-        var tokenInput = yxInput("password", account ? "留空表示不修改" : "个人访问令牌");
-        var remarkInput = yxInput("textarea", "用途或备注", account && account.remark || "");
-        form.append(yxField("账号名称 *", nameInput), yxField("组织 ID *", orgInput), yxField(account ? "个人访问令牌（留空不修改）" : "个人访问令牌 *", tokenInput), yxField("备注", remarkInput));
-        dialog.body.append(form);
-        dialog.foot.append(yxButton("取消", "", dialog.close), yxButton("保存", "primary", function (event) {
-          var submit = event.currentTarget;
-          submit.disabled = true;
-          yxRpc("account.save", {
-            id: account && account.id || "",
-            name: nameInput.value,
-            organizationId: orgInput.value,
-            token: tokenInput.value,
-            remark: remarkInput.value
+        const editing = Boolean(account);
+        const dialog = yxModal(account ? "编辑云效账号" : "新增云效账号");
+        const model = { values: { name: (account && account.name) || "", organizationId: (account && account.organizationId) || "", token: "", remark: (account && account.remark) || "" } };
+        const save = function () {
+          return yxRpc("account.save", {
+            id: (account && account.id) || "",
+            name: model.values.name,
+            organizationId: model.values.organizationId,
+            token: model.values.token,
+            remark: model.values.remark
           }).then(function () {
             dialog.close();
             state.projects = [];
             return loadState();
           }).then(function () { return notifier ? notifier.refresh() : null; })
-            .then(function () { notificationAssigneesScope = ""; render(); yxToast("账号已保存"); })
-            .catch(function (error) { yxToast(error.message, true); })
-            .finally(function () { submit.disabled = false; });
-        }));
+            .then(function () { notificationAssigneesScope = ""; render(); yxToast("账号已保存"); });
+        };
+        dialog.renderBody(h(YxAccountFormBody, { model: model, editing: editing }));
+        dialog.renderFoot(h(YxAccountFormActions, { onSave: save, onCancel: dialog.close }));
+        return dialog;
       }
 
       function chooseAccount(id) {
@@ -10986,94 +11016,106 @@ window.__ModuleLoader__.load({
         }));
       }
 
+      // 代码库详情：页签 state 切换，合并请求 / 分支各自组件挂载时拉取（切换即重挂重新读取）。
+      function YxRepoDetailBody({ repo, dialog }) {
+        const [tab, setTab] = React.useState("mr");
+        const tabs = [["mr", "合并请求"], ["branches", "分支"]];
+        return h(React.Fragment, null,
+          h("div", { className: "dps-st-tabs" }, tabs.map(function (item) {
+            return h("button", {
+              key: item[0], type: "button", "data-tab": item[0],
+              className: "dps-st-tab" + (tab === item[0] ? " active" : ""),
+              onClick: function () { setTab(item[0]); }
+            }, trText(item[1]));
+          })),
+          h("div", null, tab === "branches"
+            ? h(YxRepoBranches, { key: "branches", repo: repo })
+            : h(YxRepoMrs, { key: "mr", repo: repo, dialog: dialog }))
+        );
+      }
+      function YxRepoBranches({ repo }) {
+        const [result, setResult] = React.useState(null);
+        const [error, setError] = React.useState("");
+        React.useEffect(function () {
+          let alive = true;
+          yxRpc("code.branches.list", rpcArgs({ repositoryId: repo.path || repo.id })).then(function (value) {
+            if (alive) setResult(value || {});
+          }).catch(function (err) {
+            if (alive) setError((err && err.message) || String(err));
+          });
+          return function () { alive = false; };
+        }, [repo]);
+        if (error) return h(YxEmpty, { title: "分支读取失败", detail: error });
+        if (!result) return h(YxEmpty, { title: "正在读取分支", detail: "" });
+        const branches = (result.items || []).slice(0, 100);
+        return h(React.Fragment, null,
+          result.warning ? h("div", { className: "dps-callout" }, trText(result.warning)) : null,
+          branches.length ? h("div", { className: "yx-record-list" }, branches.map(function (name, index) {
+            return h("article", { key: index, className: "yx-record" },
+              h("div", { className: "yx-record-head" },
+                h("strong", null, trText(name)),
+                name === repo.defaultBranch ? h("span", { className: "dps-badge ok" }, trText("默认")) : null
+              )
+            );
+          })) : h(YxEmpty, { title: "暂无分支", detail: "" })
+        );
+      }
+      function YxRepoMrs({ repo, dialog }) {
+        const [result, setResult] = React.useState(null);
+        const [error, setError] = React.useState("");
+        React.useEffect(function () {
+          let alive = true;
+          yxRpc("code.mrs.list", rpcArgs({ repositoryId: repo.path || repo.id, state: "opened" })).then(function (value) {
+            if (alive) setResult(value || {});
+          }).catch(function (err) {
+            if (alive) setError(((err && err.message) || String(err)) + "。当前组织的 Codeup 接口可能未开放该能力。");
+          });
+          return function () { alive = false; };
+        }, [repo]);
+        if (error) return h(YxEmpty, { title: "合并请求读取失败", detail: error });
+        if (!result) return h(YxEmpty, { title: "正在读取合并请求", detail: "" });
+        const items = result.items || [];
+        return h(React.Fragment, null,
+          result.stale ? h("div", { className: "dps-callout warn" }, trText("合并请求读取失败，展示 " + formatDate(result.cachedAt) + " 的缓存。")) : null,
+          items.length ? h("div", { className: "yx-record-list" }, items.map(function (mr, index) {
+            return h("article", { key: index, className: "yx-record" },
+              h("div", { className: "yx-record-head" },
+                h("strong", null, trText("!" + mr.id + " " + mr.title)),
+                h("span", { className: "dps-badge" + (mr.state === "opened" ? " run" : "") }, trText(mr.state || "-"))
+              ),
+              h("div", { className: "yx-record-meta" },
+                h("span", null, trText((mr.sourceBranch || "?") + " → " + (mr.targetBranch || "?"))),
+                mr.authorName ? h("span", null, trText(mr.authorName)) : null
+              ),
+              h("div", { className: "yx-record-foot" },
+                h("span", { className: "dps-muted" }, trText(formatDate(mr.createdAt || mr.updatedAt))),
+                h("div", { className: "yx-actions" },
+                  h(YxButton, { text: "在云效中打开", cls: "yx-btn-sm", onClick: function () { yxToast("请在云效代码库页面处理该合并请求"); } }),
+                  mr.state === "opened" ? h(YxButton, {
+                    text: "合入 " + (mr.targetBranch || ""), cls: "yx-btn-sm primary",
+                    onClick: function () {
+                      yxConfirm("确认将 \"" + mr.title + "\" 合入 " + (mr.targetBranch || "目标分支") + "？", function () {
+                        setBusy(dialog.body, true);
+                        return yxRpc("code.mr.merge", rpcArgs({ repositoryId: repo.path || repo.id, mergeRequestId: mr.id })).then(function () {
+                          yxToast("合并请求 !" + mr.id + " 已合入");
+                          dialog.close();
+                        }).catch(function (mergeError) {
+                          throw new Error(mergeError.message + "。可到云效页面手动合入。");
+                        }).finally(function () { setBusy(dialog.body, false); });
+                      }, { title: "合入合并请求", danger: true, okLabel: "合入" });
+                    }
+                  }) : null
+                )
+              )
+            );
+          })) : h(YxEmpty, { title: "没有进行中的合并请求", detail: "" })
+        );
+      }
       function openRepoDetail(repo) {
-        var dialog = yxModal("代码库：" + (repo.name || repo.path), true);
-        var tabs = yxNode("div", "dps-st-tabs");
-        var body = yxNode("div");
-        var current = "mr";
-        function renderTab(name) {
-          current = name;
-          Array.from(tabs.children).forEach(function (buttonEl) { buttonEl.classList.toggle("active", buttonEl.dataset.tab === name); });
-          body.textContent = "";
-          if (name === "branches") renderRepoBranches(dialog, repo, body);
-          else renderRepoMrs(dialog, repo, body);
-        }
-        var mrTab = yxNode("button", "dps-st-tab active", "合并请求"); mrTab.type = "button"; mrTab.dataset.tab = "mr";
-        var brTab = yxNode("button", "dps-st-tab", "分支"); brTab.type = "button"; brTab.dataset.tab = "branches";
-        mrTab.addEventListener("click", function () { renderTab("mr"); });
-        brTab.addEventListener("click", function () { renderTab("branches"); });
-        tabs.append(mrTab, brTab);
-        dialog.body.append(tabs, body);
-        renderTab("mr");
-        dialog.foot.textContent = "";
-        dialog.foot.append(yxButton("关闭", "", dialog.close));
-      }
-
-      function renderRepoBranches(dialog, repo, body) {
-        body.textContent = "";
-        body.append(empty("正在读取分支", ""));
-        yxRpc("code.branches.list", rpcArgs({ repositoryId: repo.path || repo.id })).then(function (result) {
-          body.textContent = "";
-          if (result.warning) body.append(yxNode("div", "yx-note", result.warning));
-          var branches = result.items || [];
-          if (!branches.length) { body.append(empty("暂无分支", "")); return; }
-          var list = yxNode("div", "yx-record-list");
-          branches.slice(0, 100).forEach(function (name) {
-            var row = yxNode("article", "yx-record");
-            var head = yxNode("div", "yx-record-head");
-            head.append(yxNode("strong", "", name));
-            if (name === repo.defaultBranch) head.append(yxNode("span", "yx-badge ok", "默认"));
-            row.append(head);
-            list.append(row);
-          });
-          body.append(list);
-        }).catch(function (error) {
-          body.textContent = "";
-          body.append(empty("分支读取失败", error.message));
-        });
-      }
-
-      function renderRepoMrs(dialog, repo, body) {
-        body.textContent = "";
-        body.append(empty("正在读取合并请求", ""));
-        yxRpc("code.mrs.list", rpcArgs({ repositoryId: repo.path || repo.id, state: "opened" })).then(function (result) {
-          body.textContent = "";
-          if (result.stale) body.append(yxNode("div", "yx-stale", "合并请求读取失败，展示 " + formatDate(result.cachedAt) + " 的缓存。"));
-          var items = result.items || [];
-          if (!items.length) { body.append(empty("没有进行中的合并请求", "")); return; }
-          var list = yxNode("div", "yx-record-list");
-          items.forEach(function (mr) {
-            var row = yxNode("article", "yx-record");
-            var head = yxNode("div", "yx-record-head");
-            head.append(yxNode("strong", "", "!" + mr.id + " " + mr.title), yxNode("span", "yx-badge " + (mr.state === "opened" ? "run" : ""), mr.state || "-"));
-            var meta = yxNode("div", "yx-record-meta");
-            meta.append(yxNode("span", "", (mr.sourceBranch || "?") + " → " + (mr.targetBranch || "?")));
-            if (mr.authorName) meta.append(yxNode("span", "", mr.authorName));
-            var foot = yxNode("div", "yx-record-foot");
-            var actions = yxNode("div", "yx-actions");
-            actions.append(yxButton("在云效中打开", "yx-btn-sm", function () { yxToast("请在云效代码库页面处理该合并请求"); }));
-            if (mr.state === "opened") {
-              actions.append(yxButton("合入 " + (mr.targetBranch || ""), "yx-btn-sm primary", function () {
-                yxConfirm("确认将 \"" + mr.title + "\" 合入 " + (mr.targetBranch || "目标分支") + "？", function () {
-                  setBusy(dialog.body, true);
-                  return yxRpc("code.mr.merge", rpcArgs({ repositoryId: repo.path || repo.id, mergeRequestId: mr.id })).then(function () {
-                    yxToast("合并请求 !" + mr.id + " 已合入");
-                    dialog.close();
-                  }).catch(function (error) {
-                    throw new Error(error.message + "。可到云效页面手动合入。");
-                  }).finally(function () { setBusy(dialog.body, false); });
-                }, { title: "合入合并请求", danger: true, okLabel: "合入" });
-              }));
-            }
-            foot.append(yxNode("span", "yx-muted", formatDate(mr.createdAt || mr.updatedAt)), actions);
-            row.append(head, meta, foot);
-            list.append(row);
-          });
-          body.append(list);
-        }).catch(function (error) {
-          body.textContent = "";
-          body.append(empty("合并请求读取失败", error.message + "。当前组织的 Codeup 接口可能未开放该能力。"));
-        });
+        const dialog = yxModal("代码库：" + (repo.name || repo.path), true);
+        dialog.renderBody(h(YxRepoDetailBody, { repo: repo, dialog: dialog }));
+        dialog.renderFoot(h(YxButton, { text: "关闭", onClick: dialog.close }));
+        return dialog;
       }
 
       // —— 测试管理 / 制品仓库 ————————————————————————————————————————————
@@ -11836,33 +11878,43 @@ window.__ModuleLoader__.load({
         return Math.min(max, Math.max(min, parsed));
       }
 
-      function testPolicyMatches(policyLike) {
-        var dialog = yxModal("试运行匹配", true);
-        dialog.body.append(empty("正在匹配", "读取最近缺陷并按规则匹配（不创建运行）"));
-        yxRpc("policies.test", { policy: policyLike }).then(function (result) {
-          dialog.body.textContent = "";
-          dialog.body.append(yxNode("div", "yx-note", "最近 " + result.total + " 条缺陷，命中 " + result.matched + " 条。命中缺陷将按「" + (POLICY_MODE_META[policyLike.mode] || {}).label + "」处理。"));
-          if (!result.items.length) { dialog.body.append(empty("没有可匹配的缺陷", "触发状态下暂无缺陷")); return; }
-          var list = yxNode("div", "yx-record-list");
-          result.items.forEach(function (item) {
-            var row = yxNode("article", "yx-record");
-            var head = yxNode("div", "yx-record-head");
-            head.append(
-              yxNode("span", "yx-badge " + (item.matched ? "ok" : ""), item.matched ? "命中" : "不命中"),
-              yxNode("strong", "", (item.serialNumber || item.id) + " " + item.subject)
-            );
-            var meta = yxNode("div", "yx-record-meta");
-            meta.append(yxNode("span", "", item.reason));
-            meta.append(yxNode("span", "", [item.statusName, item.priority, item.assignedToName].filter(Boolean).join(" · ")));
-            row.append(head, meta);
-            list.append(row);
+      // 试运行匹配正文（React）：policies.test 的读取中 / 失败 / 结果三态。
+      function YxPolicyTestBody({ policyLike }) {
+        const [result, setResult] = React.useState(null);
+        const [error, setError] = React.useState("");
+        React.useEffect(function () {
+          let alive = true;
+          yxRpc("policies.test", { policy: policyLike }).then(function (value) {
+            if (alive) setResult(value || {});
+          }).catch(function (err) {
+            if (alive) setError((err && err.message) || String(err));
           });
-          dialog.body.append(list);
-        }).catch(function (error) {
-          dialog.body.textContent = "";
-          dialog.body.append(empty("试运行失败", error.message));
-        });
-        dialog.foot.append(yxButton("关闭", "", dialog.close));
+          return function () { alive = false; };
+        }, [policyLike]);
+        if (error) return h(YxEmpty, { title: "试运行失败", detail: error });
+        if (!result) return h(YxEmpty, { title: "正在匹配", detail: "读取最近缺陷并按规则匹配（不创建运行）" });
+        const items = result.items || [];
+        return h(React.Fragment, null,
+          h("div", { className: "dps-callout" }, trText("最近 " + result.total + " 条缺陷，命中 " + result.matched + " 条。命中缺陷将按「" + (POLICY_MODE_META[policyLike.mode] || {}).label + "」处理。")),
+          items.length ? h("div", { className: "yx-record-list" }, items.map(function (item, index) {
+            return h("article", { key: index, className: "yx-record" },
+              h("div", { className: "yx-record-head" },
+                h("span", { className: "dps-badge" + (item.matched ? " ok" : "") }, trText(item.matched ? "命中" : "不命中")),
+                h("strong", null, trText((item.serialNumber || item.id) + " " + item.subject))
+              ),
+              h("div", { className: "yx-record-meta" },
+                h("span", null, trText(item.reason)),
+                h("span", null, trText([item.statusName, item.priority, item.assignedToName].filter(Boolean).join(" · ")))
+              )
+            );
+          })) : h(YxEmpty, { title: "没有可匹配的缺陷", detail: "触发状态下暂无缺陷" })
+        );
+      }
+      function testPolicyMatches(policyLike) {
+        const dialog = yxModal("试运行匹配", true);
+        dialog.renderBody(h(YxPolicyTestBody, { policyLike: policyLike }));
+        dialog.renderFoot(h(YxButton, { text: "关闭", onClick: dialog.close }));
+        return dialog;
       }
 
       // 云效「编排 · 运行记录」子页：React 卡片；运行详情弹窗与确认裁决仍走既有 openRunDetail/confirmRun。

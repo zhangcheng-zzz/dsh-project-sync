@@ -531,3 +531,17 @@ test("yunxiao confirm / pipeline / run / log dialogs render React bodies via ren
   assert.ok(!client.includes("function renderPipelineDetail("));
   assert.ok(!client.includes('dialog.body.append(empty("正在读取", item.name))'));
 });
+
+test("yunxiao account form, repo detail and policy test dialogs render React bodies", () => {
+  assert.ok(client.includes("function YxAccountFormBody({ model, editing })"));
+  assert.ok(client.includes("function YxAccountFormActions({ onSave, onCancel })"));
+  assert.ok(client.includes("function YxRepoDetailBody({ repo, dialog })"));
+  assert.ok(client.includes("function YxRepoBranches({ repo })"));
+  assert.ok(client.includes("function YxRepoMrs({ repo, dialog })"));
+  assert.ok(client.includes("function YxPolicyTestBody({ policyLike })"));
+  assert.ok(client.includes('dialog.renderBody(h(YxAccountFormBody, { model: model, editing: editing }));'));
+  assert.ok(client.includes('dialog.renderBody(h(YxRepoDetailBody, { repo: repo, dialog: dialog }));'));
+  assert.ok(client.includes('dialog.renderBody(h(YxPolicyTestBody, { policyLike: policyLike }));'));
+  assert.ok(!client.includes("function renderRepoBranches("));
+  assert.ok(!client.includes("function renderRepoMrs("));
+});
