@@ -1283,6 +1283,8 @@ window.__ModuleLoader__.load({
         let yxOverlayRoot = null;
         let popMenuHostEl = null;
         let popMenuRoot = null;
+        let drawerHostEl = null;
+        let drawerRoot = null;
         let drawerReturnFocus = null;
 
       // 记忆上次打开的项目/页签（刷新或重开工作台回到原处）
@@ -1513,57 +1515,84 @@ window.__ModuleLoader__.load({
         return b;
       }
 
+      // 抽屉 / 对话框外壳：React 渲染（DrawerHost）；内容仍由调用方 buildContent(body) 命令式填充，
+      // 便于先把外壳的生命周期/焦点/键盘行为交给 React，再逐步迁移各个对话框内容。
+      let drawerModel = { open: false, seq: 0, build: null, wide: false, side: false, restore: null };
+      let drawerSeq = 0;
+      const drawerListeners = new Set();
+      function setDrawerModel(patch) {
+        drawerModel = { ...drawerModel, ...patch };
+        for (const listener of [...drawerListeners]) listener();
+      }
+      function subscribeDrawer(listener) {
+        drawerListeners.add(listener);
+        return () => { drawerListeners.delete(listener); };
+      }
+      function getDrawerModel() { return drawerModel; }
+
       // opts.side：右侧详情面板（不遮挡列表，遮罩不拦截点击）；其余弹窗保持居中
       function openDrawer(buildContent, wide, restore, opts) {
         closePopMenu();
         const side = Boolean(opts && opts.side);
-        drawer.classList.toggle("side", side);
         const active = document.activeElement;
-        if (active && active !== document.body && !drawer.contains(active)) drawerReturnFocus = active;
-        drawer.textContent = "";
-        const dialog = el("div", "dps-dialog" + (wide ? " wide" : ""));
-        dialog.tabIndex = -1;
-        dialog.setAttribute("role", "dialog");
-        if (!side) dialog.setAttribute("aria-modal", "true");
-        const body = el("div", "dps-dialog-body");
-        buildContent(body);
-        // 底部操作栏移出滚动区，固定在弹窗 / 面板底部（与右上角关闭按钮同理，不随内容滚走）
-        const foot = body.querySelector(":scope > .dps-dialog-foot");
-        const heading = body.querySelector("h3");
-        if (heading) {
-          heading.id = "dps-dialog-title";
-          dialog.setAttribute("aria-labelledby", "dps-dialog-title");
-        } else {
-          dialog.setAttribute("aria-label", "对话框");
-        }
-        if (body.classList.contains("wide")) dialog.classList.add("wide");
-        const close = el("button", "dps-close dps-dialog-close", "×");
-        close.type = "button";
-        close.title = "关闭";
-        close.setAttribute("aria-label", "关闭");
-        close.addEventListener("click", closeDrawer);
-        dialog.append(close, body);
-        if (foot) dialog.append(foot);
-        drawer.append(dialog);
-        drawer.classList.remove("dps-hidden");
-        if (restore && Number.isFinite(restore.scrollTop)) body.scrollTop = restore.scrollTop;
-        if (restore && restore.focus) {
-          const { kind, key } = restore.focus;
-          const pressed = kind === "choice" ? '[aria-pressed="true"]' : "";
-          const target = dialog.querySelector(`[data-ask-kind="${kind}"][data-ask-key="${key}"]${pressed}`);
-          if (target) target.focus({ preventScroll: true });
-        }
-        if (!dialog.contains(document.activeElement)) (heading || dialog).focus({ preventScroll: true });
-        return dialog;
+        if (active && active !== document.body && !(drawer && drawer.contains(active))) drawerReturnFocus = active;
+        setDrawerModel({ open: true, seq: ++drawerSeq, build: buildContent, wide: Boolean(wide), side, restore: restore || null });
       }
       function closeDrawer() {
-        drawer.textContent = "";
-        drawer.classList.add("dps-hidden");
-        drawer.classList.remove("side");
+        if (drawerModel.open) setDrawerModel({ open: false, seq: ++drawerSeq, build: null, restore: null, side: false });
         state.panelTaskId = null;
         const back = drawerReturnFocus;
         drawerReturnFocus = null;
         if (back && back.isConnected && typeof back.focus === "function") back.focus({ preventScroll: true });
+      }
+      function DrawerView({ model }) {
+        const dialogRef = React.useRef(null);
+        const bodyRef = React.useRef(null);
+        const footHostRef = React.useRef(null);
+        React.useLayoutEffect(() => {
+          const dialog = dialogRef.current;
+          const body = bodyRef.current;
+          if (!dialog || !body) return;
+          body.textContent = "";
+          if (typeof model.build === "function") model.build(body);
+          // 底部操作栏移出滚动区，固定在弹窗 / 面板底部（与右上角关闭按钮同理，不随内容滚走）
+          const foot = body.querySelector(":scope > .dps-dialog-foot");
+          if (foot && footHostRef.current) footHostRef.current.append(foot);
+          const heading = body.querySelector("h3");
+          if (heading) {
+            heading.id = "dps-dialog-title";
+            dialog.setAttribute("aria-labelledby", "dps-dialog-title");
+          } else {
+            dialog.setAttribute("aria-label", "对话框");
+          }
+          if (body.classList.contains("wide")) dialog.classList.add("wide");
+          if (model.restore && Number.isFinite(model.restore.scrollTop)) body.scrollTop = model.restore.scrollTop;
+          if (model.restore && model.restore.focus) {
+            const { kind, key } = model.restore.focus;
+            const pressed = kind === "choice" ? '[aria-pressed="true"]' : "";
+            const target = dialog.querySelector(`[data-ask-kind="${kind}"][data-ask-key="${key}"]${pressed}`);
+            if (target) target.focus({ preventScroll: true });
+          }
+          if (!dialog.contains(document.activeElement)) (heading || dialog).focus({ preventScroll: true });
+        }, [model.seq]);
+        return h("div", {
+          className: "dps-dialog" + (model.wide ? " wide" : ""),
+          ref: dialogRef,
+          tabIndex: -1,
+          role: "dialog",
+          "aria-modal": model.side ? undefined : "true"
+        },
+          h("button", { type: "button", className: "dps-close dps-dialog-close", title: "关闭", "aria-label": "关闭", onClick: closeDrawer }, "×"),
+          h("div", { className: "dps-dialog-body", ref: bodyRef }),
+          h("div", { ref: footHostRef, style: { display: "contents" } })
+        );
+      }
+      function DrawerHost() {
+        const model = React.useSyncExternalStore(subscribeDrawer, getDrawerModel, getDrawerModel);
+        return h("div", {
+          className: "dps-drawer" + (model.side ? " side" : "") + (model.open ? "" : " dps-hidden"),
+          ref: (node) => { drawer = node; }
+        }, model.open ? h(DrawerView, { key: model.seq, model }) : null);
       }
       function confirmModal(title, message, onConfirm, danger, okLabel) {
         openDrawer((d) => {
@@ -5534,13 +5563,14 @@ window.__ModuleLoader__.load({
         shellEl = el("div", "dps-shell");
         headEl = el("div", "dps-side-slot");
         mainEl = el("div", "dps-body");
-        drawer = el("div", "dps-drawer dps-hidden");
+        drawerHostEl = el("div", "dps-drawer-host");
+        drawerHostEl.style.display = "contents";
         if (React && ReactDomClient && typeof ReactDomClient.createRoot === "function") {
           // toast 交给独立的 React root 渲染；容器 display:contents 保持 .dps-shell 的网格布局不变。
           toastHostEl = el("div", "dps-toast-host");
           toastHostEl.style.display = "contents";
           toastWrap = null;
-          shellEl.append(headEl, mainEl, drawer, toastHostEl);
+          shellEl.append(headEl, mainEl, drawerHostEl, toastHostEl);
           root.append(shellEl, overlayLayerEl);
           toastRoot = ReactDomClient.createRoot(toastHostEl);
           toastRoot.render(h(ToastHost));
@@ -5548,7 +5578,7 @@ window.__ModuleLoader__.load({
           toastWrap = el("div", "dps-toast-wrap");
           toastWrap.setAttribute("role", "status");
           toastWrap.setAttribute("aria-live", "polite");
-          shellEl.append(headEl, mainEl, drawer, toastWrap);
+          shellEl.append(headEl, mainEl, drawerHostEl, toastWrap);
           root.append(shellEl, overlayLayerEl);
         }
         if (React && ReactDomClient && typeof ReactDomClient.createRoot === "function") {
@@ -5566,6 +5596,11 @@ window.__ModuleLoader__.load({
           root.append(popMenuHostEl);
           popMenuRoot = ReactDomClient.createRoot(popMenuHostEl);
           popMenuRoot.render(h(PopMenuHost));
+        }
+        if (React && ReactDomClient && typeof ReactDomClient.createRoot === "function") {
+          // 抽屉外壳交给 React root 渲染（内容仍由各调用方的 buildContent 填充 body）。
+          drawerRoot = ReactDomClient.createRoot(drawerHostEl);
+          drawerRoot.render(h(DrawerHost));
         }
         const onDocClick = () => closePopMenu();
         const onDocKey = (e) => {
@@ -5645,6 +5680,11 @@ window.__ModuleLoader__.load({
         if (popMenuRoot) { try { popMenuRoot.unmount(); } catch { /* 已卸载 */ } popMenuRoot = null; }
         popMenuHostEl = null;
         if (popMenuState.open) setPopMenu({ open: false, anchor: null, items: [] });
+        if (drawerRoot) { try { drawerRoot.unmount(); } catch { /* 已卸载 */ } drawerRoot = null; }
+        drawerHostEl = null;
+        drawer = null;
+        if (drawerModel.open) setDrawerModel({ open: false, seq: ++drawerSeq, build: null, restore: null });
+        drawerReturnFocus = null;
       }
 
       const api = { mount, dispose, rerender: renderAll };

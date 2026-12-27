@@ -75,3 +75,13 @@ test("pop menu renders through its React host with an imperative store", () => {
   assert.ok(!client.includes("popMenuEl.classList"));
   assert.ok(!client.includes("popMenuEl.append"));
 });
+
+test("drawer shell renders through its React host while callers keep building body DOM", () => {
+  assert.ok(client.includes("function DrawerHost()"));
+  assert.ok(client.includes("function DrawerView("));
+  assert.ok(client.includes("ReactDomClient.createRoot(drawerHostEl)"));
+  assert.ok(client.includes("model.build(body)"));
+  assert.ok(!client.includes("drawer.textContent = \"\""));
+  assert.ok(!client.includes("drawer.append(dialog)"));
+  assert.ok(!client.includes("drawer.classList.toggle(\"side\""));
+});
