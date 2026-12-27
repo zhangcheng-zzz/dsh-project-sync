@@ -4032,177 +4032,188 @@ window.__ModuleLoader__.load({
       }
 
       // 最新结果卡：结论一句话 + 要点 +（有需要时）选项按钮 / 补充输入框；旧纯文本 handoff 折叠展示
-      function renderTaskResultCard(task, latest) {
+      function ResultRawText({ raw }) {
+        const [open, setOpen] = React.useState(false);
+        if (raw.length <= 500) return h("div", { className: "dps-result-raw" }, raw);
+        return h(React.Fragment, null,
+          h("div", { className: "dps-result-raw" }, open ? raw : raw.slice(0, 500) + "…"),
+          h("button", { type: "button", className: "dps-result-more", onClick: () => setOpen((value) => !value) }, open ? "收起" : "展开全文")
+        );
+      }
+      function ResultChoiceItem({ task, latest, choice }) {
+        const current = taskReplyFor(task, "choice", choice.key);
+        const draftKey = answerDraftKey(task, latest.at, choice.key);
+        const multiple = Boolean(choice.multiple);
+        const options = choice.options || [];
+        const savedDraft = taskChoiceDrafts.get(draftKey);
+        const [picked, setPicked] = React.useState(() => {
+          if (!multiple) return new Set();
+          const initial = new Set(Array.isArray(savedDraft) ? savedDraft : replySelectedAnswers(current, true));
+          const valid = new Set(options);
+          for (const value of [...initial]) if (!valid.has(value)) initial.delete(value);
+          return initial;
+        });
+        const [busy, setBusy] = React.useState(false);
+        const buttonRefs = React.useRef({});
+        const submitRef = React.useRef(null);
+        if (!multiple) {
+          const click = (opt) => {
+            if (busy) return;
+            if (current && current.answer === opt) return;
+            setBusy(true);
+            const controls = Object.values(buttonRefs.current).filter(Boolean);
+            submitTaskAnswer(task, choice, "choice", opt, controls).finally(() => setBusy(false));
+          };
+          return h("div", { className: "dps-ask-item" },
+            h("div", { className: "dps-ask-q" }, choice.question),
+            h("div", { className: "dps-ask-options" }, options.map((opt, index) => {
+              const selected = Boolean(current && current.answer === opt);
+              return h("button", {
+                key: index,
+                ref: (node) => { buttonRefs.current[index] = node; },
+                type: "button", disabled: busy,
+                className: "dps-ask-opt" + (selected ? " selected" : ""),
+                "data-ask-kind": "choice", "data-ask-key": choice.key,
+                "aria-pressed": selected ? "true" : "false",
+                onClick: () => click(opt)
+              }, h("span", null, selected ? "●" : "○"), h("span", null, opt));
+            })),
+            current ? h("div", { className: "dps-ask-hint" }, "已选择：" + current.answer) : null
+          );
+        }
+        const toggle = (opt) => {
+          if (busy) return;
+          const next = new Set(picked);
+          if (next.has(opt)) next.delete(opt); else next.add(opt);
+          setPicked(next);
+          if (next.size) taskChoiceDrafts.set(draftKey, [...next]); else taskChoiceDrafts.delete(draftKey);
+        };
+        const chosenNow = options.filter((opt) => picked.has(opt));
+        const submit = () => {
+          if (busy) return;
+          const chosen = options.filter((opt) => picked.has(opt));
+          if (!chosen.length) { toast("请至少选择一项", true); return; }
+          setBusy(true);
+          const controls = [...options.map((_, i) => buttonRefs.current[i]).filter(Boolean), submitRef.current].filter(Boolean);
+          submitTaskAnswer(task, choice, "choice", chosen.join("、"), controls, chosen).finally(() => setBusy(false));
+        };
+        return h("div", { className: "dps-ask-item" },
+          h("div", { className: "dps-ask-q" }, choice.question),
+          h("div", { className: "dps-ask-options" }, options.map((opt, index) => {
+            const on = picked.has(opt);
+            return h("button", {
+              key: index,
+              ref: (node) => { buttonRefs.current[index] = node; },
+              type: "button", disabled: busy,
+              className: "dps-ask-opt" + (on ? " selected" : ""),
+              "data-option": opt, "data-ask-kind": "choice", "data-ask-key": choice.key,
+              "aria-pressed": on ? "true" : "false",
+              onClick: () => toggle(opt)
+            }, h("span", null, on ? "☑" : "☐"), h("span", null, opt));
+          })),
+          h("div", { className: "dps-ask-foot" },
+            h("button", {
+              ref: submitRef, type: "button", disabled: busy || chosenNow.length === 0,
+              className: "dps-btn primary dps-btn-sm",
+              "data-ask-kind": "choice", "data-ask-key": choice.key, "data-ask-action": "submit",
+              onClick: submit
+            }, h("span", null, current ? "更新" : "提交")),
+            current ? h("span", { className: "dps-ask-hint" }, "已选择：" + current.answer) : null
+          )
+        );
+      }
+      function ResultRequestItem({ task, latest, req }) {
+        const current = taskReplyFor(task, "input", req.key);
+        const draftKey = answerDraftKey(task, latest.at, req.key);
+        const savedDraft = taskAnswerDrafts.get(draftKey);
+        const [value, setValue] = React.useState(savedDraft !== undefined ? savedDraft : (current ? current.answer : ""));
+        const [busy, setBusy] = React.useState(false);
+        const textareaRef = React.useRef(null);
+        const submitRef = React.useRef(null);
+        const submit = () => {
+          if (busy) return;
+          const val = value.trim();
+          if (!val) { toast("请先填写内容", true); return; }
+          setBusy(true);
+          submitTaskAnswer(task, req, "input", val, [textareaRef.current, submitRef.current].filter(Boolean)).finally(() => setBusy(false));
+        };
+        const textarea = h("textarea", {
+          ref: textareaRef, className: "dps-textarea dps-ask-input", maxLength: 12000,
+          placeholder: "粘贴查询结果 / 日志，或填写你的补充…", value,
+          "data-ask-kind": "input", "data-ask-key": req.key, "aria-label": "回答：" + req.label,
+          onChange: (event) => { setValue(event.target.value); taskAnswerDrafts.set(draftKey, event.target.value); }
+        });
+        const submitButton = h("button", {
+          ref: submitRef, type: "button", disabled: busy,
+          className: "dps-btn primary dps-btn-sm", onClick: submit
+        }, h("span", null, current ? "更新" : "提交"));
+        return h("div", { className: "dps-ask-item" },
+          h("div", { className: "dps-ask-q" }, req.label),
+          current
+            ? h(React.Fragment, null,
+              h("div", { className: "dps-ask-answer" }, current.answer),
+              h("details", { className: "dps-details dps-ask-edit" },
+                h("summary", null, "修改回答"),
+                textarea,
+                h("div", { className: "dps-ask-foot", style: { marginTop: "6px" } }, submitButton)
+              )
+            )
+            : h(React.Fragment, null, textarea, h("div", { className: "dps-ask-foot" }, submitButton))
+        );
+      }
+      function TaskResultCard({ task, latest }) {
         const result = task.result || {};
         const pending = taskResultPending(task);
         const replies = taskResultReplies(task);
         const allSent = replies.length > 0 && replies.every((r) => Boolean(r.sentAt));
-        const active = task.status !== "done" && task.status !== "cancelled"; // 已完成 / 已取消只回看结果，不再提示处理历史待答项
-        const card = el("div", "dps-result-card");
-        const head = el("div", "dps-result-head");
-        head.append(el("b", "", "最新结果"), el("span", "", fmtTime(latest.at) + (latest.device ? " · " + latest.device : "")));
-        if (result.formatted) {
-          const stateEl = el("span", "dps-result-state");
-          if (result.state === "done") stateEl.append(badge("完成", "st-done"));
-          else if (result.state === "blocked") stateEl.append(badge("阻塞", "blocked"));
-          else if (result.state === "needs_input" && active) stateEl.append(pending.allAnswered ? badge(allSent ? "已发送" : "已回答", "st-done") : badge("待你处理", "st-review"));
-          if (stateEl.childNodes.length) head.append(stateEl);
-        }
-        card.append(head);
-        const body = el("div", "dps-result-body");
-        let hasBody = false;
+        const active = task.status !== "done" && task.status !== "cancelled";
+        const stateBadge = result.formatted
+          ? (result.state === "done" ? ["完成", "st-done"]
+            : result.state === "blocked" ? ["阻塞", "blocked"]
+            : result.state === "needs_input" && active
+              ? (pending.allAnswered ? [allSent ? "已发送" : "已回答", "st-done"] : ["待你处理", "st-review"])
+              : null)
+          : null;
+        const body = [];
         if (!result.formatted) {
-          const raw = String(latest.content || "").trim();
-          const rawEl = el("div", "dps-result-raw", raw.length > 500 ? raw.slice(0, 500) + "…" : raw);
-          body.append(rawEl);
-          if (raw.length > 500) {
-            const more = el("button", "dps-result-more", "展开全文");
-            more.type = "button";
-            let open = false;
-            more.addEventListener("click", () => {
-              open = !open;
-              rawEl.textContent = open ? raw : raw.slice(0, 500) + "…";
-              more.textContent = open ? "收起" : "展开全文";
-            });
-            body.append(more);
-          }
-          hasBody = true;
+          body.push(h(ResultRawText, { key: "raw", raw: String(latest.content || "").trim() }));
         } else {
-          if (result.summary) { body.append(el("div", "dps-result-summary", result.summary)); hasBody = true; }
+          if (result.summary) body.push(h("div", { key: "summary", className: "dps-result-summary" }, result.summary));
           if ((result.points || []).length) {
-            const list = el("ul", "dps-result-points");
-            result.points.forEach((p) => list.append(el("li", "", p)));
-            body.append(list); hasBody = true;
+            body.push(h("ul", { key: "points", className: "dps-result-points" },
+              result.points.map((point, index) => h("li", { key: index }, point))));
           }
           if (active && pending.choices.length) {
-            const box = el("div", "dps-ask" + (pending.pendingChoices.length ? "" : " answered"));
-            box.append(el("div", "dps-ask-title", pending.pendingChoices.length ? `需要你选择（${pending.pendingChoices.length}）` : "你的选择"));
-            pending.choices.forEach((choice) => {
-              const item = el("div", "dps-ask-item");
-              item.append(el("div", "dps-ask-q", choice.question));
-              const current = taskReplyFor(task, "choice", choice.key);
-              const draftKey = answerDraftKey(task, latest.at, choice.key);
-              const opts = el("div", "dps-ask-options");
-              if (choice.multiple) {
-                // 多选：先勾选多项，再点「提交 / 更新」；未提交的勾选随草稿保留
-                const savedDraft = taskChoiceDrafts.get(draftKey);
-                const picked = new Set(Array.isArray(savedDraft) ? savedDraft : replySelectedAnswers(current, true));
-                const valid = new Set(choice.options || []);
-                [...picked].forEach((value) => { if (!valid.has(value)) picked.delete(value); });
-                const buttons = [];
-                const submitBtn = btn(current ? "更新" : "提交", "primary dps-btn-sm", () => {
-                  const chosen = (choice.options || []).filter((opt) => picked.has(opt));
-                  if (!chosen.length) { toast("请至少选择一项", true); return; }
-                  submitTaskAnswer(task, choice, "choice", chosen.join("、"), [...buttons, submitBtn], chosen);
-                });
-                submitBtn.dataset.askKind = "choice";
-                submitBtn.dataset.askKey = choice.key;
-                submitBtn.dataset.askAction = "submit";
-                submitBtn.disabled = picked.size === 0;
-                const refresh = () => {
-                  buttons.forEach((b) => {
-                    const on = picked.has(b.dataset.option);
-                    b.classList.toggle("selected", on);
-                    b.setAttribute("aria-pressed", on ? "true" : "false");
-                    const mark = b.querySelector("span");
-                    if (mark) mark.textContent = on ? "☑" : "☐";
-                  });
-                  const chosen = (choice.options || []).filter((opt) => picked.has(opt));
-                  submitBtn.disabled = chosen.length === 0;
-                  if (picked.size) taskChoiceDrafts.set(draftKey, [...picked]);
-                  else taskChoiceDrafts.delete(draftKey);
-                };
-                (choice.options || []).forEach((opt) => {
-                  const on = picked.has(opt);
-                  const b = el("button", "dps-ask-opt" + (on ? " selected" : ""));
-                  b.type = "button";
-                  b.dataset.option = opt;
-                  b.dataset.askKind = "choice";
-                  b.dataset.askKey = choice.key;
-                  b.setAttribute("aria-pressed", on ? "true" : "false");
-                  b.append(el("span", "", on ? "☑" : "☐"), el("span", "", opt));
-                  b.addEventListener("click", () => {
-                    if (b.disabled) return;
-                    if (picked.has(opt)) picked.delete(opt);
-                    else picked.add(opt);
-                    refresh();
-                  });
-                  buttons.push(b);
-                  opts.append(b);
-                });
-                item.append(opts);
-                const foot = el("div", "dps-ask-foot");
-                foot.append(submitBtn);
-                if (current) foot.append(el("span", "dps-ask-hint", "已选择：" + current.answer));
-                item.append(foot);
-                refresh();
-              } else {
-                const buttons = [];
-                (choice.options || []).forEach((opt) => {
-                  const selected = Boolean(current && current.answer === opt);
-                  const b = el("button", "dps-ask-opt" + (selected ? " selected" : ""));
-                  b.type = "button";
-                  b.dataset.askKind = "choice";
-                  b.dataset.askKey = choice.key;
-                  b.setAttribute("aria-pressed", selected ? "true" : "false");
-                  b.append(el("span", "", selected ? "●" : "○"), el("span", "", opt));
-                  b.addEventListener("click", () => {
-                    if (b.disabled || selected) return;
-                    submitTaskAnswer(task, choice, "choice", opt, buttons);
-                  });
-                  buttons.push(b);
-                  opts.append(b);
-                });
-                item.append(opts);
-                if (current) item.append(el("div", "dps-ask-hint", "已选择：" + current.answer));
-              }
-              box.append(item);
-            });
-            body.append(box); hasBody = true;
+            body.push(h("div", {
+              key: "choices",
+              className: "dps-ask" + (pending.pendingChoices.length ? "" : " answered")
+            },
+              h("div", { className: "dps-ask-title" },
+                pending.pendingChoices.length ? `需要你选择（${pending.pendingChoices.length}）` : "你的选择"),
+              pending.choices.map((choice, index) => h(ResultChoiceItem, { key: index, task, latest, choice }))
+            ));
           }
           if (active && pending.requests.length) {
-            const box = el("div", "dps-ask" + (pending.pendingRequests.length ? "" : " answered"));
-            box.append(el("div", "dps-ask-title", pending.pendingRequests.length ? `需要你提供（${pending.pendingRequests.length}）` : "你的补充"));
-            pending.requests.forEach((req) => {
-              const item = el("div", "dps-ask-item");
-              item.append(el("div", "dps-ask-q", req.label));
-              const current = taskReplyFor(task, "input", req.key);
-              const draftKey = answerDraftKey(task, latest.at, req.key);
-              const savedDraft = taskAnswerDrafts.get(draftKey);
-              const ta = textareaEl("粘贴查询结果 / 日志，或填写你的补充…", savedDraft !== undefined ? savedDraft : (current ? current.answer : ""));
-              ta.className = "dps-textarea dps-ask-input";
-              ta.maxLength = 12000;
-              ta.dataset.askKind = "input";
-              ta.dataset.askKey = req.key;
-              ta.setAttribute("aria-label", "回答：" + req.label);
-              ta.addEventListener("input", () => { taskAnswerDrafts.set(draftKey, ta.value); });
-              const submitBtn = btn(current ? "更新" : "提交", "primary dps-btn-sm", () => {
-                const val = ta.value.trim();
-                if (!val) { toast("请先填写内容", true); return; }
-                submitTaskAnswer(task, req, "input", val, [ta, submitBtn]);
-              });
-              if (current) {
-                item.append(el("div", "dps-ask-answer", current.answer));
-                const edit = el("details", "dps-details dps-ask-edit");
-                edit.append(el("summary", "", "修改回答"), ta);
-                const foot = el("div", "dps-ask-foot");
-                foot.style.marginTop = "6px";
-                foot.append(submitBtn);
-                edit.append(foot);
-                item.append(edit);
-              } else {
-                const foot = el("div", "dps-ask-foot");
-                foot.append(submitBtn);
-                item.append(ta, foot);
-              }
-              box.append(item);
-            });
-            body.append(box); hasBody = true;
+            body.push(h("div", {
+              key: "requests",
+              className: "dps-ask" + (pending.pendingRequests.length ? "" : " answered")
+            },
+              h("div", { className: "dps-ask-title" },
+                pending.pendingRequests.length ? `需要你提供（${pending.pendingRequests.length}）` : "你的补充"),
+              pending.requests.map((req, index) => h(ResultRequestItem, { key: index, task, latest, req }))
+            ));
           }
         }
-        if (!hasBody) return null;
-        card.append(body);
-        return card;
+        if (!body.length) return null;
+        return h("div", { className: "dps-result-card" },
+          h("div", { className: "dps-result-head" },
+            h("b", null, "最新结果"),
+            h("span", null, fmtTime(latest.at) + (latest.device ? " · " + latest.device : "")),
+            stateBadge ? h("span", { className: "dps-result-state" },
+              h("span", { className: "dps-badge " + stateBadge[1] }, stateBadge[0])) : null
+          ),
+          h("div", { className: "dps-result-body" }, ...body)
+        );
       }
 
       function openTaskDrawerV5(taskId, restore) {
@@ -4321,7 +4332,6 @@ window.__ModuleLoader__.load({
         const { task, kids, isParent, sum, parent, reviews, sessions, latest, banner, mainBtn, more } = props;
         const ownProgress = task.status === "done" ? 100 : Math.max(0, Math.min(100, Math.round(Number(task.progress) || 0)));
         const oldHandoffs = (task.handoffs || []).slice(0, -1).reverse();
-        const resultCard = latest ? renderTaskResultCard(task, latest) : null;
         const expandSubtasks = () => {
           closeDrawer();
           state.taskOpen.add(task.id);
@@ -4350,7 +4360,7 @@ window.__ModuleLoader__.load({
             h("div", { className: "dps-task-next-copy" }, banner.title)
           ));
         }
-        if (resultCard) out.push(h(DomChunk, { key: "result", node: resultCard }));
+        if (latest) out.push(h(TaskResultCard, { key: "result", task, latest }));
         if (task.detail) {
           if (latest) {
             out.push(h("details", { key: "detail", className: "dps-details" },
