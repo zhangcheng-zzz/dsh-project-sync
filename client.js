@@ -2419,6 +2419,13 @@ window.__ModuleLoader__.load({
           h("div", { ref: footHostRef, style: { display: "contents" } })
         );
       }
+      // 页面级的 React 根：renderAll 重建 mainEl 前统一 unmount。
+      const pageReactRoots = new Set();
+      function mountPageReact(container, element) {
+        const root = ReactDomClient.createRoot(container);
+        pageReactRoots.add(root);
+        root.render(element);
+      }
       function DrawerHost() {
         const model = React.useSyncExternalStore(subscribeDrawer, getDrawerModel, getDrawerModel);
         return h("div", {
@@ -3099,6 +3106,46 @@ window.__ModuleLoader__.load({
           }
         ];
       }
+      function ProjectListBody() {
+        if (!state.projects.length) {
+          return h("div", { className: "dps-empty" },
+            h("strong", null, trText("还没有项目")),
+            h("div", null, ""),
+            h("div", { className: "dps-empty-cta" },
+              h("button", { type: "button", className: "dps-btn primary", onClick: () => projectForm(null) },
+                iconElement("plus"), h("span", null, trText("新建"))))
+          );
+        }
+        return h("div", { className: "dps-cards" }, state.projects.map((p) => {
+          const binding = state.bindings.find((b) => b.projectId === p.id && b.deviceName === state.deviceName);
+          return h("div", { className: "dps-pcard-wrap", key: p.id },
+            h("button", {
+              type: "button", className: "dps-pcard",
+              onClick: () => { run(openProject(p.id), mainEl).then(renderAll).catch((e) => toast(e.message, true)); }
+            },
+              h("div", { className: "dps-pcard-top" },
+                h("span", { className: "dps-pcard-code" }, p.code),
+                h("span", { className: "dps-pcard-name" }, p.name),
+                h("span", { className: "dps-spacer" }),
+                iconElement("arrow")
+              ),
+              h("div", { className: "dps-pcard-desc" }, p.description || "（无描述）"),
+              h("div", { className: "dps-pcard-foot" },
+                binding
+                  ? h("span", { className: "dps-badge creating" }, "工作区 " + binding.dshWorkspaceName)
+                  : h("span", { className: "dps-badge draft" }, "未绑定"),
+                h("span", { className: "dps-spacer" }),
+                h("span", null, "更新 " + fmtTime(p.updatedAt))
+              )
+            ),
+            h("button", {
+              type: "button", className: "dps-icon-btn dps-row-more dps-pcard-more",
+              title: `项目操作（${p.name}）`, "aria-label": `项目操作（${p.name}）`,
+              onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, projectMenuItems(p)); }
+            }, iconElement("more"))
+          );
+        }));
+      }
       function renderProjectList(container, headSlot) {
         headSlot.append(pageHead(tr("app.name"), tr("page.projectsCount", { count: state.projects.length }), [
           btn("本地部署", "", openDeployView, "rocket"),
@@ -3108,38 +3155,7 @@ window.__ModuleLoader__.load({
           expandBtn(),
           typeof onRequestClose === "function" ? closeBtn() : null
         ]));
-        if (!state.projects.length) {
-          container.append(emptyState("还没有项目", "", [
-            btn("新建", "primary", () => projectForm(null), "plus")
-          ]));
-          return;
-        }
-        const grid = el("div", "dps-cards");
-        state.projects.forEach((p) => {
-          const binding = state.bindings.find((b) => b.projectId === p.id && b.deviceName === state.deviceName);
-          const wrap = el("div", "dps-pcard-wrap");
-          const item = el("button", "dps-pcard");
-          item.type = "button";
-          const top = el("div", "dps-pcard-top");
-          top.append(el("span", "dps-pcard-code", p.code), el("span", "dps-pcard-name", p.name), el("span", "dps-spacer"), icon("arrow"));
-          item.append(top, el("div", "dps-pcard-desc", p.description || "（无描述）"));
-          const foot = el("div", "dps-pcard-foot");
-          foot.append(
-            binding ? el("span", "dps-badge creating", "工作区 " + binding.dshWorkspaceName) : el("span", "dps-badge draft", "未绑定"),
-            el("span", "dps-spacer"),
-            el("span", "", "更新 " + fmtTime(p.updatedAt))
-          );
-          item.append(foot);
-          item.addEventListener("click", () => {
-            run(openProject(p.id), mainEl).then(renderAll).catch((e) => toast(e.message, true));
-          });
-          // 卡片右上角的 ⋯ 是卡片的兄弟节点（卡片本体保持单个按钮）：设置 / 绑定 / 删除不必先进项目再找左下角
-          const more = rowMenuBtn(projectMenuItems(p), `项目操作（${p.name}）`);
-          more.classList.add("dps-pcard-more");
-          wrap.append(item, more);
-          grid.append(wrap);
-        });
-        container.append(grid);
+        mountPageReact(container, h(ProjectListBody));
       }
 
       // ---- 项目详情页：按页签渲染「页头 + 内容」 ----
@@ -6465,6 +6481,8 @@ window.__ModuleLoader__.load({
       const disposers = [];
       function renderAll() {
         closePopMenu();
+        for (const root of pageReactRoots) { try { root.unmount(); } catch { /* 已卸载 */ } }
+        pageReactRoots.clear();
         // 离开本地部署视图（返回 / 切模式 / 开项目 / 卸载）时停止其轮询；回到本视图时由 renderDeploy 重新调度
         if (!state.deployView) jdStop();
         if (!headEl || !mainEl) return;

@@ -183,3 +183,11 @@ test("high-frequency Chinese labels are in the text dictionary", () => {
     assert.ok(client.includes(pair), pair);
   }
 });
+
+test("project list body is rendered by a React page root managed per renderAll pass", () => {
+  assert.ok(client.includes("function ProjectListBody("));
+  assert.ok(client.includes("function mountPageReact("));
+  assert.ok(client.includes("const pageReactRoots = new Set();"));
+  assert.ok(client.includes("mountPageReact(container, h(ProjectListBody))"));
+  assert.ok(client.includes("for (const root of pageReactRoots) { try { root.unmount();"));
+});
