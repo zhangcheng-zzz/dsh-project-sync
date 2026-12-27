@@ -5481,34 +5481,36 @@ window.__ModuleLoader__.load({
       }
 
       // ---- Tab：审核（先落库 → agent 分析 → 自动联动；验收 / 打回 / 忽略意见由人裁决） ----
+      function ReviewsPage({ reviews }) {
+        if (!reviews.length) {
+          return h("div", { className: "dps-empty" },
+            h("strong", null, trText("还没有审核记录")),
+            h("div", null, ""));
+        }
+        const selected = reviews.find((r) => r.id === state.selectedReviewId) || reviews[0];
+        return h("div", { className: "dps-cols-reviews" },
+          h("div", { className: "dps-rv-list" }, reviews.map((rv) => h("button", {
+            key: rv.id, type: "button", className: "dps-rv-item" + (rv.id === selected.id ? " active" : ""),
+            onClick: () => { state.selectedReviewId = rv.id; rerenderAtTop(); }
+          },
+            h("div", { className: "dps-rv-top" },
+              h("b", null, rv.code),
+              h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) },
+                trText(rv.stale ? "已过期" : (L.review[rv.status] || rv.status)))),
+            h("div", { className: "dps-rv-title" }, rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : trText("当前工作区未提交代码（不关联任务）")),
+            h("div", { className: "dps-rv-meta" }, trText(`${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`))
+          ))),
+          h(DomChunk, { node: reviewDetail(selected, reviews) })
+        );
+      }
       function renderReviews(container, headSlot) {
         headSlot.append(pageHead(tr("page.reviews"), null, [
           btn("审核改动", "primary", () => confirmWorkspaceReview(), "review")
         ]));
         const reviews = (B().reviews || []).slice().sort((a, b) => String(b.startedAt || "").localeCompare(String(a.startedAt || "")));
-        if (!reviews.length) {
-          container.append(emptyState("还没有审核记录", ""));
-          return;
-        }
-        const selected = reviews.find((r) => r.id === state.selectedReviewId) || reviews[0];
-        const cols = el("div", "dps-cols-reviews");
-        const list = el("div", "dps-rv-list");
-        reviews.forEach((rv) => {
-          const item = el("button", "dps-rv-item" + (rv.id === selected.id ? " active" : ""));
-          item.type = "button";
-          const top = el("div", "dps-rv-top");
-          top.append(el("b", "", rv.code), badge(rv.stale ? "已过期" : (L.review[rv.status] || rv.status), rv.stale ? "stale" : rv.status));
-          item.append(
-            top,
-            el("div", "dps-rv-title", rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : "当前工作区未提交代码（不关联任务）"),
-            el("div", "dps-rv-meta", `${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`)
-          );
-          item.addEventListener("click", () => { state.selectedReviewId = rv.id; rerenderAtTop(); });
-          list.append(item);
-        });
-        cols.append(list, reviewDetail(selected, reviews));
-        container.append(cols);
+        mountPageReact(container, h(ReviewsPage, { reviews }));
       }
+
       // 审核记录列表按钮：宽屏有左侧记录列表时隐藏，窄屏由它弹出菜单切换记录（交互与文档页的「文档列表」一致）
       function reviewPickerButton(current, reviews) {
         const picker = btn("", "dps-btn dps-btn-sm dps-rv-switch", null, "review");
