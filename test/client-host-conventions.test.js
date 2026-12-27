@@ -102,3 +102,9 @@ test("confirmModal content is a React component sharing the drawer child-root mo
   assert.ok(client.includes("mountDrawerReact(body, h(FormModalBody"));
   assert.ok(!client.includes('const cancel = btn("取消", "", closeDrawer);'));
 });
+
+test("bindingsModal body is a React component", () => {
+  assert.ok(client.includes("function BindingsModalBody()"));
+  assert.ok(client.includes("mountDrawerReact(body, h(BindingsModalBody))"));
+  assert.ok(!client.includes('d.append(el("h3", "", "绑定管理"))'));
+});

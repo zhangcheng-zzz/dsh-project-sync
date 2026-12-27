@@ -2178,33 +2178,48 @@ window.__ModuleLoader__.load({
           }
         });
       }
+      function BindingsModalBody() {
+        const [bindings, setBindings] = React.useState(() => state.bindings.slice());
+        const [busyId, setBusyId] = React.useState(null);
+        const unbind = (b) => {
+          if (busyId != null) return;
+          setBusyId(b.id);
+          rpc("binding.delete", { id: b.id }).then((res) => {
+            if (res && Array.isArray(res.bindings)) state.bindings = res.bindings;
+            closeDrawer();
+            toast("已解绑");
+            return refreshAll();
+          }).catch((e) => toast(e.message, true)).finally(() => setBusyId(null));
+        };
+        return h(React.Fragment, null,
+          h("h3", null, "绑定管理"),
+          bindings.length
+            ? bindings.map((b, index) => {
+              const p = state.projects.find((x) => x.id === b.projectId);
+              return h("div", { className: "dps-handoff", key: b.id ?? index },
+                h("div", { className: "dps-handoff-head" },
+                  h("b", null, p ? p.name : "#" + b.projectId),
+                  h("span", null, `${b.deviceName} → ${b.dshWorkspaceName}`),
+                  b.localPath ? h("span", null, b.localPath) : null,
+                  h("span", { className: "dps-spacer" }),
+                  h("span", null, "绑定于 " + fmtTime(b.createdAt)),
+                  h("button", {
+                    type: "button",
+                    className: "dps-btn dps-btn-sm danger",
+                    disabled: busyId === b.id,
+                    onClick: () => unbind(b)
+                  }, h("span", null, "解绑"))
+                )
+              );
+            })
+            : h("div", { className: "dps-muted" }, "暂无绑定"),
+          h("div", { className: "dps-dialog-actions" },
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭"))
+          )
+        );
+      }
       function bindingsModal() {
-        openDrawer((d) => {
-          d.append(el("h3", "", "绑定管理"));
-          const list = state.bindings;
-          if (!list.length) d.append(el("div", "dps-muted", "暂无绑定"));
-          list.forEach((b) => {
-            const p = state.projects.find((x) => x.id === b.projectId);
-            const row = el("div", "dps-handoff");
-            const head = el("div", "dps-handoff-head");
-            head.append(el("b", "", p ? p.name : "#" + b.projectId), el("span", "", `${b.deviceName} → ${b.dshWorkspaceName}`));
-            if (b.localPath) head.append(el("span", "", b.localPath));
-            head.append(el("span", "dps-spacer"), el("span", "", "绑定于 " + fmtTime(b.createdAt)));
-            head.append(btn("解绑", "dps-btn-sm danger", () => {
-              rpc("binding.delete", { id: b.id }).then((res) => {
-                if (res && Array.isArray(res.bindings)) state.bindings = res.bindings;
-                closeDrawer();
-                toast("已解绑");
-                return refreshAll();
-              }).catch((e) => toast(e.message, true));
-            }));
-            row.append(head);
-            d.append(row);
-          });
-          const actions = el("div", "dps-dialog-actions");
-          actions.append(btn("关闭", "", closeDrawer));
-          d.append(actions);
-        });
+        openDrawer((body) => mountDrawerReact(body, h(BindingsModalBody)));
       }
       function projectForm(project) {
         const isEdit = Boolean(project);
