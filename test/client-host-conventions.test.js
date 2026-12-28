@@ -141,13 +141,13 @@ test("common chrome text goes through the Chinese-source trText dictionary", () 
   assert.ok(client.includes("function trText(text)"));
   assert.ok(client.includes('"新建": "New"'));
   assert.ok(client.includes('"本地部署": "Local deploy"'));
-  assert.ok(client.includes("b.append(el(\"span\", \"\", trText(text)))"));
+  assert.ok(client.includes("text ? h(\"span\", null, trText(text)) : null"));
   assert.ok(client.includes('h("h1", { className: "dps-page-title" }, trText(title))'));
   assert.ok(client.includes("function PageHead({ title, desc, actions })"));
   assert.ok(client.includes("function RowMenuButton({ items, label })"));
   assert.ok(client.includes("mountPageReact(headSlot, h(PageHead, { title: tr(\"page.overview\") }))"));
   assert.ok(!client.includes("headSlot.append(pageHead("));
-  assert.ok(client.includes('w.append(el("label", "", trText(label)), control)'));
+  assert.ok(client.includes('h("label", null, trText(label))'));
 });
 
 test("el()/yxNode() text parameters go through trText and the dictionary covers their literals", () => {
@@ -584,4 +584,26 @@ test("yunxiao policy drawer body and field controls are React components", () =>
   assert.ok(client.includes('h(YxButton, { text: "试运行匹配", onClick: function () { testPolicyMatches(base); } })'));
   assert.ok(!client.includes("function fillSelectOptions("));
   assert.ok(!client.includes('dialog.foot.append(yxButton("保存规则"'));
+});
+
+test("tasks empty state is React and obsolete command DOM builders are removed", () => {
+  assert.ok(client.includes("function TasksEmptyState({ onCreate })"));
+  assert.ok(client.includes("mountPageReact(container, h(TasksEmptyState, { onCreate: talk }))"));
+  for (const name of ["emptyState", "renderRequirement", "pager", "cardEl", "activityList", "personBadge", "defectChip", "yxButton", "yxField", "yxInput", "fieldEl", "inputEl", "textareaEl", "selectEl", "runBadge", "policyModeBadge", "statTile", "applyDefectStatusTone", "applyDefectRecordTone", "selectedOptionText", "taskAttentionBadges", "taskStatusBadge"]) {
+    assert.ok(!client.includes("function " + name + "("), "should be removed: " + name);
+  }
+});
+
+test("i18n follow-up covers new dictionary keys, dynamic rules and wrapped shared components", () => {
+  for (const pair of ['"助手": "Assistant"', '"用户": "User"', '"暂无子任务": "No subtasks"', '"项": "item(s)"', '"共": "total"', '"已认领": "Claimed"', '"待审核": "Pending review"', '"同意": "Approve"', '"提交审核": "Submit for review"', '"全选会话": "Select all sessions"']) {
+    assert.ok(client.includes(pair), pair);
+  }
+  for (const rule of ['[/^(.+) 已认领$/, "$1 claimed"]', '[/^(.+) 已更新$/, "$1 updated"]', '[/^(.+) 子任务状态分布$/, "$1 subtask status distribution"]', '[/^阻塞：(.+)$/, "Blocked: $1"]', '[/^确认将 "(.+)" 合入 (.+)？$/', '[/^(.+)运行分支$/, "$1 run branch"]', '[/^修改 (.+) 负责人$/, "Change assignee for $1"]', '[/^设备 (.+)$/, "Device $1"]']) {
+    assert.ok(client.includes(rule), rule);
+  }
+  assert.ok(client.includes('h("h3", null, trText(title)),'));
+  assert.ok(client.includes('h("label", null, trText(f.label)),'));
+  assert.ok(client.includes('if (item.heading) return h("div", { className: "dps-menu-heading" }, trText(item.heading));'));
+  assert.ok(client.includes('h("summary", null, trText("任务说明")),'));
+  assert.ok(client.includes('iconElement("layers"), h("span", null, trText("展开子任务")))'));
 });

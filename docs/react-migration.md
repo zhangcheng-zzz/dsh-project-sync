@@ -1,7 +1,7 @@
 # 客户端 React / i18n 渐进迁移进度
 
 > 记录 2026-12-27 起的渐进迁移批次。原则：不整页重写，按模块拆出 React 组件；每步在本地 DSH GUI 验证后提交；
-> 无 react-dom 时能退回的实现保留退化路径（至少 toast）。当前测试基线：`npm test` 108/108 通过（2026-12-28 收尾批次）。
+> 无 react-dom 时能退回的实现保留退化路径（至少 toast）。当前测试基线：`npm test` 110/110 通过（2026-12-28 收尾批次）。
 
 ## 已迁移的模块
 
@@ -52,6 +52,7 @@
 | 云效设置页（overview） | `YxOverviewPage` / `YxAccountGrid` / `YxAccountCard` / `YxProjectCard` / `YxWorkspaceBindingCard` / `YxStatTile` / `YxButton` / `YxEmpty` / `YxPageHead` | `createYunxiaoWorkbench.renderOverview` → `mountYxReact(main, ...)` + `mountYxReact(headSlot, YxPageHead)`；`saveWorkspaceBinding`/`loadProjects` 等动作保留 |
 | 本地部署 | `DeployPage` / `DeployEnvCard` / `DeploySvcTile` / `DeployRunsCard` / `DeployToolbar` / `DeployResults` / `DeployRunRow` / `DeployEmptyState` / `DeploySkeleton` / `JdButton` | `renderDeploy` 只留 `pageHead` 后 `mountPageReact`；`jd` 仍负责轮询/取数；筛选/搜索/排序只触发组件内 `setTick` 重绘（不再 `renderAll`），读取 `jd.*` 共享状态 |
 
+任务页无任务时由 React `TasksEmptyState` 渲染空态（`mountPageReact(container, h(TasksEmptyState, { onCreate: talk }))`），不再使用命令式 `emptyState` / `btn`。
 页面级 root 登记在 `pageReactRoots`：`renderAll()` 清空 `mainEl` 前统一 unmount；`dispose()` 兜底也清理。
 
 ### 壳层（页头 / 行操作菜单 / 侧栏）
@@ -89,8 +90,8 @@
 
 - **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`，正文均由调用方以 `renderBody` / `renderFoot` 做 React 渲染（见「云效弹窗（yxModal）正文」）。
 - **`DomChunk`**：`DomChunk` 与 `PopMenuNodes` 辅助组件已删除，客户端不再用占位容器嵌旧 DOM；项目工作台页面 root 由 `pageReactRoots` 管理，云效页面 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact`/`unmountYxReact`）管理，`render()`/`stop()` 前统一 unmount；React 页不走 `yxLiftPageHead`。
-- **仍返回 DOM 节点的构建器**：`btn`、`el`、`yxNode`、`empty`、`personBadge`/`defectChip`（部分位置）等通用工具仍用于 `emptyState`、`renderRich`、`fieldEl` 等辅助区域；项目页头 / 侧栏、云效侧栏与 `yxModal` 正文弹窗已不再使用它们，弹层菜单项不再嵌旧 DOM。
-- **i18n 仍非“全量”**：词典/规则已覆盖大部分静态与常见动态文案（静态扫描缺口 635→11（多为拼接片段/日志）），但仍有 JSX/命令式代码中 hard-code 中文与拼接文案未入词条；部署页部分标签已补 trText，云效数据值（状态名、优先级值等）若不在词典仍显示中文。
+- **仍返回 DOM 节点的构建器**：已清理 26 个无调用方的旧命令式构建器/辅助（`emptyState`、`renderRequirement`、`pager`、`cardEl`、`activityList`、`personBadge`、`defectChip`、`yxButton`、`yxField`、`yxInput`、`fieldEl`、`inputEl`、`textareaEl`、`selectEl`、`runBadge`、`policyModeBadge`、`statTile`、`taskAttentionBadges`、`taskStatusBadge`、`applyDefectStatusTone`、`applyDefectRecordTone`、`selectedOptionText`、`icon`、`btn`、`badge`、`empty`）。客户端仅剩 `el()`（toast 无 React 时的退化路径、`mountDrawerReact` 的 host 容器）与 `yxNode()`（`renderRich` / `richSource` / 附件链等富文本底层 DOM 构造）仍在使用；项目页头/侧栏、云效侧栏、`yxModal` 正文、任务页空态均已 React 化，弹层菜单项不再嵌旧 DOM。
+- **i18n（2026-12-28 收尾批次）**：为 React 显示文本与属性补 `trText`（`ConfirmModalBody`、`FormField`、`FormModalBody`、`PopMenuItem`、任务/子任务/抽屉、文档/审核/会话、Jenkins 弹窗、附件富文本标签等）；词典 1179 键（+17：助手/用户/项/共/暂无子任务/对象/发起/发起方/人/；/已认领/已重开/已更新/待审核/已过期/全选会话/同意/提交审核），动态规则 134 条（新增任务/子任务/运行分支/负责人/设备/工作区/审核对象等模板；`审核当前工作区未提交代码的改动？…` 等静态句已入双语词典）。英文 GUI 抽测：项目列表/项目侧栏/六个页签/任务空态/云效概览/确认框/规则编辑抽屉/账号表单均显示英文（业务数据如项目名、文档内容保持原文）。**仍非全量**：长尾拼接/日志类字符串与云效动态数据值（状态名、优先级值等不在词典时）仍可能显示中文。
 
 ## 约定与注意
 
@@ -104,6 +105,6 @@
 
 ## 后续优先级建议
 
-1. `yxModal` 正文已全部迁为 React（最后一处规则编辑抽屉见「云效弹窗（yxModal）正文」）；后续可做一次全量 GUI 冒烟验收；
-2. 随 `yxModal` 正文迁移逐块清理仍用于命令式区域的 `btn` / `el` / `yxNode` / `empty` / `personBadge` / `defectChip` 等 DOM 构建器；
-3. i18n 剩余 11 条静态拼接缺口与少量未包 `trText` 的显示位置；云效数据值（状态名、优先级值等）不在词典时仍显示中文。
+1. 核心迁移与清理已完成（页头/侧栏、全部 `yxModal` 正文、任务页空态、无调用旧 DOM 构建器清理、i18n 一轮补齐）；后续建议用真实数据做一次全量 GUI 冒烟验收；
+2. i18n 长尾：少量拼接/日志类中文串、错误提示与云效数据值（状态名、优先级值等）未全量覆盖，可继续用静态扫描 + 英文界面巡检补齐；
+3. `yxModal` 的旧 `dialog.body/foot` 命令式 API 目前仅保留兼容、无调用方，可在确认无外部依赖后移除。
