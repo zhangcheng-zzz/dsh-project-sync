@@ -171,7 +171,7 @@ flowchart LR
 
 - **主题**：`--dps-*` 变量统一映射到宿主的 `--dsw-alias-*` token（背景 / 边框 / 文字 / 语义色 / 品牌色），浅色与深色随 DSH 外观设置切换；不再自绘 `prefers-color-scheme` 主题。脱离宿主时保留浅色回退值。变量挂在 `.dps-root` 上（DSH 的主题 token 定义在 `body`，`:root` 上取不到）。
 - **浮层**：通知、图片灯箱、右键菜单、离屏复制区与下载锚点都挂在工作台根容器内的 `.dps-global-layer`，不向 `document.body` 写 DOM；随工作台卸载一起清理。
-- **语言**：客户端通过 `ctx.locale` 注册 `dsh-project-sync` 命名空间（中 / 英字典），目前覆盖侧栏、页头、模式切换、本地部署入口等顶层框架文案，以及状态 / 分类词表（`L.task/doc/specCat/review/reviewType/conformance/sev/cat/exp`，惰性 getter 按当前语言取值）与弹出菜单的「固定 / 当前」；语言切换时重绘已挂载的工作台。其余业务文案仍是中文，后续继续提取。
+- **语言**：仅中文界面与中文插件元数据（多语言/英文词典、动态翻译规则与宿主 locale 订阅已整体移除；`tr()` 只解析 `ZH_TEXT` 中文模板并做 `{param}` 插值，`trText()` 为中文直通占位）。
 - **存储并发**：项目数据 `withStore` 按文件路径串行（mutator 抛错后队列继续），Jenkins 配置保存整段串行，云效数据层用 mutation 队列；三者在读改写外都套 `store-lock.js` 的 `<dataFile>.lock` 跨进程互斥锁（`wx` 原子建锁、超时清理过期锁、等锁超时失败、只删除自己持有的锁）。拿锁后重新读盘再改再写回；云效 `load()` 按文件 mtime 丢弃内存缓存重读。锁是单机文件锁，不保证网络共享盘语义；临时文件带进程 / 时间 / 随机后缀。
 
 ## 开发与验证
@@ -195,7 +195,7 @@ dsh-project-sync/
 ├─ store-lock.js       # 数据文件跨进程互斥锁（withFileLock：原子建锁 / 过期清理 / 超时失败 / 只删自己的锁）
 ├─ playbooks/          # 内置流程提示词（task / doc / docs-init / execute / review / review-workspace / review-sessions / custom）；子任务为运行时 pm-subtask 技能
 ├─ cordis.patch.yml    # DSH bundle 配置补丁（含 config.yunxiao / config.jenkins）
-├─ locale/             # 中文 / 英文插件元数据
+├─ locale/             # 插件元数据（中文）
 ├─ icon.svg
 ├─ test/
 │  └─ yunxiao.test.js  # 云效 Host 侧测试 + RPC 方法名契约
@@ -215,7 +215,7 @@ dsh-project-sync/
 ## 文档
 
 - [实现说明 DETAIL.md](docs/DETAIL.md)（v0.8）
-- [客户端 React / i18n 渐进迁移进度](docs/react-migration.md)（已完成模块、剩余缺口、约定与验证方式）
+- [客户端 React 渐进迁移进度](docs/react-migration.md)（已完成模块、剩余缺口、约定与验证方式）
 - [云效工作台说明 docs/yunxiao/README.md](docs/yunxiao/README.md)（v0.9：能力、令牌权限、规则引擎、数据文件与配置）· [流程引擎重设计](docs/yunxiao/flow-engine-redesign.md)
 - [需求文档（v0.7 基线）](docs/REQUIREMENTS.html)
 - [初版子任务模式交互原型（历史）](docs/subtasks-prototype.html) · [演示模拟数据](docs/subtasks-mock.json)

@@ -31,61 +31,6 @@ test("client overlays stay inside the workbench root instead of document.body", 
   assert.ok(client.includes("function overlayHost()"));
 });
 
-test("client locale dictionaries are symmetric and cover every tr() key", () => {
-  const start = client.indexOf("const LOCALE_DICTS = ");
-  const end = client.indexOf(";\n    let localeT", start);
-  assert.ok(start > 0 && end > start, "dictionary literal");
-  const dicts = Function(`return (${client.slice(start + "const LOCALE_DICTS = ".length, end)})`)();
-  const zh = Object.keys(dicts.zh).sort();
-  const en = Object.keys(dicts.en).sort();
-  assert.deepEqual(zh, en);
-  assert.ok(zh.length >= 25);
-  for (const [, key] of client.matchAll(/\btr\("([^"]+)"/g)) {
-    assert.ok(key in dicts.zh, "zh dictionary should contain " + key);
-    assert.ok(key in dicts.en, "en dictionary should contain " + key);
-  }
-  assert.ok(client.includes("scope.locale.register(LOCALE_NS, LOCALE_DICTS)"));
-});
-
-test("toast module renders through the host-provided react-dom root with a legacy fallback", () => {
-  assert.ok(client.includes('require("react-dom/client")'));
-  assert.ok(client.includes("ReactDomClient.createRoot(toastHostEl)"));
-  assert.ok(client.includes("function ToastHost()"));
-  assert.ok(client.includes("toastRoot.unmount()"));
-  assert.ok(client.includes('toastWrap.append(item)'), "keeps the old imperative toast when react-dom is absent");
-});
-
-test("yunxiao global overlays render through the React overlay host", () => {
-  assert.ok(client.includes("function YxOverlayHost()"));
-  assert.ok(client.includes("function YxImagePreview("));
-  assert.ok(client.includes("function YxImageMenu("));
-  assert.ok(client.includes("function YxGlobalNotice("));
-  assert.ok(client.includes("ReactDomClient.createRoot(yxOverlayHostEl)"));
-  assert.ok(client.includes("setYxOverlay({ notice: { count, items, onOpen: options.onOpen } })"));
-  assert.ok(!client.includes("var lightboxState = null;"));
-  assert.ok(!client.includes("imageMenuEl.remove()"));
-});
-
-test("pop menu renders through its React host with an imperative store", () => {
-  assert.ok(client.includes("function PopMenuHost()"));
-  assert.ok(client.includes("function PopMenuView("));
-  assert.ok(client.includes("function PopMenuItem("));
-  assert.ok(client.includes("function iconElement("));
-  assert.ok(client.includes("ReactDomClient.createRoot(popMenuHostEl)"));
-  assert.ok(!client.includes("popMenuEl.classList"));
-  assert.ok(!client.includes("popMenuEl.append"));
-});
-
-test("drawer shell renders through its React host while callers keep building body DOM", () => {
-  assert.ok(client.includes("function DrawerHost()"));
-  assert.ok(client.includes("function DrawerView("));
-  assert.ok(client.includes("ReactDomClient.createRoot(drawerHostEl)"));
-  assert.ok(client.includes("model.build(body)"));
-  assert.ok(!client.includes("drawer.textContent = \"\""));
-  assert.ok(!client.includes("drawer.append(dialog)"));
-  assert.ok(!client.includes("drawer.classList.toggle(\"side\""));
-});
-
 test("formModal body is a React component mounted in a tracked child root", () => {
   assert.ok(client.includes("function FormModalBody("));
   assert.ok(client.includes("function FormField("));
@@ -137,27 +82,6 @@ test("JD run-pipeline loading / error / dialog views are React components", () =
   assert.ok(!client.includes("branchControl.value.trim()"));
 });
 
-test("common chrome text goes through the Chinese-source trText dictionary", () => {
-  assert.ok(client.includes("function trText(text)"));
-  assert.ok(client.includes('"新建": "New"'));
-  assert.ok(client.includes('"本地部署": "Local deploy"'));
-  assert.ok(client.includes("text ? h(\"span\", null, trText(text)) : null"));
-  assert.ok(client.includes('h("h1", { className: "dps-page-title" }, trText(title))'));
-  assert.ok(client.includes("function PageHead({ title, desc, actions })"));
-  assert.ok(client.includes("function RowMenuButton({ items, label })"));
-  assert.ok(client.includes("mountPageReact(headSlot, h(PageHead, { title: tr(\"page.overview\") }))"));
-  assert.ok(!client.includes("headSlot.append(pageHead("));
-  assert.ok(client.includes('h("label", null, trText(label))'));
-});
-
-test("el()/yxNode() text parameters go through trText and the dictionary covers their literals", () => {
-  assert.ok(client.includes('e.textContent = trText(String(text))'));
-  assert.ok(client.includes('element.textContent = trText(String(text))'));
-  assert.ok(client.includes('"子任务总览": "Subtask overview"'));
-  assert.ok(client.includes('"实现链路附卷": "Implementation appendix"'));
-  assert.ok(client.includes('"云效账号": "Yunxiao accounts"'));
-});
-
 test("task detail drawer body and the interactive result card are React components", () => {
   assert.ok(client.includes("function TaskDrawerBody("));
   assert.ok(client.includes("function TaskStatusBadge("));
@@ -172,21 +96,6 @@ test("task detail drawer body and the interactive result card are React componen
   assert.ok(!client.includes("openDrawer((d) => {"));
   assert.ok(client.includes(".dps-react-in-drawer>h3{margin:0;padding-right:28px;font-size:15px;font-weight:650}"));
   assert.ok(client.includes(".dps-react-in-drawer>.dps-btn{justify-self:start}"));
-});
-
-test("trText has dynamic-template rules that only apply outside Chinese locales", () => {
-  assert.ok(client.includes("const TR_TEXT_RULES = ["));
-  assert.ok(client.includes("let localeId = null;"));
-  assert.ok(client.includes('!String(localeId).startsWith("zh")'));
-  assert.ok(client.includes("Average progress $1%"));
-  assert.ok(client.includes("Previous handoffs ($1)"));
-  assert.ok(client.includes("let active = scope.locale.getLocale().active;"));
-});
-
-test("high-frequency Chinese labels are in the text dictionary", () => {
-  for (const pair of ['"可开工": "Ready to start"', '"未关闭审核": "Open reviews"', '"会话纪要": "Session records"', '"子任务推进": "Subtask progress"', '"主流程": "Main flow"']) {
-    assert.ok(client.includes(pair), pair);
-  }
 });
 
 test("project list body is rendered by a React page root managed per renderAll pass", () => {
@@ -213,13 +122,6 @@ test("overview page is a React component composed of cards, stats and flow steps
   assert.ok(client.includes("dangerouslySetInnerHTML: { __html: mdToHtml(content, { hints: true }) }"));
 });
 
-test("toast text goes through trText and remaining frequent labels are in the dictionary", () => {
-  assert.ok(client.includes("const text = trText(message);"));
-  assert.ok(client.includes('"检查失败：": "Check failed: "'));
-  assert.ok(client.includes('"发布评论": "Post comment"'));
-  assert.ok(client.includes('"图片预览": "Image preview"'));
-});
-
 test("doc history view is composed of React components mounted on the right pane", () => {
   assert.ok(client.includes("function DocHistoryBody("));
   assert.ok(client.includes("function DocRevisionItem("));
@@ -228,7 +130,7 @@ test("doc history view is composed of React components mounted on the right pane
   assert.ok(client.includes('if (!right.isConnected) return;'));
 });
 
-test("yunxiao sidebar tab labels are plain strings translated via trText", () => {
+test("yunxiao sidebar tab labels are plain strings passed through identity trText", () => {
   assert.ok(client.includes('h("span", { className: "dps-nav-label" }, trText(item.label))'));
   assert.ok(!client.includes("YX_TABS.forEach((item) => {"));
   assert.ok(client.includes("function YxSide("));
@@ -496,26 +398,6 @@ test("popup menu review meta is React elements; DomChunk helpers removed", () =>
   assert.ok(client.includes('h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) }'));
 });
 
-test("i18n batch covers deployment, yunxiao and flow texts with dynamic rules", () => {
-  for (const pair of ['"上一页": "Previous"', '"本机环境": "Local environment"', '"部署流水线": "Deployment pipelines"', '"缺陷详情": "Defect details"', '"刷新缺陷检查": "Refresh defect check"', '"查看全部": "View all"', '"运行记录": "Run history"']) {
-    assert.ok(client.includes(pair), pair);
-  }
-  assert.ok(client.includes("Page $1 of $2 · $3 total"));
-  assert.ok(client.includes("Latest check from defect notifications · $1 total"));
-  assert.ok(client.includes('[/^更新 (.+)$/, "Updated $1"]'));
-  assert.ok(client.includes('[/^共 (\\d+) 个账号$/, "$1 account(s) in total"]'));
-  assert.ok(client.includes('[/^已切换到“(.+)”$/, "Switched to “$1”"]'));
-});
-
-test("i18n final batch covers policies, runs, code/tests/packages and rules", () => {
-  for (const pair of ['"流水线详情": "Pipeline details"', '"全部代码库": "All repositories"', '"全部计划": "All plans"', '"全部制品库": "All artifact repositories"', '"触发范围": "Trigger scope"', '"保存规则": "Save rule"', '"旧版编排画布（只读）": "Legacy orchestration canvas (read-only)"', '"规则": "Rules"']) {
-    assert.ok(client.includes(pair), pair);
-  }
-  assert.ok(client.includes("every $2 min"));
-  assert.ok(client.includes("Template: Style / missing field auto-fix"));
-  assert.ok(client.includes('[/^活跃 (.+)$/, "Active $1"]'));
-});
-
 test("yunxiao confirm / pipeline / run / log dialogs render React bodies via renderBody/renderFoot", () => {
   assert.ok(client.includes("renderBody(element) {"));
   assert.ok(client.includes("renderFoot(element) {"));
@@ -594,16 +476,55 @@ test("tasks empty state is React and obsolete command DOM builders are removed",
   }
 });
 
-test("i18n follow-up covers new dictionary keys, dynamic rules and wrapped shared components", () => {
-  for (const pair of ['"助手": "Assistant"', '"用户": "User"', '"暂无子任务": "No subtasks"', '"项": "item(s)"', '"共": "total"', '"已认领": "Claimed"', '"待审核": "Pending review"', '"同意": "Approve"', '"提交审核": "Submit for review"', '"全选会话": "Select all sessions"']) {
-    assert.ok(client.includes(pair), pair);
-  }
-  for (const rule of ['[/^(.+) 已认领$/, "$1 claimed"]', '[/^(.+) 已更新$/, "$1 updated"]', '[/^(.+) 子任务状态分布$/, "$1 subtask status distribution"]', '[/^阻塞：(.+)$/, "Blocked: $1"]', '[/^确认将 "(.+)" 合入 (.+)？$/', '[/^(.+)运行分支$/, "$1 run branch"]', '[/^修改 (.+) 负责人$/, "Change assignee for $1"]', '[/^设备 (.+)$/, "Device $1"]']) {
-    assert.ok(client.includes(rule), rule);
-  }
-  assert.ok(client.includes('h("h3", null, trText(title)),'));
-  assert.ok(client.includes('h("label", null, trText(f.label)),'));
-  assert.ok(client.includes('if (item.heading) return h("div", { className: "dps-menu-heading" }, trText(item.heading));'));
-  assert.ok(client.includes('h("summary", null, trText("任务说明")),'));
-  assert.ok(client.includes('iconElement("layers"), h("span", null, trText("展开子任务")))'));
+test("client is Chinese-only: locale dictionaries, translation rules and locale subscription are removed", () => {
+  assert.ok(!client.includes("LOCALE_DICTS"));
+  assert.ok(!client.includes("TR_TEXT_RULES"));
+  assert.ok(!client.includes("LOCALE_NS"));
+  assert.ok(!client.includes("ctx.locale"));
+  assert.ok(!client.includes("localeT"));
+  assert.ok(!client.includes("localeId"));
+  assert.ok(!client.includes("mountedWorkspaces"));
+  assert.ok(client.includes("const ZH_TEXT = {"));
+  assert.ok(client.includes("function trText(text) { return text; }"));
+  assert.ok(client.includes('"app.name": "项目工作台"'));
+  assert.ok(client.includes('"status.task.todo": "待开始"'));
+});
+
+test("toast module renders through the host-provided react-dom root with a legacy fallback", () => {
+  assert.ok(client.includes('require("react-dom/client")'));
+  assert.ok(client.includes("ReactDomClient.createRoot(toastHostEl)"));
+  assert.ok(client.includes("function ToastHost()"));
+  assert.ok(client.includes("toastRoot.unmount()"));
+  assert.ok(client.includes('toastWrap.append(item)'), "keeps the old imperative toast when react-dom is absent");
+});
+
+test("yunxiao global overlays render through the React overlay host", () => {
+  assert.ok(client.includes("function YxOverlayHost()"));
+  assert.ok(client.includes("function YxImagePreview("));
+  assert.ok(client.includes("function YxImageMenu("));
+  assert.ok(client.includes("function YxGlobalNotice("));
+  assert.ok(client.includes("ReactDomClient.createRoot(yxOverlayHostEl)"));
+  assert.ok(client.includes("setYxOverlay({ notice: { count, items, onOpen: options.onOpen } })"));
+  assert.ok(!client.includes("var lightboxState = null;"));
+  assert.ok(!client.includes("imageMenuEl.remove()"));
+});
+
+test("pop menu renders through its React host with an imperative store", () => {
+  assert.ok(client.includes("function PopMenuHost()"));
+  assert.ok(client.includes("function PopMenuView("));
+  assert.ok(client.includes("function PopMenuItem("));
+  assert.ok(client.includes("function iconElement("));
+  assert.ok(client.includes("ReactDomClient.createRoot(popMenuHostEl)"));
+  assert.ok(!client.includes("popMenuEl.classList"));
+  assert.ok(!client.includes("popMenuEl.append"));
+});
+
+test("drawer shell renders through its React host while callers keep building body DOM", () => {
+  assert.ok(client.includes("function DrawerHost()"));
+  assert.ok(client.includes("function DrawerView("));
+  assert.ok(client.includes("ReactDomClient.createRoot(drawerHostEl)"));
+  assert.ok(client.includes("model.build(body)"));
+  assert.ok(!client.includes("drawer.textContent = \"\""));
+  assert.ok(!client.includes("drawer.append(dialog)"));
+  assert.ok(!client.includes("drawer.classList.toggle(\"side\""));
 });
