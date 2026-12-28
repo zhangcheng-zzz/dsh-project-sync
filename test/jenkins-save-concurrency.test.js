@@ -38,5 +38,7 @@ test("saveConfig probes Jenkins one connection at a time for concurrent saves", 
 
   assert.equal(peak, 1, "concurrent saveConfig calls must not probe in parallel");
   const stored = JSON.parse(await fs.readFile(dataFile, "utf8"));
-  assert.equal(stored.username, "second", "the later save applies after the earlier save completes");
+  assert.equal(stored.version, 2);
+  assert.equal(stored.configs[0].username, "second", "the later save applies after the earlier save completes");
+  assert.equal(stored.configs[0].apiToken, "two");
 });

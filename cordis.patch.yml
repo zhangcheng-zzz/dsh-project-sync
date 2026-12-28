@@ -12,7 +12,9 @@
           apiBaseUrl: 'https://openapi-rdc.aliyuncs.com'
           timeoutMs: 45000
           cacheMaxItems: 100
-        # 本地部署（Jenkins + OrbStack）：与项目、云效分开的独立数据文件 / RPC；凭据在页面「设置」里保存。
+        # 部署中心（Jenkins 多配置：本地 / 远程）：与项目、云效分开的独立数据文件 / RPC；
+        # 多套配置与凭据在页面「配置管理」里维护；url / serviceName 为默认本地配置的地址与启动服务名
+        # （启动服务可选：本地配置留空即按常开处理，不启停本机服务）。
         jenkins:
           dataFile: './dsh-jenkins.data.json'
           url: 'http://127.0.0.1:8091'

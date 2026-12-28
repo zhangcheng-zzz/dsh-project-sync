@@ -1,6 +1,8 @@
-# 本地部署（Jenkins + OrbStack）设计与实现
+# 部署中心（Jenkins 本地 / 远程多配置）设计与实现
 
 > 已实现并验证；作为现有 `dsh-project-sync` 插件内的页内视图，不新增插件、不新增顶部 tab、不新增导航页签、不新增 DSH 侧栏入口。
+>
+> v0.12.0：页面更名「部署中心」，入口按钮 / 页面标题 / 文档同步；支持多套 Jenkins 配置（本地 / 远程），本地配置可选启用本机启停（留空即本地常开），远程配置不限制操作系统，详见第 9 节。第 1–8 节保留原「本地部署」时期的实现与验证记录。
 
 ## 1. 入口与页面
 
@@ -115,3 +117,85 @@
 ![本地部署重设计 · 卡片模式](img/local-deploy-redesign.png)
 
 ![本地部署重设计 · 混合状态卡片网格](img/local-deploy-redesign-mixed.png)
+
+
+## 9. 多配置与更名：部署中心（v0.12.0）
+
+需求：名称去掉「本地」；支持多套配置；配置有类型（本地 / 远程）；本地配置带可选的启动服务配置，但启动不是必须，兼容本地常开；不单独为「常开」提供类型或选择项。
+
+### 9.1 更名与类型
+
+- 「本地部署」→「部署中心」：品牌行小按钮、项目列表页页头按钮、页面标题、入口注释；`package.json`、`locale/zh.json`、README、cordis 配置注释同步。
+- 配置类型统一称「本地 / 远程」（内部值 `local` / `remote`）：配置切换条、类型标签、配置管理列表、表单选项、环境卡标题与描述一致；页面描述随类型 / 模式变化（`本地 Jenkins 环境（可启停服务）` / `本地 Jenkins 环境（常开）` / `本地 Jenkins 环境` / `远程 Jenkins 环境`）。
+- RPC 路径 `/api/d-jenkins/rpc`、子模块目录 `jenkins/`、数据文件名 `dsh-jenkins.data.json` 保持不变（兼容旧数据与旧调用）。
+
+### 9.2 数据模型（version 2）
+
+```json
+{
+  "version": 2,
+  "activeId": "local",
+  "configs": [
+    { "id": "local", "name": "本地环境", "type": "local", "url": "http://127.0.0.1:8091", "username": "admin", "apiToken": "…", "serviceName": "jenkins-lts17" },
+    { "id": "local-always-on", "name": "本地常开", "type": "local", "url": "http://127.0.0.1:8095", "username": "admin", "apiToken": "…", "serviceName": "" },
+    { "id": "cfg-1a2b3c4d", "name": "远程预发", "type": "remote", "url": "https://jenkins.example.com", "username": "ops", "apiToken": "…" }
+  ]
+}
+```
+
+- `type` 只有两种：`local`（本地）或 `remote`（远程）；**没有单独的「本地常开」类型**。
+- 每套配置独立保存 `url`、`username`、`apiToken`。本地配置另有 `serviceName`（启动服务，Homebrew 服务名）：
+  - 非空：可在 macOS 下启停本机 Jenkins；安装了 OrbStack 时同开同关（未安装时只管理 Jenkins）。
+  - 空串 `""`：**本地常开** —— 不启停、不探测 OrbStack，只要 Jenkins 可达即可用。
+  - 旧数据兼容：v2 中缺失 `serviceName` 字段的本地配置沿用 `config.jenkins.serviceName`（默认 `jenkins-lts17`，保持老行为）；显式存入空串才表示常开。旧版单配置 `{ url, username, apiToken }` 自动迁移为一条 `serviceName: config.jenkins.serviceName` 的本地配置；数据文件不存在时同样。
+- 写盘：临时文件 + rename、权限 600；同一进程内所有配置写操作串行排队，跨进程由 `store-lock.js` 的 `withFileLock` 互斥；「测试连接」在锁内执行，失败直接抛错、不写盘。
+- 表单里清空可选的「启动服务」输入框并保存即常开；重新填写非空服务名即恢复启停能力。不额外增加「常开 / 可启停」选择项。
+
+### 9.3 RPC 变更
+
+| 方法 | 说明 |
+| --- | --- |
+| `status / open / close / pipelines / pipeline / run` | 均支持可选 `configId`；缺省取当前激活配置，指定不存在的 `configId` 返回 404 |
+| `config.list` | 返回 `{ activeId, configs, defaults }`；`configs` 只含 `hasToken`，不回传 Token；本地配置带 `serviceName` 与 `managed: Boolean(serviceName)` |
+| `config.create` | 新增一套配置（必填名称、类型、地址、用户名、Token；本地可传启动服务，未传用默认服务名、传 `""` 为常开），先测试连接，成功后新增并设为激活 |
+| `config.save` | 有 `id` 更新该套配置；无 `id` 兼容旧的「更新当前激活配置」；Token 留空保持原值；`serviceName` 在 `type=local` 时：传字符串（含空串）即按该值保存，不传则本地已有配置保持原值（远程转本地 / 新建用默认服务名），切到远程则清空；先测试连接，失败不覆盖；保存后设为激活 |
+| `config.delete` | 删除指定配置；至少保留一套；删除当前配置后自动激活剩余第一套，返回 `{ deletedId, activeId, configs }` |
+| `config.select` | 切换并持久化激活配置 |
+
+### 9.4 本地（可启停 / 常开）vs 远程
+
+- `status.ready` 统一为 Jenkins 是否可达（`probeJenkins`），**不再要求 OrbStack 运行或先点启动** —— 启动服务不是使用流水线的前提。
+- 本地 + `serviceName` 非空：
+  - `supported = (platform === "darwin")`；只有 macOS 且 OrbStack 已安装（可执行文件或 app 存在）时才探测 `orbstack`，否则 `orbstack: null`，环境卡只有 Jenkins 一项。
+  - macOS 上 `open / close` 用 `brew services` 启停 Jenkins；安装了 OrbStack 时一并启停（启动未装 OrbStack 的环境时跳过它并成功）；非 macOS 拒绝启停，但流水线与运行仍可用。
+  - `open / close` 拒绝信息区分：远程配置→仅本地配置支持启停；本地常开→未设置启动服务、无需启停；非 macOS→仅支持 macOS。
+- 本地 + `serviceName` 为空（常开）：`status` 返回 `kind: "local"`、`supported: true`、`orbstack: null`、`ready = Jenkins 可达`、`config.managed = false`；`open / close` 明确拒绝；UI 不显示启停按钮与 macOS 提示。
+- 远程：只探测 Jenkins `/login`，`kind: "remote"`、`supported: true`、`orbstack: null`、`ready = Jenkins 可达`、`open / close` 拒绝；任意操作系统可用。读取远程分支的 `git ls-remote` 已做平台兼容（Windows PATH 分隔符；Windows 不使用 `/usr/bin/false`）。
+- 在途启停操作与 `lastResult` 带 `configId`，只归属发起的配置；全局仍同时只允许一个启停操作。
+
+### 9.5 页面
+
+- **配置切换条**：下拉选项为 `名称（本地 / 远程）` + 当前类型标签 + 地址 + 右侧「新增配置」；切换调用 `config.select`，随后以该 `configId` 重拉状态与流水线。
+- **配置管理抽屉**：列表展示名称、类型标签、当前标记、地址、用户名、Token 是否保存；本地配置另显示「启动服务：xxx」或「本地常开（不启停服务）」。提供「设为当前」「编辑」「删除」与「新增配置」；删除行内二次确认，最后一套禁用删除。
+- **表单**：配置名称、环境类型（只有「本地（本机 Jenkins，可选一键启停）」「远程（远程 Jenkins，不限制系统）」）、Jenkins 地址、用户名、API Token、本地的「启动服务（可选）」。切到本地时自动带入默认地址与默认服务名；输入框下方说明留空按本地常开处理、不显示启停按钮；类型切换时提示本地 macOS 限制（仅可启停）或远程不限制系统。保留前端必填 / URL 校验与后端测试连接。
+- **环境卡**：
+  - 本地 + 启动服务 + macOS：Jenkins 与 OrbStack 两格（OrbStack 未安装时只有 Jenkins）、状态 pill 与启停按钮；`ready` 独立于 OrbStack，OrbStack 停止也照常展示流水线。
+  - 本地 + 启动服务 + 非 macOS：只展示 Jenkins 一格、无启停按钮；提示「本机服务启停仅支持 macOS；Jenkins 可达时仍可直接使用」，流水线照常。
+  - 本地常开：只展示 Jenkins 一格与「在线 / 无法连接」pill，无启停按钮、无 macOS 提示；提示「未填写启动服务，按本地常开使用：Jenkins 可访问即可。」
+  - 远程：只展示 Jenkins 一格与「在线 / 无法连接」pill，无启停按钮、无 macOS 提示。
+- **流水线区**：沿用原工具栏、卡片网格、运行抽屉；查询 / 运行 / 打开 Jenkins 地址均使用当前配置。保存或删除当前配置后主页面自动切到新的激活配置。
+- 轮询：`jd.configId` 跟随激活配置；切换 / 保存 / 删除时清空旧配置数据并立即重拉；在途旧 `status / pipelines` 响应按 `seq` 丢弃。
+
+### 9.6 验证
+
+- `node --check index.js && node --check jenkins/index.js && node --check client.js` 通过。
+- `npm test` 106 项全部通过：新增 `test/jenkins-multi-config.test.js` 4 项 —— ① 旧单配置自动迁移（含默认启动服务）；② 远程配置不探测本机 / 不依赖 OrbStack、使用自己的地址与凭据、显式 `configId`、`open/close` 被拒；③ 更新保留 Token、测试连接失败不覆盖、并发保存两套互不覆盖、删除当前配置自动切换且最后一套不可删；④ **本地常开**：`serviceName: ""` 显式持久化、`kind: "local"`、`managed: false`、`orbstack: null`、`ready/supported` 均为 true、流水线可用、`open/close` 被拒；不传 `serviceName` 更新保持常开；重新填写服务名后恢复 `managed: true`，且 `ready` 不依赖 OrbStack。原 `jenkins.test.js` / `jenkins-save-concurrency.test.js` 同步到 v2 存储结构。
+- `node scripts/smoke.mjs` 通过。
+- **无头 Chrome 联调**（真实 `client.js` + 真实 React 18 + mock Host RPC，平台先 `darwin` 再切 `linux`）：
+  - darwin 本地（有默认启动服务）：双服务项 + 「停止环境」/「打开 Jenkins」、pill「运行中 · 2/2」、无 macOS 提示；
+  - 切 linux + 远程：单 Jenkins、pill「在线」、无启停按钮、无 macOS 提示；运行抽屉按分支 `release` 携带 `configId: "prod"` 触发运行；
+  - 配置管理抽屉显示两套（本地 / 远程）；表单类型只有本地 / 远程（选项文本不含「常开」），切到本地自动带入默认地址 `http://127.0.0.1:8091` 与默认启动服务 `jenkins-lts17`，切回远程隐藏启动服务字段；空表单校验「请填写配置名称」；
+  - 新增远程配置后自动切到远程环境；编辑本地配置（Token 不回显、placeholder「已保存，留空保持不变」，保存不发送 `apiToken` 字段）后，主页面在 linux 下展示单 Jenkins、pill「在线」、提示「本机服务启停仅支持 macOS；Jenkins 可达时仍可直接使用」且流水线照常显示；
+  - 删除非当前配置主页面不变；删除当前配置自动切到剩余配置，最后一套删除按钮禁用并提示至少保留一套；
+  - 通过配置栏「新增配置」创建本地配置：切到本地自动带入默认启动服务，清空启动服务保存 → 列表显示「本地常开（不启停服务）」，主页面描述「本地 Jenkins 环境（常开）」、pill「在线」、仅 Jenkins 一格、无启停按钮 / 无 macOS 提示 / 无 OrbStack 字样，提示按本地常开使用，流水线照常显示；`config.create` 载荷里仅 `serviceName: ""`，没有额外 `managed` / 模式字段；Token 不出现在 DOM；
+  - 全流程无 console 错误 / 未捕获异常；1440 / 1000 / 520 宽度均无横向溢出。

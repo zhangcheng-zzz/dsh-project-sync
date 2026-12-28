@@ -64,11 +64,12 @@ test("session manual/created modals and the doc picker body are React components
   assert.ok(!client.includes("const picked = () => boxes.filter((x) => x.cb.checked).map((x) => x.doc);"));
 });
 
-test("pickTaskForReview and JdSettings bodies are React components", () => {
+test("pickTaskForReview and deploy config management bodies are React components", () => {
   assert.ok(client.includes("function PickTaskForReviewBody("));
-  assert.ok(client.includes("function JdSettingsBody("));
+  assert.ok(client.includes("function JdConfigDrawer("));
+  assert.ok(client.includes("function JdConfigForm("));
   assert.ok(client.includes("mountDrawerReact(body, h(PickTaskForReviewBody"));
-  assert.ok(client.includes("mountDrawerReact(body, h(JdSettingsBody"));
+  assert.ok(client.includes("mountDrawerReact(body, h(JdConfigDrawer"));
   assert.ok(!client.includes('const urlIn = inputEl("text", "http://127.0.0.1:8091"'));
 });
 
@@ -191,6 +192,7 @@ test("tasks page is a React TasksPage with main items and subtask pane", () => {
 
 test("local deploy page is a DeployPage React component", () => {
   assert.ok(client.includes("function DeployPage()"));
+  assert.ok(client.includes("function DeployConfigBar({ s })"));
   assert.ok(client.includes("function DeployEnvCard({ s })"));
   assert.ok(client.includes("function DeployRunsCard({ s })"));
   assert.ok(client.includes("function DeployToolbar({ refresh })"));
@@ -534,4 +536,18 @@ test("drawer shell renders through its React host while callers keep building bo
   assert.ok(!client.includes("drawer.textContent = \"\""));
   assert.ok(!client.includes("drawer.append(dialog)"));
   assert.ok(!client.includes("drawer.classList.toggle(\"side\""));
+});
+
+test("local repos page is a React tab wired through the project detail renderer", () => {
+  assert.ok(client.includes("function LocalReposPage({ projectId })"));
+  assert.ok(client.includes("function GitDiffLines({ text })"));
+  assert.ok(client.includes("function renderLocalRepos(container, headSlot)"));
+  assert.ok(client.includes('{ key: "repos", label: () => "仓库", icon: "branch" }'));
+  assert.ok(client.includes("repos: renderLocalRepos"));
+  assert.ok(client.includes('rpc("git.repos", { projectId })'));
+  assert.ok(client.includes('rpc("git.commit"'));
+  assert.ok(client.includes('rpc("git.push"'));
+  assert.ok(client.includes('rpc("git.unstage"'));
+  assert.ok(client.includes("section.title"));
+  assert.ok(client.includes("lg-callout"));
 });

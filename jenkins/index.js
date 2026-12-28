@@ -1,10 +1,12 @@
-// 本地部署 Host 侧（Jenkins + OrbStack）：服务一键启停、Jenkins 流水线状态 / 分支 / 运行、连接设置。
-// 由上级 index.js 的 apply() 以 applyJenkins(ctx, config.jenkins) 调用；独立数据文件、独立 RPC 路由，不碰项目与云效数据。
+// 部署中心 Host 侧（Jenkins）：多套部署配置（本机 / 线上）、本机服务一键启停（仅本机配置 + macOS）、
+// Jenkins 流水线状态 / 分支 / 运行、连接设置。由上级 index.js 的 apply() 以 applyJenkins(ctx, config.jenkins) 调用；
+// 独立数据文件、独立 RPC 路由，不碰项目与云效数据。
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { withFileLock } from "../store-lock.js";
 
 export const JENKINS_RPC_PATH = "/api/d-jenkins/rpc";
@@ -20,6 +22,8 @@ const DEFAULTS = {
 const BRANCH_PARAM = "BRANCH";
 const JOB_TREE = "jobs[name,displayName,color,url,lastBuild[number,result,timestamp,duration,estimatedDuration,building,actions[parameters[name,value]]]]";
 const JOB_DETAIL_TREE = "name,displayName,color,lastBuild[number,result,timestamp,duration,estimatedDuration,building,actions[parameters[name,value]]],property[parameterDefinitions[name,type,defaultParameterValue[value],choices]]";
+const CONFIG_TYPES = new Set(["local", "remote"]);
+const LEGACY_LOCAL_ID = "local";
 
 export class JenkinsError extends Error {
   constructor(message, status = 400) {
@@ -52,11 +56,6 @@ function expandHome(value) {
   return raw;
 }
 
-function parseBool(value, fallback) {
-  if (value === undefined || value === null || value === "") return fallback;
-  return Boolean(value);
-}
-
 function parsePositive(value, fallback, min = 1000, max = 600000) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
@@ -77,51 +76,140 @@ export function createJenkins(suppliedConfig = {}) {
   };
   config.dataFile = path.resolve(process.cwd(), config.dataFile);
 
-  let active = null; // { action: "open" | "close", startedAt }
-  let lastResult = null;
+  let active = null; // { action: "open" | "close", startedAt, configId, url, serviceName }
+  let lastResult = null; // { configId, action, ok, message, finishedAt }
   const branchCache = new Map();
 
-  // ---- 配置读写 ----
+  // ---- 数据文件：多套配置；兼容旧版单配置 { url, username, apiToken } ----
+  function newConfigId(used) {
+    for (let i = 0; i < 8; i += 1) {
+      const id = "cfg-" + randomUUID().slice(0, 8);
+      if (!used.has(id)) return id;
+    }
+    return "cfg-" + randomUUID();
+  }
+  function normalizeStore(raw) {
+    if (raw && typeof raw === "object" && Array.isArray(raw.configs)) {
+      const seen = new Set();
+      const configs = [];
+      for (const item of raw.configs) {
+        if (!item || typeof item !== "object") continue;
+        let id = cleanText(item.id, 100);
+        if (!id || seen.has(id)) id = newConfigId(seen);
+        seen.add(id);
+        const type = CONFIG_TYPES.has(item.type) ? item.type : "remote";
+        configs.push({
+          id,
+          name: cleanText(item.name, 60) || (type === "local" ? "本地环境" : "远程环境"),
+          type,
+          url: normalizeUrl(item.url) || config.url,
+          username: cleanText(item.username, 200),
+          apiToken: typeof item.apiToken === "string" ? item.apiToken.trim() : "",
+          // 本地配置的启动服务：字段缺失 → 沿用配置的默认服务名（旧版行为）；显式空串 → 本地常开（不启停）
+          serviceName: type === "local"
+            ? (typeof item.serviceName === "string" ? cleanText(item.serviceName, 100) : config.serviceName)
+            : ""
+        });
+      }
+      const activeId = configs.some((c) => c.id === raw.activeId) ? raw.activeId : (configs[0] ? configs[0].id : null);
+      return { version: 2, activeId, configs };
+    }
+    // 旧版单配置格式（或数据文件不存在 / 空对象）：迁移为一条本地配置（默认带启动服务）；保存时才写回新格式。
+    const url = normalizeUrl(raw && raw.url) || config.url;
+    const username = cleanText(raw && raw.username, 200);
+    const apiToken = raw && typeof raw.apiToken === "string" ? raw.apiToken.trim() : "";
+    return {
+      version: 2,
+      activeId: LEGACY_LOCAL_ID,
+      configs: [{
+        id: LEGACY_LOCAL_ID,
+        name: "本地环境",
+        type: "local",
+        url,
+        username,
+        apiToken,
+        serviceName: config.serviceName
+      }]
+    };
+  }
   async function readStored() {
     try {
       const text = await fs.readFile(config.dataFile, "utf8");
       const parsed = JSON.parse(text);
-      return parsed && typeof parsed === "object" ? parsed : {};
+      return normalizeStore(parsed && typeof parsed === "object" ? parsed : {});
     } catch (error) {
-      if (error && error.code === "ENOENT") return {};
+      if (error && error.code === "ENOENT") return normalizeStore({});
       if (error instanceof SyntaxError) {
         console.warn("[dsh-jenkins] data file is not valid JSON, using defaults:", config.dataFile);
-        return {};
+        return normalizeStore({});
       }
       throw new JenkinsError("读取 Jenkins 设置失败：" + errText(error), 500);
     }
   }
-  async function currentConfig() {
-    const stored = await readStored();
-    return {
-      url: normalizeUrl(stored.url || config.url),
-      username: cleanText(stored.username || "", 200),
-      apiToken: typeof stored.apiToken === "string" ? stored.apiToken.trim() : ""
+  async function writeStored(store) {
+    const payload = {
+      version: 2,
+      activeId: store.activeId || null,
+      configs: (store.configs || []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+        url: c.url,
+        username: c.username,
+        apiToken: c.apiToken,
+        // 本地配置始终写出 serviceName：空串表示显式选择「本地常开」（不启停服务）
+        ...(c.type === "local" ? { serviceName: c.serviceName || "" } : {})
+      }))
     };
-  }
-  function publicConfig(cfg) {
-    return { url: cfg.url, username: cfg.username, hasToken: Boolean(cfg.apiToken) };
-  }
-  async function saveStored(next) {
     await fs.mkdir(path.dirname(config.dataFile), { recursive: true });
     const tmp = config.dataFile + ".tmp-" + process.pid + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
-    await fs.writeFile(tmp, JSON.stringify({ url: next.url, username: next.username, apiToken: next.apiToken }, null, 2), { encoding: "utf8", mode: 0o600 });
+    await fs.writeFile(tmp, JSON.stringify(payload, null, 2), { encoding: "utf8", mode: 0o600 });
     await fs.chmod(tmp, 0o600).catch(() => {});
     await fs.rename(tmp, config.dataFile);
     await fs.chmod(config.dataFile, 0o600).catch(() => {});
   }
+  function publicConfig(entry) {
+    if (!entry) return null;
+    const out = {
+      id: entry.id,
+      name: entry.name,
+      type: entry.type,
+      url: entry.url,
+      username: entry.username,
+      hasToken: Boolean(entry.apiToken)
+    };
+    if (entry.type === "local") {
+      out.serviceName = entry.serviceName || "";
+      out.managed = Boolean(entry.serviceName);
+    }
+    return out;
+  }
+  // 指定 configId 时找不到直接 404；未指定时取当前激活配置，没有则返回 null。
+  function pickEntry(store, configId) {
+    const id = cleanText(configId, 100);
+    if (id) {
+      const found = store.configs.find((c) => c.id === id);
+      if (!found) throw new JenkinsError("部署配置不存在或已被删除", 404);
+      return found;
+    }
+    return store.configs.find((c) => c.id === store.activeId) || store.configs[0] || null;
+  }
+  async function readEntry(configId) {
+    return pickEntry(await readStored(), configId);
+  }
+  function requireEntry(entry) {
+    if (!entry) throw new JenkinsError("尚未配置部署环境，请先新增配置", 400);
+    return entry;
+  }
 
   // ---- 子进程：固定可执行文件 + 参数数组，不经 shell ----
   function baseEnv(extra) {
+    const win = process.platform === "win32";
+    const prefix = win ? [] : ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
     return {
       ...process.env,
       HOME: process.env.HOME || os.homedir(),
-      PATH: ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin", process.env.PATH || ""].join(":"),
+      PATH: [...prefix, process.env.PATH || ""].filter(Boolean).join(win ? ";" : ":"),
       ...(extra || {})
     };
   }
@@ -156,13 +244,22 @@ export function createJenkins(suppliedConfig = {}) {
     }
     return "brew";
   }
-  function orbBin() {
-    if (config.orbPath) return expandHome(config.orbPath);
-    const candidates = [path.join(os.homedir(), ".orbstack/bin/orb"), "/usr/local/bin/orb", "/opt/homebrew/bin/orb"];
-    for (const candidate of candidates) {
-      if (fsSync.existsSync(candidate)) return candidate;
+  function orbBinary() {
+    if (config.orbPath) {
+      const custom = expandHome(config.orbPath);
+      return fsSync.existsSync(custom) ? custom : "";
     }
-    return "orb";
+    const candidates = [path.join(os.homedir(), ".orbstack/bin/orb"), "/usr/local/bin/orb", "/opt/homebrew/bin/orb"];
+    return candidates.find((candidate) => fsSync.existsSync(candidate)) || "";
+  }
+  function orbBin() {
+    return orbBinary() || "orb";
+  }
+  // OrbStack 是否安装：没装时本机服务只管理 Jenkins，不探测也不要求 OrbStack（兼容本地常开 / 纯 Jenkins 环境）
+  function orbInstalled() {
+    if (process.platform !== "darwin") return false;
+    if (orbBinary()) return true;
+    return fsSync.existsSync("/Applications/OrbStack.app") || fsSync.existsSync(path.join(os.homedir(), "Applications/OrbStack.app"));
   }
 
   // ---- 状态探测：全部被动，绝不触发启动 ----
@@ -187,47 +284,73 @@ export function createJenkins(suppliedConfig = {}) {
     return r.stdout.toLowerCase().includes("running");
   }
 
-  // ---- 一键启停：Jenkins 与 OrbStack 同开同关，每个动作全进程只有一个在途 ----
-  async function openAll() {
-    if (process.platform !== "darwin") throw new JenkinsError("本机服务控制仅支持 macOS", 400);
+  // ---- 一键启停：仅配置了启动服务的本地配置可用；Jenkins 与 OrbStack 同开同关，每个动作全进程只有一个在途 ----
+  function localControlEntry(store, configId) {
+    const entry = requireEntry(pickEntry(store, configId));
+    if (entry.type !== "local") throw new JenkinsError("仅本地配置支持启停本机服务；远程环境不受平台限制", 400);
+    if (!entry.serviceName) throw new JenkinsError("该本地配置未设置启动服务，按常开使用，无需启停", 400);
+    if (process.platform !== "darwin") throw new JenkinsError("本机服务控制仅支持 macOS；远程环境不受平台限制", 400);
+    return entry;
+  }
+  async function openAll(configId) {
+    const store = await readStored();
+    const entry = localControlEntry(store, configId);
     if (active) return { accepted: false, busy: true, action: active.action };
-    const token = { action: "open", startedAt: Date.now() };
+    const token = {
+      action: "open",
+      startedAt: Date.now(),
+      configId: entry.id,
+      url: entry.url,
+      serviceName: entry.serviceName,
+      orbManaged: orbInstalled()
+    };
     active = token;
     void runOpen(token).finally(() => { if (active === token) active = null; });
-    return { accepted: true, action: "open", startedAt: token.startedAt };
+    return { accepted: true, action: "open", startedAt: token.startedAt, configId: entry.id };
   }
-  async function closeAll() {
-    if (process.platform !== "darwin") throw new JenkinsError("本机服务控制仅支持 macOS", 400);
+  async function closeAll(configId) {
+    const store = await readStored();
+    const entry = localControlEntry(store, configId);
     if (active) return { accepted: false, busy: true, action: active.action };
-    const token = { action: "close", startedAt: Date.now() };
+    const token = {
+      action: "close",
+      startedAt: Date.now(),
+      configId: entry.id,
+      url: entry.url,
+      serviceName: entry.serviceName,
+      orbManaged: orbInstalled()
+    };
     active = token;
     void runClose(token).finally(() => { if (active === token) active = null; });
-    return { accepted: true, action: "close", startedAt: token.startedAt };
+    return { accepted: true, action: "close", startedAt: token.startedAt, configId: entry.id };
   }
-  async function runOpen() {
+  async function runOpen(token) {
     const errors = [];
     try {
-      const url = (await currentConfig()).url;
+      const url = token.url;
       const startedAt = Date.now();
+      const wantOrb = token.orbManaged === true;
       await Promise.all([
         (async () => {
           if (await probeJenkins(url)) return;
-          const r = await runCmd(brewBin(), ["services", "start", config.serviceName], 40000);
+          const r = await runCmd(brewBin(), ["services", "start", token.serviceName], 40000);
           if (r.code !== 0) errors.push("Jenkins 启动命令失败：" + cmdError(r));
         })(),
-        (async () => {
-          if (await orbRunning()) return;
-          const o = await runCmd("/usr/bin/open", ["-a", "OrbStack"], 15000);
-          if (o.code !== 0) errors.push("打开 OrbStack 失败：" + cmdError(o));
-          const r = await runCmd(orbBin(), ["start"], 150000);
-          if (r.code !== 0) errors.push("OrbStack 启动失败：" + cmdError(r));
-        })()
+        wantOrb
+          ? (async () => {
+            if (await orbRunning()) return;
+            const o = await runCmd("/usr/bin/open", ["-a", "OrbStack"], 15000);
+            if (o.code !== 0) errors.push("打开 OrbStack 失败：" + cmdError(o));
+            const r = await runCmd(orbBin(), ["start"], 150000);
+            if (r.code !== 0) errors.push("OrbStack 启动失败：" + cmdError(r));
+          })()
+          : Promise.resolve()
       ]);
       let j = false;
-      let o = false;
+      let o = !wantOrb;
       const deadline = startedAt + config.openTimeoutMs;
       for (;;) {
-        [j, o] = await Promise.all([probeJenkins(url), orbRunning()]);
+        [j, o] = await Promise.all([probeJenkins(url), wantOrb ? orbRunning() : Promise.resolve(true)]);
         if ((j && o) || Date.now() >= deadline) break;
         await sleep(1000);
       }
@@ -238,36 +361,39 @@ export function createJenkins(suppliedConfig = {}) {
         if (!o) missing.push("OrbStack");
         errors.push("等待 " + missing.join("、") + " 就绪超时，可稍后刷新重试");
       }
-      lastResult = { action: "open", ok, message: ok ? "" : Array.from(new Set(errors)).join("；"), finishedAt: Date.now() };
+      lastResult = { configId: token.configId, action: "open", ok, message: ok ? "" : Array.from(new Set(errors)).join("；"), finishedAt: Date.now() };
     } catch (error) {
-      lastResult = { action: "open", ok: false, message: errText(error), finishedAt: Date.now() };
+      lastResult = { configId: token.configId, action: "open", ok: false, message: errText(error), finishedAt: Date.now() };
     }
   }
-  async function runClose() {
+  async function runClose(token) {
     const errors = [];
     try {
-      const url = (await currentConfig()).url;
+      const url = token.url;
+      const wantOrb = token.orbManaged === true;
       await Promise.all([
         (async () => {
-          const r = await runCmd(brewBin(), ["services", "stop", config.serviceName], 40000);
+          const r = await runCmd(brewBin(), ["services", "stop", token.serviceName], 40000);
           if (r.code !== 0) errors.push("Jenkins 停止命令失败：" + cmdError(r));
         })(),
-        (async () => {
-          if (!(await orbRunning())) return;
-          const q = await runCmd("/usr/bin/osascript", ["-e", 'quit app "OrbStack"'], 15000);
-          if (q.code !== 0) errors.push("退出 OrbStack 失败：" + cmdError(q));
-          await sleep(2000);
-          if (await orbRunning()) {
-            const r = await runCmd(orbBin(), ["stop"], 90000);
-            if (r.code !== 0) errors.push("OrbStack 停止失败：" + cmdError(r));
-          }
-        })()
+        wantOrb
+          ? (async () => {
+            if (!(await orbRunning())) return;
+            const q = await runCmd("/usr/bin/osascript", ["-e", 'quit app "OrbStack"'], 15000);
+            if (q.code !== 0) errors.push("退出 OrbStack 失败：" + cmdError(q));
+            await sleep(2000);
+            if (await orbRunning()) {
+              const r = await runCmd(orbBin(), ["stop"], 90000);
+              if (r.code !== 0) errors.push("OrbStack 停止失败：" + cmdError(r));
+            }
+          })()
+          : Promise.resolve()
       ]);
       let j = true;
-      let o = true;
+      let o = wantOrb;
       const deadline = Date.now() + config.closeTimeoutMs;
       for (;;) {
-        [j, o] = await Promise.all([probeJenkins(url), orbRunning()]);
+        [j, o] = await Promise.all([probeJenkins(url), wantOrb ? orbRunning() : Promise.resolve(false)]);
         if ((!j && !o) || Date.now() >= deadline) break;
         await sleep(1000);
       }
@@ -278,38 +404,106 @@ export function createJenkins(suppliedConfig = {}) {
         if (o) still.push("OrbStack");
         errors.push("等待 " + still.join("、") + " 停止超时，可稍后刷新重试");
       }
-      lastResult = { action: "close", ok, message: ok ? "" : Array.from(new Set(errors)).join("；"), finishedAt: Date.now() };
+      lastResult = { configId: token.configId, action: "close", ok, message: ok ? "" : Array.from(new Set(errors)).join("；"), finishedAt: Date.now() };
     } catch (error) {
-      lastResult = { action: "close", ok: false, message: errText(error), finishedAt: Date.now() };
+      lastResult = { configId: token.configId, action: "close", ok: false, message: errText(error), finishedAt: Date.now() };
     }
   }
 
-  async function status() {
-    const cfg = await currentConfig();
-    const [jReach, oRun] = await Promise.all([probeJenkins(cfg.url), orbRunning()]);
-    const phase = active ? (active.action === "open" ? "opening" : "closing") : "idle";
+  async function status(configId) {
+    const store = await readStored();
+    const entry = pickEntry(store, configId);
+    const platform = process.platform;
+    const base = {
+      platform,
+      configs: store.configs.map(publicConfig),
+      activeId: store.activeId,
+      defaults: { url: config.url, serviceName: config.serviceName }
+    };
+    if (!entry) {
+      return {
+        ...base,
+        kind: null,
+        supported: true,
+        phase: "idle",
+        startedAt: null,
+        lastResult: null,
+        jenkins: null,
+        orbstack: null,
+        ready: false,
+        config: null
+      };
+    }
+    const isLocal = entry.type === "local";
+    const managed = isLocal && Boolean(entry.serviceName);
+    // 只有「本地配置 + 配置了启动服务 + macOS + 安装了 OrbStack」才探测 OrbStack 并纳入启停。
+    const orbTracked = managed && process.platform === "darwin" && orbInstalled();
+    const [jReach, oRun] = await Promise.all([
+      probeJenkins(entry.url),
+      orbTracked ? orbRunning() : Promise.resolve(false)
+    ]);
+    const mine = managed && active && active.configId === entry.id ? active : null;
+    const phase = mine ? (mine.action === "open" ? "opening" : "closing") : "idle";
     const svcState = (running) => {
-      if (active && active.action === "open") return running ? "running" : "starting";
-      if (active && active.action === "close") return running ? "stopping" : "stopped";
+      if (mine && mine.action === "open") return running ? "running" : "starting";
+      if (mine && mine.action === "close") return running ? "stopping" : "stopped";
       return running ? "running" : "stopped";
     };
+    const last = managed && lastResult && lastResult.configId === entry.id
+      ? { action: lastResult.action, ok: lastResult.ok, message: lastResult.message, finishedAt: lastResult.finishedAt }
+      : null;
+
+    if (!isLocal) {
+      // 远程配置只通过 HTTP 访问 Jenkins，不探测 / 不控制本机 OrbStack，也不依赖操作系统（任意平台可用）。
+      return {
+        ...base,
+        kind: "remote",
+        supported: true,
+        phase: "idle",
+        startedAt: null,
+        lastResult: null,
+        jenkins: { state: jReach ? "running" : "unreachable", url: entry.url, reachable: jReach },
+        orbstack: null,
+        ready: jReach,
+        config: publicConfig(entry)
+      };
+    }
+    if (!managed) {
+      // 本地常开：未填写启动服务 → 不启停、不探测 OrbStack；Jenkins 可达即可用（启停不是必须）。
+      return {
+        ...base,
+        kind: "local",
+        supported: true,
+        phase: "idle",
+        startedAt: null,
+        lastResult: null,
+        jenkins: { state: jReach ? "running" : "unreachable", url: entry.url, reachable: jReach },
+        orbstack: null,
+        ready: jReach,
+        config: publicConfig(entry)
+      };
+    }
+    // 非 macOS 无法启停：Jenkins 不可达时显示「无法连接」，而不是可被启动的「已停止」
+    const jenkinsState = platform === "darwin" ? svcState(jReach) : (jReach ? "running" : "unreachable");
     return {
-      platform: process.platform,
-      supported: process.platform === "darwin",
+      ...base,
+      kind: "local",
+      supported: platform === "darwin",
       phase,
-      startedAt: active ? active.startedAt : null,
-      lastResult: lastResult || null,
-      jenkins: { state: svcState(jReach), url: cfg.url, reachable: jReach },
-      orbstack: { state: svcState(oRun), running: oRun },
-      ready: jReach && oRun,
-      config: publicConfig(cfg)
+      startedAt: mine ? mine.startedAt : null,
+      lastResult: last,
+      jenkins: { state: jenkinsState, url: entry.url, reachable: jReach },
+      orbstack: orbTracked ? { state: svcState(oRun), running: oRun } : null,
+      // 就绪只看 Jenkins 是否可达：启动服务（Jenkins / OrbStack）不是使用流水线的前提
+      ready: jReach,
+      config: publicConfig(entry)
     };
   }
 
   // ---- Jenkins REST ----
   function requireCredentials(cfg) {
     if (!cfg.username || !cfg.apiToken) {
-      throw new JenkinsError("尚未配置 Jenkins 访问凭据，请点击「设置」填写用户名和 API Token", 400);
+      throw new JenkinsError("尚未配置 Jenkins 访问凭据，请点击「配置连接」填写用户名和 API Token", 400);
     }
   }
   function authHeaders(cfg) {
@@ -393,8 +587,8 @@ export function createJenkins(suppliedConfig = {}) {
     };
   }
 
-  async function listPipelines() {
-    const cfg = await currentConfig();
+  async function listPipelines(configId) {
+    const cfg = requireEntry(await readEntry(configId));
     const data = await jgetJson(cfg, "/api/json", { tree: JOB_TREE });
     const jobs = Array.isArray(data.jobs) ? data.jobs.filter((j) => j && typeof j === "object" && j.name) : [];
     let queued = new Set();
@@ -427,7 +621,10 @@ export function createJenkins(suppliedConfig = {}) {
   async function gitBranches(repoUrl, defaultBranch) {
     const cached = branchCache.get(repoUrl);
     if (cached && Date.now() - cached.at < 30000) return cached.value;
-    const r = await runCmd("git", ["ls-remote", "--heads", repoUrl], 8000, { GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "/usr/bin/false" });
+    // 线上配置在任意平台（含 Windows / Linux）都能读取远程分支；Windows 没有 /usr/bin/false，只用 GIT_TERMINAL_PROMPT 禁止交互
+    const gitEnv = { GIT_TERMINAL_PROMPT: "0" };
+    if (process.platform !== "win32") gitEnv.GIT_ASKPASS = "/usr/bin/false";
+    const r = await runCmd("git", ["ls-remote", "--heads", repoUrl], 8000, gitEnv);
     let value;
     if (r.code !== 0) {
       value = { branches: [], error: r.code === -1 ? "读取远程分支超时" : cleanText(r.stderr || r.stdout, 200) || "读取远程分支失败" };
@@ -444,7 +641,7 @@ export function createJenkins(suppliedConfig = {}) {
     return value;
   }
   async function getJobInfo(name, opts = {}) {
-    const cfg = await currentConfig();
+    const cfg = requireEntry(await readEntry(opts.configId));
     const jobName = validateJobName(name);
     const job = await jgetJson(cfg, "/job/" + encodeURIComponent(jobName) + "/api/json", { tree: JOB_DETAIL_TREE });
     if (!job || typeof job !== "object") throw new JenkinsError("未找到流水线：" + jobName, 404);
@@ -492,9 +689,9 @@ export function createJenkins(suppliedConfig = {}) {
     return info;
   }
 
-  async function runJob(name, branchInput) {
-    const cfg = await currentConfig();
-    const info = await getJobInfo(name, { withBranches: false });
+  async function runJob(name, branchInput, configId) {
+    const cfg = requireEntry(await readEntry(configId));
+    const info = await getJobInfo(name, { withBranches: false, configId });
     const jobName = info.name;
     if (info.building) throw new JenkinsError("流水线正在运行中，请等待本次运行结束", 409);
     // 队列中有同一任务也拒绝重复触发
@@ -535,49 +732,110 @@ export function createJenkins(suppliedConfig = {}) {
     return { ok: true, name: jobName, branch, queueId: m ? Number(m[1]) : null };
   }
 
-  // 读取已存配置 → 连接探测（可能等数秒）→ 写回，整段串行执行：
-  // 两次并发的保存不会都把旧值读进来再各自写回，后一次会看到前一次的结果。
-  let saveQueue = Promise.resolve();
-  async function saveConfigOnce(args = {}) {
+  // ---- 配置管理：保存 / 新增前先测试连接；读改写整段串行，跨进程再由 withFileLock 互斥 ----
+  let writeQueue = Promise.resolve();
+  function enqueueWrite(fn) {
+    const operation = writeQueue.then(fn);
+    writeQueue = operation.catch(() => undefined);
+    return operation;
+  }
+  async function saveConfigOnce(args = {}, options = {}) {
+    const create = options.create === true;
     return withFileLock(config.dataFile, async () => {
-    const stored = await readStored();
-    const url = normalizeUrl(args.url !== undefined && args.url !== null && args.url !== "" ? args.url : (stored.url || config.url));
-    const username = cleanText(args.username !== undefined && args.username !== null ? args.username : (stored.username || ""), 200);
-    const tokenInput = typeof args.apiToken === "string" ? args.apiToken.trim() : "";
-    const apiToken = tokenInput || (typeof stored.apiToken === "string" ? stored.apiToken.trim() : "");
-    if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new JenkinsError("Jenkins 地址必须以 http:// 或 https:// 开头", 400);
-    if (!username) throw new JenkinsError("请填写 Jenkins 用户名", 400);
-    if (!apiToken) throw new JenkinsError("请填写 Jenkins API Token", 400);
-    const probeCfg = { url, username, apiToken };
-    const data = await jgetJson(probeCfg, "/api/json", { tree: "mode" }, { timeoutMs: 8000 }).catch((error) => {
-      if (error instanceof JenkinsError && (error.status === 401 || error.status === 403)) throw error;
-      throw error;
-    });
-    if (!data || typeof data !== "object") throw new JenkinsError("连接测试失败：返回内容异常", 502);
-    await saveStored({ url, username, apiToken });
-    return publicConfig({ url, username, apiToken });
+      const store = await readStored();
+      let existing = null;
+      if (!create) {
+        existing = pickEntry(store, args.id);
+      }
+      const typeInput = args.type !== undefined && args.type !== null && args.type !== "" ? String(args.type) : (existing ? existing.type : "local");
+      if (!CONFIG_TYPES.has(typeInput)) throw new JenkinsError("配置类型只能选择本地或远程", 400);
+      const type = typeInput;
+      const name = cleanText(args.name !== undefined && args.name !== null && args.name !== "" ? args.name : (existing ? existing.name : ""), 60) || (type === "local" ? "本地环境" : "远程环境");
+      const url = normalizeUrl(args.url !== undefined && args.url !== null && args.url !== "" ? args.url : (existing ? existing.url : config.url));
+      const username = cleanText(args.username !== undefined && args.username !== null ? args.username : (existing ? existing.username : ""), 200);
+      const tokenInput = typeof args.apiToken === "string" ? args.apiToken.trim() : "";
+      const apiToken = tokenInput || (existing && existing.apiToken ? existing.apiToken : "");
+      // 本地配置的启动服务可选：显式传空串 = 本地常开（不启停服务）；不传时本地已有配置沿用原值，其它情况用默认服务名
+      const existingLocal = existing && existing.type === "local";
+      const serviceName = type === "local"
+        ? (typeof args.serviceName === "string"
+          ? cleanText(args.serviceName, 100)
+          : (existingLocal && typeof existing.serviceName === "string" ? existing.serviceName : config.serviceName))
+        : "";
+      if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new JenkinsError("Jenkins 地址必须以 http:// 或 https:// 开头", 400);
+      if (!username) throw new JenkinsError("请填写 Jenkins 用户名", 400);
+      if (!apiToken) throw new JenkinsError("请填写 Jenkins API Token", 400);
+      const probeCfg = { url, username, apiToken };
+      const data = await jgetJson(probeCfg, "/api/json", { tree: "mode" }, { timeoutMs: 8000 });
+      if (!data || typeof data !== "object") throw new JenkinsError("连接测试失败：返回内容异常", 502);
+      const next = {
+        id: existing ? existing.id : newConfigId(new Set(store.configs.map((c) => c.id))),
+        name,
+        type,
+        url,
+        username,
+        apiToken,
+        serviceName
+      };
+      const configs = existing ? store.configs.map((c) => (c.id === existing.id ? next : c)) : [...store.configs, next];
+      await writeStored({ version: 2, activeId: next.id, configs });
+      return publicConfig(next);
     }, { timeoutMs: 30000, staleMs: 120000 });
   }
   function saveConfig(args = {}) {
-    const operation = saveQueue.then(() => saveConfigOnce(args));
-    saveQueue = operation.catch(() => undefined);
-    return operation;
+    return enqueueWrite(() => saveConfigOnce(args, { create: false }));
+  }
+  function createConfig(args = {}) {
+    return enqueueWrite(() => saveConfigOnce(args, { create: true }));
+  }
+  function deleteConfig(id) {
+    const configId = cleanText(id, 100);
+    return enqueueWrite(() => withFileLock(config.dataFile, async () => {
+      if (!configId) throw new JenkinsError("缺少配置 ID", 400);
+      const store = await readStored();
+      const target = store.configs.find((c) => c.id === configId);
+      if (!target) throw new JenkinsError("部署配置不存在或已被删除", 404);
+      if (store.configs.length <= 1) throw new JenkinsError("至少保留一套部署配置，可先新增再删除", 400);
+      const configs = store.configs.filter((c) => c.id !== configId);
+      const activeId = store.activeId === configId ? configs[0].id : store.activeId;
+      await writeStored({ version: 2, activeId, configs });
+      return { deletedId: configId, activeId, configs: configs.map(publicConfig) };
+    }, { timeoutMs: 15000 }));
+  }
+  function selectConfig(id) {
+    const configId = cleanText(id, 100);
+    return enqueueWrite(() => withFileLock(config.dataFile, async () => {
+      if (!configId) throw new JenkinsError("缺少配置 ID", 400);
+      const store = await readStored();
+      const target = store.configs.find((c) => c.id === configId);
+      if (!target) throw new JenkinsError("部署配置不存在或已被删除", 404);
+      if (store.activeId !== configId) await writeStored({ version: 2, activeId: configId, configs: store.configs });
+      return { activeId: configId, config: publicConfig(target) };
+    }, { timeoutMs: 15000 }));
+  }
+  async function listConfigs() {
+    const store = await readStored();
+    return { activeId: store.activeId, configs: store.configs.map(publicConfig), defaults: { url: config.url, serviceName: config.serviceName } };
   }
 
   async function rpc(method, args = {}) {
     switch (cleanText(method, 80)) {
-      case "status": return status();
-      case "open": return openAll();
-      case "close": return closeAll();
-      case "pipelines": return listPipelines();
-      case "pipeline": return getJobInfo(args && args.name, { withBranches: true });
-      case "run": return runJob(args && args.name, args && args.branch);
+      case "status": return status(args && args.configId);
+      case "open": return openAll(args && args.configId);
+      case "close": return closeAll(args && args.configId);
+      case "pipelines": return listPipelines(args && args.configId);
+      case "pipeline": return getJobInfo(args && args.name, { withBranches: true, configId: args && args.configId });
+      case "run": return runJob(args && args.name, args && args.branch, args && args.configId);
+      case "config.list": return listConfigs();
       case "config.save": return saveConfig(args || {});
+      case "config.create": return createConfig(args || {});
+      case "config.delete": return deleteConfig(args && args.id);
+      case "config.select": return selectConfig(args && args.id);
       default: throw new JenkinsError("未知操作：" + cleanText(method, 80), 404);
     }
   }
 
-  return { rpc, status, openAll, closeAll, listPipelines, getJobInfo, runJob, saveConfig, config };
+  return { rpc, status, openAll, closeAll, listPipelines, getJobInfo, runJob, saveConfig, createConfig, deleteConfig, selectConfig, listConfigs, config };
 }
 
 // ---- HTTP 辅助：与现有插件路由保持同样的 JSON 包络 ----

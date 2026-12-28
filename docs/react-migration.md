@@ -50,7 +50,7 @@
 | 云效测试/制品页 | `YxTestsPage` / `YxPlanGrid` / `YxPlanCard`、`YxPackagesPage` / `YxPackageGrid` / `YxPackageCard` / `YxPager` / `YxRequirementCard` | `renderTests`/`renderPackages` → `mountYxReact(main, ...)` + `YxPageHead`；统计条、加载/错误/缓存提示、空态、卡片、上下分页器 |
 | 云效概览（dashboard） | `YxDashboardPage` / `YxFlowGrid` / `YxFlowCard` | `createYunxiaoWorkbench.renderDashboard` → `mountYxReact(main, ...)` + `YxPageHead`；6 个统计块跳页签、待处理缺陷卡用 `YxDefectTable`、流程编排卡 |
 | 云效设置页（overview） | `YxOverviewPage` / `YxAccountGrid` / `YxAccountCard` / `YxProjectCard` / `YxWorkspaceBindingCard` / `YxStatTile` / `YxButton` / `YxEmpty` / `YxPageHead` | `createYunxiaoWorkbench.renderOverview` → `mountYxReact(main, ...)` + `mountYxReact(headSlot, YxPageHead)`；`saveWorkspaceBinding`/`loadProjects` 等动作保留 |
-| 本地部署 | `DeployPage` / `DeployEnvCard` / `DeploySvcTile` / `DeployRunsCard` / `DeployToolbar` / `DeployResults` / `DeployRunRow` / `DeployEmptyState` / `DeploySkeleton` / `JdButton` | `renderDeploy` 只留 `pageHead` 后 `mountPageReact`；`jd` 仍负责轮询/取数；筛选/搜索/排序只触发组件内 `setTick` 重绘（不再 `renderAll`），读取 `jd.*` 共享状态 |
+| 部署中心 | `DeployPage` / `DeployEnvCard` / `DeploySvcTile` / `DeployRunsCard` / `DeployToolbar` / `DeployResults` / `DeployRunRow` / `DeployEmptyState` / `DeploySkeleton` / `JdButton` | `renderDeploy` 只留 `pageHead` 后 `mountPageReact`；`jd` 仍负责轮询/取数；筛选/搜索/排序只触发组件内 `setTick` 重绘（不再 `renderAll`），读取 `jd.*` 共享状态 |
 
 任务页无任务时由 React `TasksEmptyState` 渲染空态（`mountPageReact(container, h(TasksEmptyState, { onCreate: talk }))`），不再使用命令式 `emptyState` / `btn`。
 页面级 root 登记在 `pageReactRoots`：`renderAll()` 清空 `mainEl` 前统一 unmount；`dispose()` 兜底也清理。
@@ -59,7 +59,7 @@
 
 | 模块 | React 组件 | 说明 |
 |---|---|---|
-| 项目页面页头 | `PageHead` | 项目工作台 8 个页面（项目列表 / 概览 / 任务 / 文档 / 审核 / 会话 / 动态 / 本地部署）统一走 `mountPageReact(headSlot, h(PageHead, { title, desc, actions }))`，输出与 `YxPageHead` 同构；actions 使用 `RButton` / `RowMenuButton` / `ExpandButton` / `CloseButton`（`RButton` 支持 `title`、`ariaLabel`、`disabled`） |
+| 项目页面页头 | `PageHead` | 项目工作台 8 个页面（项目列表 / 概览 / 任务 / 文档 / 审核 / 会话 / 动态 / 部署中心）统一走 `mountPageReact(headSlot, h(PageHead, { title, desc, actions }))`，输出与 `YxPageHead` 同构；actions 使用 `RButton` / `RowMenuButton` / `ExpandButton` / `CloseButton`（`RButton` 支持 `title`、`ariaLabel`、`disabled`） |
 | 行尾折叠菜单 | `RowMenuButton` | 替代旧 `rowMenuBtn`；用于项目列表页头、会话页头、项目侧栏「项目操作」。点击时用 `event.currentTarget` 作浮层锚点 |
 | 项目侧栏 | `ProjectSide` / `Brand` / `ModeButton` | 品牌行 +「项目 / 云效」模式切换、项目切换菜单、6 个页签（含计数 / 告警点）、设备与工作区、底部「项目操作」/ 大屏 / 关闭；旧 `buildSide` / `buildBrand` / `modeBtn` 已删除 |
 | 云效侧栏 | `YxSide` | 复用 `Brand` / `ModeButton`；账号 / 项目切换菜单 + 8 个页签（纯字符串 label 直接渲染）+ 引擎状态；旧 `buildYxSide` 已删除 |
@@ -80,7 +80,7 @@
 
 ## 迁移状态 / 已知缺口
 
-- **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`，正文均由调用方以 `renderBody` / `renderFoot` 做 React 渲染（见「云效弹窗（yxModal）正文」）。
+- **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/部署中心）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`，正文均由调用方以 `renderBody` / `renderFoot` 做 React 渲染（见「云效弹窗（yxModal）正文」）。
 - **`DomChunk`**：`DomChunk` 与 `PopMenuNodes` 辅助组件已删除，客户端不再用占位容器嵌旧 DOM；项目工作台页面 root 由 `pageReactRoots` 管理，云效页面 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact`/`unmountYxReact`）管理，`render()`/`stop()` 前统一 unmount；React 页不走 `yxLiftPageHead`。
 - **仍返回 DOM 节点的构建器**：已清理 26 个无调用方的旧命令式构建器/辅助（`emptyState`、`renderRequirement`、`pager`、`cardEl`、`activityList`、`personBadge`、`defectChip`、`yxButton`、`yxField`、`yxInput`、`fieldEl`、`inputEl`、`textareaEl`、`selectEl`、`runBadge`、`policyModeBadge`、`statTile`、`taskAttentionBadges`、`taskStatusBadge`、`applyDefectStatusTone`、`applyDefectRecordTone`、`selectedOptionText`、`icon`、`btn`、`badge`、`empty`）。客户端仅剩 `el()`（toast 无 React 时的退化路径、`mountDrawerReact` 的 host 容器）与 `yxNode()`（`renderRich` / `richSource` / 附件链等富文本底层 DOM 构造）仍在使用；项目页头/侧栏、云效侧栏、`yxModal` 正文、任务页空态均已 React 化，弹层菜单项不再嵌旧 DOM。
 - **多语言**：按用户要求已整体移除（2026-12-28），随后清理了残留的翻译占位：不再有 `LOCALE_DICTS` / `TR_TEXT_RULES` / `ctx.locale` 订阅与语言切换重绘，`tr()` / `trText()` / `ZH_TEXT` / `localizedLabels` 均已删除；客户端仅中文，文案直接内联，状态 / 分类标签直接使用中文映射表 `L`；`locale/` 仅保留中文插件元数据 `zh.json`。

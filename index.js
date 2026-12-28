@@ -25,6 +25,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { applyYunxiao } from "./yunxiao/index.js";
 import { applyJenkins } from "./jenkins/index.js";
+import { createLocalGit, GitError } from "./git/index.js";
 import { withFileLock } from "./store-lock.js";
 
 const execFileAsync = promisify(execFile);
@@ -1040,6 +1041,25 @@ function createService(options) {
     deviceName: cleanText(options.deviceName, 60) || "本机",
     localWorkspaceName: cleanText(options.localWorkspaceName, 120),
     defaultUserId: clampInt(options.defaultUserId, 1, 1, Number.MAX_SAFE_INTEGER)
+  };
+  const localGit = createLocalGit();
+  // 本地仓库只认项目在本机绑定的工作区路径，不接受客户端传入任意目录
+  const resolveGitWorkspace = async (projectId) => {
+    const id = Number(projectId);
+    if (!Number.isInteger(id) || id <= 0) fail("缺少项目 ID", 422);
+    return readStore(file, (store) => {
+      findOr404(store.projects, id, "项目");
+      const binding = store.bindings.find((b) => b.projectId === id && b.deviceName === settings.deviceName && b.localPath)
+        || store.bindings.find((b) => b.projectId === id && b.localPath);
+      if (!binding) fail("当前项目尚未在本机绑定工作区，无法查看本地仓库", 409);
+      return binding.localPath;
+    });
+  };
+  const withLocalGit = async (task) => {
+    try { return await task(); } catch (error) {
+      if (error instanceof GitError) throw new PsError(error.message, error.status || 400);
+      throw error;
+    }
   };
 
   const attachSessionQuery = (sq) => { sessionQuery = sq || null; };
@@ -2939,6 +2959,39 @@ function createService(options) {
         return { review, task, hints };
       });
     },
+    // ---- 本地仓库：读取改动 / 差异 / 提交记录，做无冲突的基础暂存、提交、推送 ----
+    // 冲突、合并 / 变基 / 遴选进行中时，写操作在 git/index.js 一律拒绝并提示去外部处理
+    async gitRepos(args = {}) {
+      return withLocalGit(async () => localGit.listRepos(await resolveGitWorkspace(args.projectId)));
+    },
+    async gitStatus(args = {}) {
+      return withLocalGit(async () => localGit.status(await resolveGitWorkspace(args.projectId), String(args.repo ?? "")));
+    },
+    async gitDiff(args = {}) {
+      return withLocalGit(async () => localGit.diff(await resolveGitWorkspace(args.projectId), String(args.repo ?? ""), { path: args.path }));
+    },
+    async gitLog(args = {}) {
+      return withLocalGit(async () => localGit.log(await resolveGitWorkspace(args.projectId), String(args.repo ?? ""), { limit: args.limit }));
+    },
+    async gitShow(args = {}) {
+      return withLocalGit(async () => localGit.showCommit(await resolveGitWorkspace(args.projectId), String(args.repo ?? ""), { hash: args.hash }));
+    },
+    async gitStage(args = {}) {
+      return withLocalGit(async () => localGit.stage(await resolveGitWorkspace(args.projectId), String(args.repo ?? ""), { paths: args.paths }));
+    },
+    async gitUnstage(args = {}) {
+      return withLocalGit(async () => localGit.unstage(await resolveGitWorkspace(args.projectId), String(args.repo ?? ""), { paths: args.paths }));
+    },
+    async gitCommit(args = {}) {
+      return withLocalGit(async () => localGit.commit(await resolveGitWorkspace(args.projectId), String(args.repo ?? ""), { message: args.message }));
+    },
+    async gitPush(args = {}) {
+      return withLocalGit(async () => localGit.push(await resolveGitWorkspace(args.projectId), String(args.repo ?? "")));
+    },
+    async gitFetch(args = {}) {
+      return withLocalGit(async () => localGit.fetch(await resolveGitWorkspace(args.projectId), String(args.repo ?? "")));
+    },
+
     // 把 running 超时的审核标记为 stale（只读列表里已按时间推导 stale，这里用于显式落库）
     async reviewExpire(args) {
       return withStore(file, (store) => {
@@ -3090,6 +3143,16 @@ function createRpc(service) {
       case "review.report": return service.reviewReport(args);
       case "review.decide": return service.reviewDecide(args);
       case "review.expire": return service.reviewExpire(args);
+      case "git.repos": return service.gitRepos(args);
+      case "git.status": return service.gitStatus(args);
+      case "git.diff": return service.gitDiff(args);
+      case "git.log": return service.gitLog(args);
+      case "git.show": return service.gitShow(args);
+      case "git.stage": return service.gitStage(args);
+      case "git.unstage": return service.gitUnstage(args);
+      case "git.commit": return service.gitCommit(args);
+      case "git.push": return service.gitPush(args);
+      case "git.fetch": return service.gitFetch(args);
       default:
         throw new PsError(`未知操作：${cleanText(method, 60)}`, 404);
     }
@@ -4234,7 +4297,7 @@ function apply(ctx, suppliedConfig = {}) {
   } catch (error) {
     console.warn("[dsh-project-sync] yunxiao skipped:", error instanceof Error ? error.message : error);
   }
-  // 本地部署（Jenkins + OrbStack）：独立子模块 / 数据文件 / RPC 路由，异常只跳过自己
+  // 部署中心（Jenkins 多配置：本地 / 远程）：独立子模块 / 数据文件 / RPC 路由，异常只跳过自己
   try {
     applyJenkins(ctx, suppliedConfig.jenkins && typeof suppliedConfig.jenkins === "object" ? suppliedConfig.jenkins : {});
   } catch (error) {
@@ -4249,6 +4312,7 @@ export {
   apply,
   applyJenkins,
   applyYunxiao,
+  createLocalGit,
   createRpc,
   createService,
   defaultStore,

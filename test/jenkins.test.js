@@ -133,7 +133,7 @@ test("saveConfig tests connection, stores token in its own file and never return
   await assert.rejects(() => jk.saveConfig({ url: "http://127.0.0.1:1/", username: "admin", apiToken: "new-tok" }), /无法连接 Jenkins/);
   // 地址不可达：连接测试失败时不应覆盖原有配置
   const still = JSON.parse(await fs.readFile(dataFile, "utf8"));
-  assert.equal(still.apiToken, "tok");
+  assert.equal(still.apiToken, "tok", "failed save leaves the legacy file untouched");
 
   // 使用真实可达的地址（从数据文件读取本次测试服务器端口）
   const current = JSON.parse(await fs.readFile(dataFile, "utf8"));
@@ -143,7 +143,9 @@ test("saveConfig tests connection, stores token in its own file and never return
   assert.equal(ok.hasToken, true);
   assert.equal(ok.username, "admin");
   const updated = JSON.parse(await fs.readFile(dataFile, "utf8"));
-  assert.equal(updated.apiToken, "new-tok");
+  assert.equal(updated.version, 2);
+  assert.equal(updated.activeId, "local");
+  assert.equal(updated.configs[0].apiToken, "new-tok");
   const mode = (await fs.stat(dataFile)).mode & 0o777;
   assert.equal(mode, 0o600);
 

@@ -1,10 +1,10 @@
 # dsh-project-sync · 项目工作台
 
-> 让 agent 与人围绕同一份项目数据工作的轻量项目管理工作台：**固定概览文档（短）+ 自由格式、无分类的其他文档 + 任务（主任务 / 子任务）+ 审核**；并内置**云效工作台**（账号与项目、缺陷处理与通知、流水线、代码、规则驱动的缺陷自动处理），侧栏「项目 | 云效」一键切换；项目工作台内另有「本地部署」入口，一键启停本机 Jenkins + OrbStack、查看流水线状态、选分支运行。
+> 让 agent 与人围绕同一份项目数据工作的轻量项目管理工作台：**固定概览文档（短）+ 自由格式、无分类的其他文档 + 任务（主任务 / 子任务）+ 审核**；并内置**云效工作台**（账号与项目、缺陷处理与通知、流水线、代码、规则驱动的缺陷自动处理），侧栏「项目 | 云效」一键切换；项目工作台内另有「部署中心」入口：保存多套 Jenkins 配置（本地 / 远程），本地配置可选填写启动服务（macOS 下可一键启停本机 Jenkins 与 OrbStack，留空则按本地常开、Jenkins 可达即可用），远程配置只走 Jenkins HTTP、不限制操作系统；查看流水线状态、选分支运行；项目侧栏新增「仓库」页签：自动识别绑定工作区根与一级子目录中的 Git 仓库，查看改动 / 差异 / 提交记录，做无冲突的暂存、提交、推送与 fetch（冲突、合并 / 变基进行中时只读并提示，不做冲突解决与 IDE 编辑）。
 >
 > A lightweight project workbench for DSH: one fixed concise overview doc + free-form, category-less docs + tasks (main tasks with subtasks) + reviews; every task uses the same list row, and tasks with subtasks carry a compact "has subtasks" marker that expands a progress board and the subtask list. The top type filter defaults to All, with Plain tasks and Has subtasks options; review sessions are always newly created. A built-in Yunxiao (Alibaba Cloud DevOps) workbench — accounts & projects, defect handling & notifications, pipelines, code, rule-driven defect automation — is one sidebar switch away.
 
-![version](https://img.shields.io/badge/version-0.11.0-4f46e5)
+![version](https://img.shields.io/badge/version-0.12.0-4f46e5)
 ![platform](https://img.shields.io/badge/DSH-plugin-0ea5e9)
 ![storage](https://img.shields.io/badge/storage-local%20JSON-a56207)
 ![UI](https://img.shields.io/badge/UI-vanilla%20DOM%20·%20no%20build-17754c)
@@ -24,6 +24,7 @@
 | 7 | **结果卡短提示、任务内作答** | 执行结果用轻量标签写入交接（状态 / 结论 / 要点 / 待选择 / 待提供），工作台解析成有重点的结果卡：单选直接点选、多选勾选后提交，SQL 结果 / 日志等补充在专用输入框提交；全部答完点「发送」，由工作台以插件任务通知（可展开的上下文注入行）把回答写回原执行会话并唤醒 agent 继续，**不显示成蓝色用户聊天气泡**、不覆盖已有草稿；agent 读取 `responses` 继续；等待用户输入期间不显示审核 / 完成入口；旧纯文本交接原样折叠兼容 |
 | 8 | **文档双文本（业务 + 链路）** | 业务规则型主题文档在同一篇文档里放两个正文：`content` 是业务正文（默认阅读，给产品 / 运营 / 测试 / 业务开发讲规则、计算公式、算例、边界与待确认），可选的 `implContent` 是实现链路附卷（给 AI / 开发 / 排查的入口、调用链、表、源码索引与实现风险）。规范 / SOP / 部署 / 排查 / 仓库地图等保持单文本，不强制拆。两段同编号、同版本、一起留版与回滚；文档页在有附卷时出现「业务规则 | 实现链路」切换；`pm_get_doc` 默认只返回业务正文，传 `withImpl: true` 才取链路 |
 | 9 | **文档垃圾箱** | 文档 ⋯ 菜单「移入垃圾箱」为软删除（不立即物理删除，连同子文档）；文档页顶部「文档 / 垃圾箱」页签可只读预览已删除文档（含删除时间与正文），可恢复（保留版本历史）或彻底删除（二次确认，清除文档与历史版本）；概览文档固定不可删除；垃圾箱文档不出现在活跃文档列表、`@` 引用与文档会话中 |
+| 10 | **本地仓库只做看与无冲突提交** | 只识别项目绑定工作区根（若本身是 Git 仓库）与一级子目录里的仓库（`.git` 目录或文件均可，不递归更深层）；改动按已暂存 / 未暂存分别看 diff，文件级暂存 / 取消暂存、按已暂存内容提交、推送当前分支并展示提交记录；不提供 merge / rebase / cherry-pick / pull / 切分支 / 强制推送。仓库存在未解决冲突或处于合并 / 变基 / 遴选 / 回退中时只读并提示到 VSCode / 终端处理；推送显式指定当前分支与上游目标（不受全局 `push.default` / `push.followTags` 影响），领先且未落后才可推，落后 / 分叉时直接禁用或拒绝并提示，不自动合并或变基 |
 
 ## 页面
 
@@ -33,8 +34,16 @@
 | **文档** | 项目固定概览文档 + 其他文档清单与正文；文档没有分类；页顶「文档 / 垃圾箱」页签切换（垃圾箱只读预览已删除文档，可恢复或彻底删除并清除历史版本），文档 ⋯「移入垃圾箱」为软删除（含子文档）而非永久删除；概览文档固定存在，不可删除 / 彻底删除；文档树「文档（N）」标题下有搜索框，按文档标题模糊搜索（包含匹配、匹配数与无结果提示、Esc 清空，只过滤左侧列表不改当前文档）；**有 `implContent` 的双文本文档**在文档页顶部显示「业务规则 | 实现链路」页签，默认读业务正文；工作台不提供新建文档入口（新文档由 agent 在文档会话中经 `pm_update_doc` 创建，用户自定义文档可直接放在工作区目录）；⋯ 菜单「基本信息」弹窗改标题 / 状态，「历史版本」可逐版展开对照并回滚；带 ✦ 的「撰写 / 修改」表示跳到 agent 文档会话改正文，可先多选文档（勾选弹窗默认选中当前文档），一次会话沟通多篇并按所选文档逐一写入留版；DSH 输入框 `@` 菜单的「项目文档」分组也可直接引用当前项目的文档（逻辑引用 `[[DOC-xxx]]`） |
 | **任务** | 任务列表统一为四列（编号 / 主任务 / 状态 / 操作），普通任务与含子任务的任务行样式一致；列表上方筛选栏为状态下拉、类型下拉（默认「全部」，选项「普通任务」「存在子任务」）与主任务搜索。顶部展示全部子任务的汇总条；无子任务的主任务保留行内执行 / 完成等全部操作。含子任务的任务行标题与优先级标签后带一枚紧凑的 `含子任务 N` 标识，点击标识展开 / 收起（默认全部折叠，可同时展开多个），面板左侧是进度看板（平均推进环形图、已完成数、状态分布条与图例），右侧是子任务列表（`全部 / 进行中 / 待审核 / 已完成 / 待开始` 页签筛选、每项进度与行内操作）。子任务沿用主任务同款行内主操作 + ⋯ 菜单（执行 / 继续 / 审核 / 处理 / 发送、标记待审核 / 完成 / 重开、查看会话）；点击任务行（主任务或子任务）任意位置在右侧打开详情面板，列表保持可见，点另一行直接切换；面板顶部是一行状态提示，底部固定操作栏只放一个主按钮 + ⋯（结果卡、说明、依赖、执行会话、审核记录在中间滚动；主任务面板列出子任务并可一键展开）；行内「含子任务」胶囊与行尾按钮各自独立，不会误触发整行点击。任务创建只保留「新建」入口（agent 经 `pm_create_task` 落库，只写标题 + 说明）；主任务状态与平均推进由子任务实时汇总；完成由人点「完成」确认（agent 不得自行置 done）；结果卡作答 / 发送 / 旧纯文本兼容与之前一致 |
 | **审核** | 审核记录与详情：变更集快照、五维 findings（可忽略）、会话要求逐条核对、裁决记录、验收通过 / 打回；窄容器（≤1200px）与文档页一致：记录列表收起为详情头「审核记录」数量下拉按钮；未发起时可点「发起审核」（该审核已有审核会话时只显示「打开会话」，不重复新建）；右上角「审核改动」固定审核当前工作区改动；未关联任务的审核不显示验收 / 打回，只可关闭或重新审核当前改动 |
+| **仓库** | 自动识别绑定工作区根（若本身是 Git 仓库）与一级子目录中的 Git 仓库：顶部仓库条显示分支与改动数；每个仓库查看改动文件（已暂存 / 未暂存 / 未跟踪 / 冲突）、按已暂存与未暂存分段查看文本差异（含新文件与二进制提示）、逐文件暂存 / 取消暂存、填写提交说明后提交已暂存文件、推送当前分支（无上游且仅一个远端时自动设置上游；有上游时显式推当前分支到上游远端与目标分支，不受全局 push 配置影响；领先且未落后才可推）、fetch 刷新领先 / 落后、查看最近 30 条提交与单次提交内容；存在冲突或合并 / 变基 / 遴选 / 回退进行中时只读并提示，写操作前后端双重拒绝；落后 / 分叉时推送按钮禁用或后端直接拒绝并提示同步，不自动合并、变基或强推 |
 | **会话** | 只登记工作台发起的会话纪要（直接在 agent 中发起的会话不关联；不查询工作区会话清单、无手动关联入口）；新建通用会话同样经 `session.start` 登记；会话卡片不显示「设计 / 修复」模式徽标（也不可切换），点卡片标题或 ⋯「打开会话」可直接跳到对应的 DSH 会话；勾选后才出现批量「审核 / 删除 / 取消选择」；页头 ⋯ 菜单「清空会话记录」一次删除本项目全部会话纪要关联（二次确认；只删工作台纪要记录，不删除 DSH 会话，也不影响任务 / 审核记录）；支持全选 / 取消全选 |
 | **动态** | 全项目变更时间线 |
+
+## 本地仓库（项目页签「仓库」）
+
+- **识别**：只扫描绑定工作区根（若自身有 `.git`，包含工作区根仓库）与它的一级子目录；`node_modules` 与 `.git` 本身跳过，目录符号链接不跟随；`.git` 为文件（worktree / 子模块）同样识别。不递归更深层。
+- **只读查看**：每个仓库展示当前分支、HEAD、上游、领先 / 落后数、改动文件与状态（已暂存 / 未暂存 / 未跟踪 / 冲突）、分段 diff、最近 30 条提交；未跟踪新文件在页面内以新增内容预览（大文件、二进制只提示不展开），已跟踪文件的 diff 分「已暂存（将提交）」与「未暂存（不会包含在本次提交）」两段，避免把未暂存内容误当成将提交内容。
+- **写操作边界**：仅提供逐文件 `add` / `restore --staged`、`commit -m`（只提交暂存区）、`push`（显式 refspec：无上游且唯一远端时 `--set-upstream` 推到同名分支；有上游时读取 `branch.<name>.remote` / `.merge` 只推当前分支到该上游，附 `--no-follow-tags --recurse-submodules=no`，不受全局 `push.default` / `push.followTags` 影响，绝不 `--force`）、`fetch --all`（只更新远端跟踪状态）。仓库存在未合并文件，或处于 merge / rebase / cherry-pick / revert / 提交序列途中时，所有写操作（暂存、取消暂存、提交、推送）前后端都拒绝并提示去 VSCode / 终端处理；不提供解决冲突、合并、变基、切换分支、强制推送或编辑器。推前预检：无远端、空仓库、分离 HEAD、无待推提交、落后远端或上游不是远端分支时按钮禁用并说明原因（落后时页面还显示「需要同步」提醒）；后端同样拒绝。未预检到的远端领先 / 分叉（non-fast-forward）直接失败并提示，不自动 pull / merge / rebase，本地与远端都不改写。
+- **实现**：Host 侧独立模块 `git/index.js`（`createLocalGit`，只用系统 `git` CLI，无新依赖）；主服务 `git.*` RPC 只接受项目 ID + 已识别的仓库标识（工作区根 `.` 或一级子目录名）与当前 status 中存在的文件路径，路径与仓库标识严格校验，git 参数全部走 `execFile` 数组；同一仓库写操作互斥，输出中的凭据 URL 脱敏。客户端为项目页签「仓库」（`client.js` 的 `LocalReposPage`），无构建步骤、复用现有 `dps-*` 样式。
 
 ## 云效工作台（内置）
 
@@ -53,28 +62,33 @@
 | **设置** | 多个云效组织与个人访问令牌（账号卡片一键切换）、当前项目、为项目绑定 DSH 工作区 |
 | **离线回退** | 项目 / 缺陷 / 流水线列表写入文本缓存，OpenAPI 暂时失败时展示缓存并标记时间 |
 
-详见 [docs/yunxiao/README.md](docs/yunxiao/README.md)（令牌权限、规则引擎、数据文件说明）。如果 profile 里还装着旧的 `dsh-yunxiao`，需要 `dsh plugin --profile web remove -w dsh-yunxiao` 后重启，否则两份 `yunxiao_*` 工具与路由会冲突。
+详见 [docs/yunxiao/README.md](https://github.com/zhangcheng-zzz/dsh-project-sync/blob/main/docs/yunxiao/README.md)（令牌权限、规则引擎、数据文件说明）。如果 profile 里还装着旧的 `dsh-yunxiao`，需要 `dsh plugin --profile web remove -w dsh-yunxiao` 后重启，否则两份 `yunxiao_*` 工具与路由会冲突。
 
-## 本地部署（Jenkins + OrbStack）
+## 部署中心（Jenkins 多配置：本地 / 远程）
 
-在项目工作台这个插件内增加了 Jenkins 页内入口，**不新增插件、不新增顶部第三个 tab、不新增 DSH 侧栏入口，也不改原来的六个导航页签**：
+在项目工作台这个插件内增加了 Jenkins 页内入口（原名「本地部署」，v0.12.0 起更名「部署中心」，支持多套本地 / 远程配置），**不新增插件、不新增顶部第三个 tab、不新增 DSH 侧栏入口，也不改变原有项目导航页签（现为概览 / 文档 / 任务 / 审核 / 仓库 / 会话 / 动态七个）**：
 
-- **入口位置**：项目侧栏品牌行右侧的「本地部署」小按钮（项目模式与云效模式的侧栏顶部都有）；项目列表页页头也有「本地部署」按钮，所以重启后还没打开任何项目时也能直接进入。
-- **页内视图**：点击后在主内容区展示本地部署面板，原有侧栏（项目切换、六个页签、底部工作区信息）保持原样；页头「返回项目 / 返回项目列表」回到原来的页签（从云效模式点开则返回云效模式）。不新增导航页签，也不改变原来的项目 / 云效布局。
+- **入口位置**：项目侧栏品牌行右侧的「部署中心」小按钮（项目模式与云效模式的侧栏顶部都有）；项目列表页页头也有「部署中心」按钮，所以重启后还没打开任何项目时也能直接进入。
+- **页内视图**：点击后在主内容区展示部署中心面板，原有侧栏（项目切换、项目页签、底部工作区信息）保持原样；页头「返回项目 / 返回项目列表」回到原来的页签（从云效模式点开则返回云效模式）。不新增导航页签，也不改变原来的项目 / 云效布局。
 
-- **页头操作**：标题旁是一句短描述「本机 Jenkins 与 OrbStack 环境」；右侧为「返回项目 / 返回项目列表」「刷新」「设置」。刷新会立即重新读取服务与流水线状态；设置统一放在页头。
-- **本机环境卡**：标题旁状态 pill 汇总两个服务（`运行中 · 2/2` / `部分运行 · 1/2` / `已停止 · 0/2` / 启动中… / 停止中…），右侧是环境级操作：全停时「启动环境」，全部运行时「停止环境」，只有一个运行时「启动剩余服务」+「全部停止」。下方 Jenkins 与 OrbStack 两列服务项，显示图标、状态点、地址或「Docker 容器环境」；Jenkins 运行中提供「打开 Jenkins」。启动/停止中有不定进度条与逐服务状态，操作在宿主执行、关页不中断；停止前确认会停掉本机所有容器并中断运行中的构建；同一时刻只允许一个启停操作。
-- **打开后自动显示 Jenkins 页面**：点击「启动环境 / 启动剩余服务」时自动在新标签打开 Jenkins（`http://127.0.0.1:8091`）；Jenkins 可能还在启动，稍后刷新页面即可。Jenkins 运行中也可点服务项的「打开 Jenkins」再次打开。
+- **部署配置切换条**：页面顶部固定一条配置栏，下拉切换多套 Jenkins 配置（名称 + 本地 / 远程标签），显示当前配置类型与地址，右侧「新增配置」。所有配置保存在同一个独立数据文件 `./dsh-jenkins.data.json`（`{ version: 2, activeId, configs: [...] }`），每套含 `id`、`name`、`type`（`local` 本地 / `remote` 远程）、`url`、`username`、`apiToken`；本地配置另含可选的 `serviceName`（启动服务，空串表示本地常开）。旧版单配置 `{ url, username, apiToken }` 首次读取自动兼容为一条带默认启动服务的本地配置，保存时才写回新格式；写盘整段串行并由 `store-lock.js` 跨进程互斥，权限 600。
+- **多套配置管理**：页头「配置管理」打开抽屉，列出全部配置（当前标记、类型标签、地址、用户名；本地配置还显示「启动服务：…」或「本地常开（不启停服务）」），提供「设为当前」「编辑」「删除」与底部「新增配置」。新增 / 编辑表单包含配置名称、环境类型（只有「本地」「远程」两种，没有单独的「常开」类型或开关）、Jenkins 地址、用户名、API Token；本地配置额外有可选的「启动服务」输入框（切到本地时自动带入默认服务名，清空即保存为本地常开）。保存前先测试连接，失败不覆盖原配置；API Token 不回显，编辑时留空保持原 Token。至少保留一套配置；删除当前配置后自动切换到剩余的第一套并重拉状态与流水线。
+- **页头操作**：标题旁是一句短描述（本地配置：「本地 Jenkins 环境（可启停服务）」/「本地 Jenkins 环境（常开）」，非 macOS 或远程为「本地 Jenkins 环境」/「远程 Jenkins 环境」）；右侧为「返回项目 / 返回项目列表」「刷新」「配置管理」。刷新会立即重新读取环境与流水线状态。
+- **环境类型**：
+  - **本地**：可填写「启动服务」（Homebrew 服务名，默认 `jenkins-lts17`）；填写后在 macOS 下可一键启停本机 Jenkins 与 OrbStack（未安装 OrbStack 时只启停 Jenkins）。**启动不是必须**：只要 Jenkins 可达就加载流水线，不要求先点启动；在非 macOS 上仍可查看和运行流水线，只是不显示启停按钮并提示 macOS 限制。清空启动服务即**本地常开**：不探测 / 不控制 OrbStack、不显示启停按钮、不显示 macOS 提示，环境卡只展示 Jenkins 状态与「打开 Jenkins」。
+  - **远程**：只通过 Jenkins 地址与凭据访问远程 Jenkins，不探测 / 不控制本机 OrbStack，不显示启停按钮与 macOS 提示；只要 Jenkins 可达即就绪并加载流水线，**macOS / Windows / Linux 均可用，不受 macOS 限制**。环境卡只展示 Jenkins 服务项与「在线 / 无法连接」状态，可达时提供「打开 Jenkins」。
+- **本地环境卡（配置了启动服务且系统支持启停时）**：标题旁状态 pill 汇总服务（安装了 OrbStack 时为 `运行中 · 2/2` / `部分运行 · 1/2` / `已停止 · 0/2`，未安装 OrbStack 时为 `运行中` / `已停止`），右侧是环境级操作：全部运行时「停止环境」，有停有开时「启动剩余服务」+「全部停止」，全停时「启动环境」。下方为 Jenkins 与 OrbStack 服务项（未安装 OrbStack 只有 Jenkins 一项），显示图标、状态点、地址或「Docker 容器环境」；Jenkins 可达时提供「打开 Jenkins」。启动/停止中有不定进度条与逐服务状态，操作在宿主执行、关页不中断；停止前确认会停掉本机所有容器并中断运行中的构建；同一时刻只允许一个启停操作。**流水线是否显示只取决于 Jenkins 是否可达，与 OrbStack / 启动服务状态无关。**
+- **打开后自动显示 Jenkins 页面**：点击「启动环境 / 启动剩余服务」时自动在新标签打开 Jenkins（`http://127.0.0.1:8091`）；Jenkins 可能还在启动，稍后刷新页面即可。Jenkins 可达时也可点服务项的「打开 Jenkins」再次打开。
 - **部署流水线**：区头显示总数徽标与「更新于 HH:mm:ss」，下方是独立工具栏与流水线卡片网格：
   - **筛选、搜索与排序**：状态页签「全部 / 成功 / 进行中 / 异常 / 未运行」各自带数量；搜索框按显示名或任务名实时过滤，可一键清除；排序支持「最近运行 / 状态优先 / 名称 A–Z」。分组口径：进行中 = 运行中 + 排队中；异常 = 失败 + 不稳定 + 已中止；未运行 = 未运行 + 未构建 + 状态未知。无匹配或空筛选各有空态和「清除筛选」。
   - **卡片网格**：每张卡片顶部是状态图标（成功勾 / 失败叉 / 进行中旋转 / 排队时钟 / 未运行减号等）+ 任务名 + 状态徽标，中部是分支 chip、构建号与时间，底部左侧是耗时 / 已运行时长 / 排队或未运行说明，右侧是轻量的「运行」按钮与「在 Jenkins 中打开」外链（指向对应 job）。网格随内容区宽度自适应：1440px 窗口 5 列、1000px 窗口 3 列、700px 窗口 2 列、手机宽度单列；卡片保持统一高度，长分支名在 chip 内省略并保留完整提示。运行中 / 排队中禁用再次运行，按钮分别显示「运行中 / 排队中」，宿主侧也拒绝重复触发。
   - **状态展示**：同时使用图标形状、文字徽标与语义颜色表达状态，不单靠颜色；亮/暗色主题变量自适配，动效遵守 `prefers-reduced-motion`。
   - **读取与轮询**：读取中显示与卡片同尺寸的骨架网格；未配置凭据、读取失败、暂无流水线各有独立空态卡片。轮询频率：启停中 / 有构建运行 1s，有排队或构建中 2s，读取出错 5s，空闲 15s；搜索框聚焦输入期间暂停整页重绘（后台数据照常更新），避免打断中文输入法与光标，失焦后下一轮恢复整页刷新。
 - **选分支运行**：点「运行」打开抽屉式面板，顶部显示任务名与最近构建状态；有 `BRANCH` 参数且能读取远程仓库的任务显示分支下拉（公开仓库直接 `git ls-remote`；如 `card_study` 可看到 `master`、`vue3`），读不到时手动输入分支名（默认取参数默认值）；没有分支参数的任务明确按默认配置运行。构建中禁用「开始运行」。分支名按 git ref 规则校验。
-- **设置**：Jenkins 地址、用户名、API Token，保存前先测试连接；Token 不回显。配置在独立数据文件 `./dsh-jenkins.data.json`（默认相对 Harness 进程工作目录，含明文 Token，已被 `.gitignore` 忽略），与项目、云效数据分开；Host 侧在同一个插件包内的 `jenkins/index.js` 子模块，独立 RPC `/api/d-jenkins/rpc`。
-- **默认配置**：`jenkins.url=http://127.0.0.1:8091`、`jenkins.serviceName=jenkins-lts17`；仅 macOS 支持本机服务启停。
+- **连接设置与存储**：每套配置包含 Jenkins 地址、用户名、API Token，本地配置另有可选的启动服务；保存前先测试连接；Token 不回显。配置在独立数据文件 `./dsh-jenkins.data.json`（默认相对 Harness 进程工作目录，含明文 Token，已被 `.gitignore` 忽略），与项目、云效数据分开；Host 侧在同一个插件包内的 `jenkins/index.js` 子模块，独立 RPC `/api/d-jenkins/rpc`（`status / open / close / pipelines / pipeline / run` 均支持 `configId`，另有 `config.list / config.save / config.create / config.delete / config.select`）。`open / close` 仅对填写了启动服务的本地配置、且在 macOS 上可用；本地常开与远程配置不需要也不允许调用。
+- **默认配置**：`jenkins.url=http://127.0.0.1:8091`（默认本地配置地址）、`jenkins.serviceName=jenkins-lts17`（旧单配置迁移 / 未指定启动服务的本地配置的默认启动服务名）；启动服务为空即本地常开，不限制系统；远程配置不受 macOS 限制。
 
-本机已经完成的 Jenkins 侧一次性配置（详细见 [docs/jenkins-design.md](docs/jenkins-design.md)）：为 10 个任务增加 `BRANCH` 参数（默认 `master`）并把 Git 分支规格改为 `*/${BRANCH}`；任务原配置备份在 `~/.dsh/jenkins-job-config-backups-20261227-125110/`。
+本机已经完成的 Jenkins 侧一次性配置（详细见 [docs/jenkins-design.md](https://github.com/zhangcheng-zzz/dsh-project-sync/blob/main/docs/jenkins-design.md)）：为 10 个任务增加 `BRANCH` 参数（默认 `master`）并把 Git 分支规格改为 `*/${BRANCH}`；任务原配置备份在 `~/.dsh/jenkins-job-config-backups-20261227-125110/`。
 
 ## 工作流
 
@@ -111,7 +125,8 @@ flowchart LR
 5. **结果卡作答与续作**：执行会话写交接时使用很短的固定标签：`状态`（完成 / 待处理 / 阻塞）+ `结论`（一句话）+ `要点`（≤5 条），需要人工时再加 `待选择`（`- 问题？选项：A. xx | B. xx`，单选直接点选；`待选择（可多选）` 勾选后提交）或 `待提供`（专用输入框）。每项先记录回答，全部答完后点「发送」：工作台通过插件任务通知把回答写回原执行会话并唤醒 agent，聊天流里是一条可展开的「上下文注入 · project-task-answer」行而不是蓝色用户气泡，也不覆盖已有草稿；没有执行会话时才新建。`pm_get_context(taskCode)` 的 `responses` 会带回完整回答；发完标「已发送」，改答后清掉 `sentAt` 可重新发送。等待用户输入期间任务行与详情都不提供「审核」「标记待审核」「完成」，避免误点完成。旧纯文本交接折叠兼容。
 6. **审核**：任务结束后点「审核」→ 落库 REV（`requested`）→ 自动新建独立审核会话（`playbooks/review.md`，创建后进入 `running` 并记 `reviewSessionIds`）。审核进行中任务状态显示「审核中」，主操作与详情按钮改为「查看审核」，不重复提供审核入口；审核页已有会话的记录只显示「打开会话」。审核通过后任务待验收，下一步「完成」，「重审」收进 ⋯ 菜单；审核不通过按策略自动回到进行中。超过 30 分钟未出结论的审核推导过期，不计入未关闭、不再算审核中，可重新发起并落库旧记录为 `stale`。审核页右上角「审核改动」固定审核当前工作区未提交代码（不选任务、不关联任务，点击先确认），确认后直接落库并新建独立审核会话（`playbooks/review-workspace.md`），不改任何任务状态；同一时间只保留一条进行中的当前工作区审核，再次确认只打开已有会话或补建缺失会话。需要按指定会话记录审核时，在会话页勾选会话后点「审核」并选择任务（`review-sessions.md`）。
 7. **会话与换设备**：会话纪要只登记从工作台发起的会话（发起时已预填对应会话文档，例如文档会话、任务沟通 / 执行 / 审核会话、会话页「新建」）；直接在 agent 中发起的会话不关联（`pm_link_session` 会跳过并返回 `skipped`，不新建记录）。不再查询 / 列出工作区的会话清单，也没有手动关联入口；已有误登记的旧记录可在会话页删除。工作台发起的会话与交接都落库；换设备绑定工作区后 agent 调 `pm_get_context` 即可继续。会话页勾选后可点「删除」，页头 ⋯ 菜单「清空会话记录」删除本项目全部会话纪要关联；两者确认后按项目范围原子移除并写入动态留痕。
-8. **在 DSH 输入框中引用文档**：在与项目绑定的 DSH 工作区里的任意会话输入 `@`，菜单的「项目文档」分组列出当前项目文档（按标题 / 编号过滤，只取元数据）；选中后插入引用 chip，发送时序列化为 `[[DOC-xxx]]`。agent 按提示区约定用 `pm_get_doc` 读取当前正文（不是工作区文件路径）；`@"..."` 仍只用于工作区文件路径。
+8. **本地仓库看改动与基础提交**：项目侧栏「仓库」页签自动列出绑定工作区根（若为 Git 仓库）与一级子目录中的 Git 仓库；查看改动文件与分段 diff、提交记录。逐文件「暂存 / 取消暂存」后填写提交说明点「提交」，「推送」走普通推送（不强制）；「获取远端」只刷新领先 / 落后状态。遇到冲突、合并 / 变基途中或远端领先导致无法快进推送时页面只提示不处理，请到 VSCode / 终端解决。
+9. **在 DSH 输入框中引用文档**：在与项目绑定的 DSH 工作区里的任意会话输入 `@`，菜单的「项目文档」分组列出当前项目文档（按标题 / 编号过滤，只取元数据）；选中后插入引用 chip，发送时序列化为 `[[DOC-xxx]]`。agent 按提示区约定用 `pm_get_doc` 读取当前正文（不是工作区文件路径）；`@"..."` 仍只用于工作区文件路径。
 
 ## Agent 接口
 
@@ -164,7 +179,7 @@ flowchart LR
 - **v7 → v8 迁移**：文档与历史版本补 `implContent` 字段（旧文档为空串 = 保持单文本），不清洗、不改写原有正文。
 - 配置字段：`deviceName`（默认「本机」）、`localWorkspaceName`（可选静态兜底）、`file`（数据文件路径）、`defaultUserId`。
 - 云效配置 `yunxiao`（整体可省略）：`dataFile`（默认 `./dsh-yunxiao.data.json`，相对路径按 Harness 进程工作目录解析）、`apiBaseUrl`（仅 HTTPS）、`timeoutMs`（5000–120000）、`cacheMaxItems`（10–500）。该文件含明文个人访问令牌，已加入 `.gitignore`，请勿提交或放入公开同步目录；配置非法时只跳过云效模块并打 `yunxiao skipped` 警告。
-- 本地部署配置 `jenkins`（整体可省略）：`dataFile`（默认 `./dsh-jenkins.data.json`）、`url`（默认 `http://127.0.0.1:8091`）、`serviceName`（默认 `jenkins-lts17`）、`timeoutMs`（默认 15000），可选 `brewPath`、`orbPath`、`openTimeoutMs`、`closeTimeoutMs`。该数据文件含明文 API Token，已加入 `.gitignore`，权限 600；模块异常只跳过自身。
+- 部署中心配置 `jenkins`（整体可省略）：`dataFile`（默认 `./dsh-jenkins.data.json`）、`url`（默认 `http://127.0.0.1:8091`，默认本地配置地址）、`serviceName`（默认 `jenkins-lts17`，本地配置默认启动服务名；启动服务可选，留空即本地常开）、`timeoutMs`（默认 15000），可选 `brewPath`、`orbPath`、`openTimeoutMs`、`closeTimeoutMs`。多套配置存于该数据文件（`version: 2`，`activeId` 为当前激活配置；本地配置 `serviceName` 为空串表示本地常开），含明文 API Token，已加入 `.gitignore`，权限 600；旧版单配置自动兼容；模块异常只跳过自身。
 - 项目设置：仅名称与描述；项目生命周期状态、默认工作模式和提验收审核要求均不在界面展示或配置（旧数据字段保留兼容）。
 
 ## 宿主约定（DSH）
@@ -177,9 +192,9 @@ flowchart LR
 ## 开发与验证
 
 ```bash
-node --check index.js && node --check yunxiao/index.js && node --check jenkins/index.js && node --check client.js
+node --check index.js && node --check yunxiao/index.js && node --check jenkins/index.js && node --check git/index.js && node --check client.js
 node scripts/smoke.mjs   # 项目工作台冒烟（= npm run smoke）
-npm test                 # 云效 Host 侧 + RPC 方法名契约 + 合并入口 + 存储并发 + 客户端宿主约定
+npm test                 # 本地仓库（真实 git 临时仓库）+ 云效 Host 侧 + RPC 方法名契约 + 合并入口 + 存储并发 + 客户端宿主约定
 ```
 
 冒烟覆盖：建项目 + 概览模板 → 无分类其他文档（概览不可删）与 `docReferenceList` 元数据定位 → 双文本（content / implContent 同版留档、回滚、清空附卷、`pm_get_doc` 默认只读业务正文、`withImpl` 才取链路、`implContent` / `implAppend` 写入）→ 普通任务执行 / 阻塞 → 主任务 → 子任务直接生效、仅两级、依赖排队、平均推进与状态自动汇总、重开回退与主任务保护 → 审核记录 + 新建独立审核会话 + 审核联动验收 → 未提交代码固定审核 → 13 个工具（含 `pm_create_task`、`pm_create_subtasks` 与 agent 不得置 done）→ `/pm` 命令与 6 个技能（含 `pm-subtask`）→ 结果卡解析、作答校验、改答覆盖与 `pm_get_context.responses` 续作 → 会话只登记工作台发起的会话（直接 agent 会话不关联、`pm_link_session` 未登记返回 skipped、无设计 / 修复模式徽标且 `session.mode` 已移除、按会话审核不补建，已移除工作区会话清单与手动关联）→ 会话关联清理（批量所选 / 一键删除按项目隔离且幂等）→ `schemaVersion: 8` 迁移（v4 去分类兼容、v6 拆分审批转子任务并重算汇总、v7 旧文档补 implContent 空串）。
@@ -190,7 +205,8 @@ npm test                 # 云效 Host 侧 + RPC 方法名契约 + 合并入口 
 dsh-project-sync/
 ├─ index.js            # Host 侧：数据层 + service + RPC + 13 个工具 + 6 个技能 + /pm 命令 + 提示区；末尾挂载云效模块
 ├─ yunxiao/index.js    # 云效 Host 侧：JSON 数据层 + 云效 OpenAPI 客户端 + 规则引擎 + RPC + 2 个工具（合入自 dsh-yunxiao）
-├─ jenkins/index.js    # 本地部署 Host 侧：Jenkins + OrbStack 一键启停、流水线状态 / 分支 / 运行、连接设置、独立 RPC
+├─ jenkins/index.js    # 部署中心 Host 侧：多套 Jenkins 配置（本地 / 远程）、本地服务可选一键启停（留空按本地常开）、流水线状态 / 分支 / 运行、配置管理、独立 RPC
+├─ git/index.js        # 本地仓库 Host 侧：一级仓库识别、status / diff / log、暂存 / 提交 / 推送 / fetch、冲突与合并状态拒绝
 ├─ client.js           # 工作台 UI（原生 DOM，无构建步骤，宿主 React 挂载）；云效工作台在文件末尾的云效段
 ├─ store-lock.js       # 数据文件跨进程互斥锁（withFileLock：原子建锁 / 过期清理 / 超时失败 / 只删自己的锁）
 ├─ playbooks/          # 内置流程提示词（task / doc / docs-init / execute / review / review-workspace / review-sessions / custom）；子任务为运行时 pm-subtask 技能
@@ -198,11 +214,16 @@ dsh-project-sync/
 ├─ locale/             # 插件元数据（中文）
 ├─ icon.svg
 ├─ test/
-│  └─ yunxiao.test.js  # 云效 Host 侧测试 + RPC 方法名契约
+│  ├─ yunxiao.test.js               # 云效 Host 侧测试 + RPC 方法名契约
+│  ├─ jenkins.test.js               # 部署中心 Host 侧：流水线 / 分支 / 触发 / 保存
+│  ├─ jenkins-multi-config.test.js  # 部署中心多配置：旧数据迁移、远程隔离、本地常开、增删改切换
+│  ├─ git.test.js                   # 本地仓库：真实 git 仓库的识别 / 状态 / 差异 / 暂存提交推送 / 冲突拒绝 / 主 RPC 绑定解析
+│  ├─ jenkins-save-concurrency.test.js
+│  └─ client-host-conventions.test.js / store-*.test.js
 ├─ docs/
 │  ├─ DETAIL.md             # v0.8 实现说明
 │  ├─ yunxiao/              # 云效工作台说明（账号 / 令牌权限 / 规则引擎 / 配置）与截图
-│  ├─ jenkins-design.md     # 本地部署设计与实现、Jenkins 任务改造与验证记录
+│  ├─ jenkins-design.md     # 部署中心设计与实现、Jenkins 任务改造与验证记录（含原「本地部署」历史）
 │  ├─ REQUIREMENTS.html     # v0.7 需求基线
 │  ├─ subtasks-prototype.html # 初版子任务模式交互原型（历史；当前实现已改为统一任务行 + 行内标识 + 类型筛选）
 │  ├─ subtasks-mock.json    # 子任务模式模拟数据（7 主任务 / 24 子任务）
@@ -214,11 +235,13 @@ dsh-project-sync/
 
 ## 文档
 
-- [实现说明 DETAIL.md](docs/DETAIL.md)（v0.8）
-- [客户端 React 渐进迁移进度](docs/react-migration.md)（已完成模块、剩余缺口、约定与验证方式）
-- [云效工作台说明 docs/yunxiao/README.md](docs/yunxiao/README.md)（v0.9：能力、令牌权限、规则引擎、数据文件与配置）· [流程引擎重设计](docs/yunxiao/flow-engine-redesign.md)
-- [需求文档（v0.7 基线）](docs/REQUIREMENTS.html)
-- [初版子任务模式交互原型（历史）](docs/subtasks-prototype.html) · [演示模拟数据](docs/subtasks-mock.json)
+> 发布包只随包附带 DETAIL.md；其余文档、截图与原型仅保留在仓库中，以下链接均指向 GitHub 仓库（私有仓库，需有访问权限）。
+
+- [实现说明 DETAIL.md](https://github.com/zhangcheng-zzz/dsh-project-sync/blob/main/docs/DETAIL.md)（v0.8）
+- [客户端 React 渐进迁移进度](https://github.com/zhangcheng-zzz/dsh-project-sync/blob/main/docs/react-migration.md)（已完成模块、剩余缺口、约定与验证方式）
+- [云效工作台说明 docs/yunxiao/README.md](https://github.com/zhangcheng-zzz/dsh-project-sync/blob/main/docs/yunxiao/README.md)（v0.9：能力、令牌权限、规则引擎、数据文件与配置）· [流程引擎重设计](https://github.com/zhangcheng-zzz/dsh-project-sync/blob/main/docs/yunxiao/flow-engine-redesign.md)
+- [需求文档（v0.7 基线）](https://github.com/zhangcheng-zzz/dsh-project-sync/blob/main/docs/REQUIREMENTS.html)
+- [初版子任务模式交互原型（历史）](https://github.com/zhangcheng-zzz/dsh-project-sync/blob/main/docs/subtasks-prototype.html) · [演示模拟数据](https://github.com/zhangcheng-zzz/dsh-project-sync/blob/main/docs/subtasks-mock.json)
 
 ## 许可
 

@@ -573,10 +573,19 @@ window.__ModuleLoader__.load({
       ".yx-lightbox .dps-btn{color:#fff;border-color:transparent;background:rgba(255,255,255,.14)}.yx-lightbox .dps-btn:hover{background:rgba(255,255,255,.24)}.yx-lightbox-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:0 16px 16px}.yx-lightbox-stage img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 10px 48px rgba(0,0,0,.5);cursor:zoom-out}.yx-lightbox-stage.yx-zoom img{max-width:none;max-height:none;cursor:zoom-in}",
       ".yx-ctxmenu{position:absolute;z-index:2147483700;min-width:124px;padding:4px;border:1px solid var(--dps-line-strong);border-radius:9px;background:var(--yx-panel);box-shadow:var(--yx-shadow)}.yx-ctxmenu button{display:block;width:100%;min-height:28px;padding:5px 10px;border:0;border-radius:6px;background:transparent;color:var(--yx-text);cursor:pointer;text-align:left;font:inherit;font-size:12.5px}.yx-ctxmenu button:hover{background:var(--yx-hover)}",
       "@container(max-width:430px){.yx-notify-grid,.yx-project-row{grid-template-columns:1fr}.yx-defect-filters .dps-field{width:140px}.yx-pipeline-filters .dps-field{width:150px}.yx-defect-row .yx-inline-status{width:88px}.yx-defect-row-assignee{max-width:96px}.yx-status-row{align-items:stretch;flex-direction:column}.yx-status-row .dps-field{min-width:0;width:auto}}",
-      // ---- 本地部署（Jenkins + OrbStack）：页头 → 本机环境卡 → 部署流水线区（标题 / 筛选搜索 → 卡片网格） ----
+      // ---- 部署中心（Jenkins：多套本地 / 远程配置）：配置切换条 → 页头 → 环境卡 → 部署流水线区（标题 / 筛选搜索 → 卡片网格） ----
       ".jd-page{container-type:inline-size;display:grid;gap:14px;min-width:0}",
       ".jd-h2{margin:0;font-size:13.5px;font-weight:650;line-height:1.4;letter-spacing:.01em}",
       ".jd-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
+      // 部署配置切换条 / 类型标签
+      ".jd-configbar{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0;padding:8px 12px;border:1px solid var(--dps-line);border-radius:10px;background:var(--dps-panel)}",
+      ".jd-configbar-label{color:var(--dps-muted);font-size:12px;font-weight:600;white-space:nowrap}",
+      ".jd-config-select{width:auto;max-width:min(300px,100%);min-height:30px;padding:3px 8px;border-radius:7px;font-size:12.5px;font-weight:600}",
+      ".jd-configbar-url{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dps-muted);font-size:11px}",
+      ".dps-btn.jd-config-add{margin-left:auto;flex:none;min-height:28px;padding:3px 9px;border-radius:7px;font-size:12px}",
+      ".jd-typetag{display:inline-flex;align-items:center;flex:none;min-height:19px;padding:0 6px;border-radius:5px;background:var(--dps-tag);color:var(--dps-muted);font-size:11px;font-weight:600;line-height:19px;white-space:nowrap}",
+      ".jd-typetag.local{color:var(--dps-brand);background:var(--dps-brand-weak)}",
+      ".jd-typetag.remote{color:var(--dps-info);background:var(--dps-info-weak)}",
       // 环境卡
       ".jd-env-card{padding:14px 16px;border:1px solid var(--dps-line);border-radius:12px;background:var(--dps-panel)}",
       ".jd-env-head{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:12px}",
@@ -592,6 +601,7 @@ window.__ModuleLoader__.load({
       ".jd-pill.warn{color:var(--dps-warn);background:var(--dps-warn-weak)}",
       ".jd-pill.danger{color:var(--dps-danger);background:var(--dps-danger-weak)}",
       ".jd-svc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}",
+      ".jd-svc-grid.single{grid-template-columns:minmax(0,1fr)}",
       ".jd-svc{display:flex;align-items:center;gap:10px;min-width:0;min-height:58px;padding:10px 12px;border:1px solid var(--dps-line);border-radius:10px;background:var(--dps-panel2)}",
       ".jd-svc-ico{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--dps-line);border-radius:8px;background:var(--dps-panel);color:var(--dps-muted)}",
       ".jd-svc-ico .dps-i{width:16px;height:16px}",
@@ -600,6 +610,7 @@ window.__ModuleLoader__.load({
       ".jd-svc-name{font-size:13px;font-weight:650}",
       ".jd-svc-state{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--dps-muted);font-size:11.5px;font-weight:500}",
       ".jd-svc-state.on{color:var(--dps-ok)}.jd-svc-state.busy{color:var(--dps-warn)}",
+      ".jd-svc-state.err{color:var(--dps-danger)}",
       ".jd-svc-sub{margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dps-muted);font-size:11.5px;line-height:1.45}",
       ".jd-svc-sub.jd-mono{font-size:11px}",
       ".jd-svc>.dps-btn{flex:none;min-height:28px;padding:3px 9px;border-radius:7px;background:var(--dps-panel);font-size:12px}",
@@ -715,9 +726,23 @@ window.__ModuleLoader__.load({
       ".jd-run-form{margin-top:2px}",
       ".jd-run-form .dps-select,.jd-run-form .dps-input{min-height:34px}",
       ".jd-field-note{margin-top:-4px;color:var(--dps-faint);font-size:11.5px;line-height:1.55}",
+      // 配置管理抽屉：配置卡片列表 / 行内删除确认 / 表单
+      ".jd-cfg-list{display:grid;gap:8px;margin:10px 0 2px}",
+      ".jd-cfg-item{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;min-width:0;padding:10px 12px;border:1px solid var(--dps-line);border-radius:10px;background:var(--dps-panel2)}",
+      ".jd-cfg-item.active{border-color:color-mix(in srgb,var(--dps-brand) 38%,var(--dps-line))}",
+      ".jd-cfg-main{flex:1 1 180px;min-width:0;display:grid;gap:3px}",
+      ".jd-cfg-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}",
+      ".jd-cfg-name{min-width:0;font-size:13px;font-weight:650;overflow-wrap:anywhere}",
+      ".jd-cfg-current{display:inline-flex;align-items:center;flex:none;min-height:19px;padding:0 6px;border-radius:5px;background:var(--dps-ok-weak);color:var(--dps-ok);font-size:11px;font-weight:600;line-height:19px}",
+      ".jd-cfg-meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dps-muted);font-size:11.5px;line-height:1.5}",
+      ".jd-cfg-meta.jd-mono{font-size:11px}",
+      ".jd-cfg-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto;flex:none}",
+      ".jd-cfg-actions .dps-btn{min-height:27px;padding:2px 8px;border-radius:7px;font-size:12px}",
+      ".jd-cfg-confirm{flex:1 1 100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px dashed var(--dps-line);color:var(--dps-text);font-size:12px}",
+      ".jd-cfg-confirm>span{flex:1 1 160px;min-width:0}",
       // 响应式：按内容区宽度（.jd-page 容器）折叠，而不是按整个窗口
       "@container (max-width:820px){.jd-tools{width:100%;margin-left:0}.jd-search{flex:1 1 180px}.jd-search-input{width:100%}}",
-      "@container (max-width:560px){.jd-env-card{padding:12px 14px}.jd-svc-grid{grid-template-columns:minmax(0,1fr)}.jd-updated{display:none}.jd-sort-wrap{margin-left:auto}}",
+      "@container (max-width:560px){.jd-env-card{padding:12px 14px}.jd-svc-grid{grid-template-columns:minmax(0,1fr)}.jd-updated{display:none}.jd-sort-wrap{margin-left:auto}.jd-configbar-url{display:none}}",
       "@container (max-width:420px){.jd-toolbar{padding:8px 10px}.jd-tool-label{display:none}.jd-svc>.dps-btn{padding:3px 7px}.jd-runs,.jd-skeleton{grid-template-columns:minmax(0,1fr)}}",
       "@media(prefers-reduced-motion:reduce){.jd-run-ico.tone-info .dps-i,.jd-run-btn.is-busy .dps-i,.jd-dialog-loading .dps-i,.jd-sk-circle,.jd-sk-bar,.jd-progress::after,.dps-btn.jd-refreshing .dps-i,.jd-inflight .dps-i{animation:none!important}}"
       ,".dps-brand-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}"
@@ -725,6 +750,72 @@ window.__ModuleLoader__.load({
       ,".dps-deploy-entry:hover{background:var(--dps-hover);color:var(--dps-text)}"
       ,".dps-deploy-entry.active{background:var(--dps-brand-weak);color:var(--dps-brand);border-color:transparent;font-weight:600}"
       ,".dps-deploy-entry .dps-i{width:12px;height:12px}"
+      // ---- 本地仓库（Git 仓库页签）：仓库切换条 / 改动列表 / 提交流程 / 提交记录 / 差异查看 ----
+      ,".lg-toolbar{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px}"
+      ,".lg-repos{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0}"
+      ,".lg-repo{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 9px;border:1px solid var(--dps-line);border-radius:8px;background:var(--dps-panel);color:var(--dps-text);cursor:pointer;font:inherit;font-size:12.5px;text-align:left}"
+      ,".lg-repo:hover{background:var(--dps-hover)}"
+      ,".lg-repo.active{border-color:color-mix(in srgb,var(--dps-brand) 45%,var(--dps-line));background:var(--dps-brand-weak);color:var(--dps-brand);font-weight:600}"
+      ,".lg-repo .dps-i{width:13px;height:13px;flex:none}"
+      ,".lg-repo-name{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+      ,".lg-repo-meta{color:var(--dps-faint);font-size:11px;font-weight:400;white-space:nowrap}"
+      ,".lg-repo-count{min-width:16px;padding:0 5px;border-radius:8px;background:var(--dps-tag);color:var(--dps-muted);font-size:11px;font-weight:600;line-height:16px;text-align:center}"
+      ,".lg-repo-count.alert{background:var(--dps-warn-weak);color:var(--dps-warn)}"
+      ,".lg-head .dps-card-head{margin-bottom:0}"
+      ,".lg-head-row{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}"
+      ,".lg-head-main{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;min-width:0;flex:1 1 260px}"
+      ,".lg-head-name{font-size:14px;font-weight:650;overflow-wrap:anywhere}"
+      ,".lg-head-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}"
+      ,".lg-meta{color:var(--dps-muted);font-size:12px}"
+      ,".lg-cols{display:grid;grid-template-columns:minmax(260px,36%) minmax(0,1fr);gap:12px;align-items:start;margin-top:10px}"
+      ,".lg-col{display:grid;gap:12px;min-width:0}"
+      ,".lg-col > .dps-card + .dps-card{margin-top:0}"
+      ,".lg-section-head{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}"
+      ,".lg-section-title{font-size:13px;font-weight:650}"
+      ,".lg-files{display:grid;gap:2px;margin-top:6px;max-height:420px;overflow:auto}"
+      ,".lg-file{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 6px;border:1px solid transparent;border-radius:7px}"
+      ,".lg-file:hover{background:var(--dps-hover)}"
+      ,".lg-file.active{border-color:color-mix(in srgb,var(--dps-brand) 35%,var(--dps-line));background:var(--dps-brand-weak)}"
+      ,".lg-file-main{flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left}"
+      ,".lg-file-path{flex:1 1 120px;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.5}"
+      ,".lg-badge{display:inline-flex;align-items:center;min-height:18px;padding:0 5px;border-radius:5px;background:var(--dps-tag);color:var(--dps-muted);font-size:10.5px;font-weight:600;line-height:18px;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}"
+      ,".lg-badge.stage{background:var(--dps-ok-weak);color:var(--dps-ok)}"
+      ,".lg-badge.warn{background:var(--dps-warn-weak);color:var(--dps-warn)}"
+      ,".lg-badge.conflict{background:var(--dps-danger-weak);color:var(--dps-danger)}"
+      ,".lg-file-acts{display:flex;align-items:center;gap:4px;flex:none}"
+      ,".lg-file-acts .dps-btn{min-height:24px;padding:1px 7px;font-size:11.5px;border-radius:6px}"
+      ,".lg-commit-form{display:grid;gap:6px;margin-top:10px}"
+      ,".lg-commit-input{width:100%;min-height:62px;resize:vertical;padding:7px 9px;border:1px solid var(--dps-line-strong);border-radius:8px;background:var(--dps-field);color:var(--dps-text);font:inherit;font-size:12.5px;line-height:1.5}"
+      ,".lg-commit-input:focus{outline:2px solid color-mix(in srgb,var(--dps-brand) 35%,transparent);outline-offset:1px;border-color:var(--dps-brand)}"
+      ,".lg-commit-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}"
+      ,".lg-commits{display:grid;gap:2px;margin-top:6px;max-height:360px;overflow:auto}"
+      ,".lg-commit{display:flex;align-items:flex-start;gap:8px;min-width:0;padding:5px 6px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left}"
+      ,".lg-commit:hover{background:var(--dps-hover)}"
+      ,".lg-commit.active{border-color:color-mix(in srgb,var(--dps-brand) 35%,var(--dps-line));background:var(--dps-brand-weak)}"
+      ,".lg-commit-hash{flex:none;color:var(--dps-brand);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.6}"
+      ,".lg-commit-main{flex:1;min-width:0;display:grid;gap:1px}"
+      ,".lg-commit-subject{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}"
+      ,".lg-commit-meta{color:var(--dps-faint);font-size:11px}"
+      ,".lg-viewer{min-width:0}"
+      ,".lg-viewer-head{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-bottom:8px}"
+      ,".lg-viewer-path{min-width:0;flex:1;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:600}"
+      ,".lg-viewer-empty{padding:26px 12px;text-align:center;border:1px dashed var(--dps-line);border-radius:8px;color:var(--dps-muted);font-size:12.5px}"
+      ,".lg-diff{max-height:min(64vh,720px);overflow:auto;border:1px solid var(--dps-line);border-radius:8px;background:var(--dps-panel2);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.55}"
+      ,".lg-dline{display:flex;min-width:max-content;padding:0 8px 0 0;white-space:pre}"
+      ,".lg-lnum{flex:none;width:42px;padding-right:10px;text-align:right;color:var(--dps-faint);user-select:none;font-size:11px}"
+      ,".lg-ltext{white-space:pre}"
+      ,".lg-dline.add{background:var(--dps-ok-weak);color:var(--dps-ok)}"
+      ,".lg-dline.del{background:var(--dps-danger-weak);color:var(--dps-danger)}"
+      ,".lg-dline.hunk{background:var(--dps-info-weak);color:var(--dps-info)}"
+      ,".lg-dline.meta{color:var(--dps-faint)}"
+      ,".lg-callout{display:flex;gap:7px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:var(--dps-warn-weak);color:var(--dps-warn);font-size:12px;line-height:1.55;margin:8px 0}"
+      ,".lg-callout.error{background:var(--dps-danger-weak);color:var(--dps-danger)}"
+      ,".lg-callout.info{background:var(--dps-info-weak);color:var(--dps-info)}"
+      ,".lg-callout>strong{flex:none}"
+      ,".lg-callout>span{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}"
+      ,".lg-hint{color:var(--dps-faint);font-size:11.5px;line-height:1.5}"
+      ,".lg-rule{color:var(--dps-muted);font-size:12px;line-height:1.5}"
+      ,"@container (max-width:900px){.lg-cols{grid-template-columns:minmax(0,1fr)}}"
     ].join("");
 
     // ---- 基础帮助函数 ----
@@ -770,7 +861,7 @@ window.__ModuleLoader__.load({
       copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
       refresh: '<path d="M3 12a9 9 0 0 1 15.5-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.4L3 16"/><path d="M3 21v-5h5"/>',
       power: '<path d="M12 2v10"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>',
-      // 本地部署重设计新增：状态图标 / 服务与分支标识 / 搜索清除
+      // 部署中心（原本地部署重设计）新增：状态图标 / 服务与分支标识 / 搜索清除
       circleCheck: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
       circleX: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
       circleAlert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
@@ -814,7 +905,7 @@ window.__ModuleLoader__.load({
         return payload.data;
       }));
     }
-    // 本地部署（Jenkins）独立 RPC 路由，与项目 / 云效互不影响
+    // 部署中心（Jenkins）独立 RPC 路由，与项目 / 云效互不影响
     function jrpc(method, args) {
       return fetch(JENKINS_RPC_PATH, {
         method: "POST",
@@ -1076,8 +1167,8 @@ window.__ModuleLoader__.load({
         activeProjectId: null,
         bundle: null,          // { project, users, docs, requirements, modules, phases, tasks, specs, sessions, activity, stage }
         tab: "overview",
-        deployView: false,      // 项目工作台页内视图：本地部署面板（不占导航页签，返回后恢复原页签）
-        deployReturnMode: null, // 从云效模式点开本地部署时记住来源，返回时回到云效
+        deployView: false,      // 项目工作台页内视图：部署中心面板（不占导航页签，返回后恢复原页签）
+        deployReturnMode: null, // 从云效模式点开部署中心时记住来源，返回时回到云效
         taskOpen: new Set(),
         subtaskFilters: {},
         taskFilterStatus: "",
@@ -1090,6 +1181,7 @@ window.__ModuleLoader__.load({
         docView: "docs",        // 文档页视图：docs 文档列表 / trash 垃圾箱
         trashSelectedId: null,  // 垃圾箱当前预览的文档 id
         selectedReviewId: null,
+        gitRepoId: null,          // 本地仓库页签当前选中的仓库（工作区根 "." 或一级子目录名）
         selectedSessions: [],
         panelTaskId: null,        // 右侧详情面板当前打开的任务；renderAll 时据此按最新数据重绘
         mode: lsGet(LS_MODE) === "yunxiao" ? "yunxiao" : "project",  // 侧栏「项目 | 云效」当前模式（记忆上次选择）
@@ -1458,7 +1550,7 @@ window.__ModuleLoader__.load({
       // 品牌行 +「项目 | 云效」模式切换（两种模式的侧栏共用；云效段带未读缺陷数角标）
       // 品牌行 +「项目 | 云效」模式切换（两种模式的侧栏共用；云效页签带未读缺陷角标）。
       function Brand() {
-        const deployTitle = "本地部署（Jenkins + OrbStack）";
+        const deployTitle = "部署中心（Jenkins 本地 / 远程环境）";
         return h("div", { className: "dps-mode-wrap" },
           h("div", { className: "dps-brand-row" },
             h("div", { className: "dps-brand" },
@@ -1469,7 +1561,7 @@ window.__ModuleLoader__.load({
               type: "button", className: "dps-deploy-entry" + (state.deployView ? " active" : ""),
               title: deployTitle, "aria-label": deployTitle,
               onClick: (event) => { event.stopPropagation(); openDeployView(); }
-            }, iconElement("rocket"), h("span", null, "本地部署"))
+            }, iconElement("rocket"), h("span", null, "部署中心"))
           ),
           h("div", { className: "dps-mode-switch", role: "tablist", "aria-label": "工作台模式" },
             h(ModeButton, { modeKey: "project", label: "项目" }),
@@ -1686,7 +1778,7 @@ window.__ModuleLoader__.load({
           lsSet(LS_PROJECT, bundle.project.id);
           // 页签：恢复上次 → 否则看概览；新建项目（fresh）直接落到主流程当前步去填概览文档
           const stage = bundle.stage || { steps: [] };
-          const validTabs = ["overview", "docs", "tasks", "reviews", "sessions", "activity"];
+          const validTabs = ["overview", "docs", "tasks", "reviews", "repos", "sessions", "activity"];
           const savedTab = opts.restore ? lsGet(LS_TAB) : null;
           const freshTab = opts.fresh && stage.current
             ? ((stage.steps || []).find((s) => s.key === stage.current) || {}).tab
@@ -1781,16 +1873,17 @@ window.__ModuleLoader__.load({
         }, "×");
       }
 
-      // ---- 侧栏：品牌 / 项目切换 / 六个页签 / 设备、工作区与操作 ----
+      // ---- 侧栏：品牌 / 项目切换 / 七个页签 / 设备、工作区与操作 ----
       const NAV = [
         { key: "overview", label: () => "概览", icon: "overview" },
         { key: "docs", label: () => "文档", icon: "file" },
         { key: "tasks", label: () => "任务", icon: "tasks" },
         { key: "reviews", label: () => "审核", icon: "review" },
+        { key: "repos", label: () => "仓库", icon: "branch" },
         { key: "sessions", label: () => "会话", icon: "sessions" },
         { key: "activity", label: () => "动态", icon: "activity" }
       ];
-      // 项目模式侧栏（React）：品牌 / 项目切换 / 六个页签 / 设备、工作区与操作。
+      // 项目模式侧栏（React）：品牌 / 项目切换 / 七个页签 / 设备、工作区与操作。
       function ProjectSide() {
         const p = B().project;
         const openProjectMenu = (event) => {
@@ -2052,7 +2145,7 @@ window.__ModuleLoader__.load({
           title: "项目工作台",
           desc: `共 ${state.projects.length} 个项目`,
           actions: [
-            h(RButton, { text: "本地部署", onClick: openDeployView, icon: "rocket" }),
+            h(RButton, { text: "部署中心", onClick: openDeployView, icon: "rocket" }),
             h(RButton, { text: "云效工作台", onClick: () => switchMode("yunxiao"), icon: "plug" }),
             h(RowMenuButton, { items: [{ label: "绑定管理", icon: "plug", onClick: () => bindingsModal() }], label: "更多操作" }),
             h(RButton, { text: "新建", cls: "primary", onClick: () => projectForm(null), icon: "plus" }),
@@ -2424,7 +2517,7 @@ window.__ModuleLoader__.load({
         startSession({ kind: "docs-init", toast: "正在新建文档生成会话…" });
       }
       function renderProjectDetail(container, headSlot) {
-        const render = { overview: renderOverviewV5, docs: renderDocs, tasks: renderTasksV5, reviews: renderReviews, sessions: renderSessions, activity: renderActivity }[state.tab] || renderOverviewV5;
+        const render = { overview: renderOverviewV5, docs: renderDocs, tasks: renderTasksV5, reviews: renderReviews, repos: renderLocalRepos, sessions: renderSessions, activity: renderActivity }[state.tab] || renderOverviewV5;
         render(container, headSlot);
       }
 
@@ -4262,6 +4355,537 @@ window.__ModuleLoader__.load({
         openDrawer((body) => mountDrawerReact(body, h(PickTaskForReviewBody, { title, tasks: list, onPick: cb })));
       }
 
+      // ---- Tab：仓库（本地 Git 仓库：改动 / diff / 暂存 / 提交 / 推送 / 提交记录；冲突一律只读） ----
+      const LG_COMMIT_LIMIT = 30;
+      const LG_DIFF_RENDER_LINES = 1500;
+      function gitRepoHasChanges(repo) {
+        const c = (repo && repo.counts) || {};
+        return Boolean(repo && (repo.conflict || Number(c.total) > 0));
+      }
+      function gitRepoCountsText(counts) {
+        const c = counts || {};
+        const parts = [];
+        if (c.conflicted) parts.push(`冲突 ${c.conflicted}`);
+        if (c.staged) parts.push(`已暂存 ${c.staged}`);
+        if (c.unstaged) parts.push(`未暂存 ${c.unstaged}`);
+        if (c.untracked) parts.push(`未跟踪 ${c.untracked}`);
+        return parts;
+      }
+      function GitDiffLines({ text }) {
+        const all = String(text || "").split(/\r?\n/);
+        const shown = all.slice(0, LG_DIFF_RENDER_LINES);
+        let inHunk = false;
+        let oldLine = null;
+        let newLine = null;
+        const nodes = shown.map((line, index) => {
+          let cls = "meta";
+          let num = "";
+          if (line.startsWith("diff --git ")) {
+            inHunk = false;
+            oldLine = null;
+            newLine = null;
+          } else if (line.startsWith("@@")) {
+            inHunk = true;
+            cls = "hunk";
+            const match = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+            oldLine = match ? Number(match[1]) : null;
+            newLine = match ? Number(match[2]) : null;
+          } else if (inHunk) {
+            if (line.startsWith("\\")) {
+              cls = "meta";
+            } else if (line.startsWith("+")) {
+              cls = "add";
+              if (newLine !== null) { num = String(newLine); newLine += 1; }
+            } else if (line.startsWith("-")) {
+              cls = "del";
+              if (oldLine !== null) { num = String(oldLine); oldLine += 1; }
+            } else {
+              cls = "ctx";
+              if (newLine !== null) num = String(newLine);
+              else if (oldLine !== null) num = String(oldLine);
+              if (oldLine !== null) oldLine += 1;
+              if (newLine !== null) newLine += 1;
+            }
+          }
+          return h("div", { key: index, className: "lg-dline " + cls },
+            h("span", { className: "lg-lnum" }, num),
+            h("span", { className: "lg-ltext" }, line || " "));
+        });
+        if (all.length > LG_DIFF_RENDER_LINES) {
+          nodes.push(h("div", { key: "rest", className: "lg-dline meta" },
+            h("span", { className: "lg-ltext" }, `…… 只显示前 ${LG_DIFF_RENDER_LINES} 行，完整差异请到编辑器查看`)));
+        }
+        return h(React.Fragment, null, nodes);
+      }
+      function LocalReposPage({ projectId }) {
+        const [repos, setRepos] = React.useState([]);
+        const [reposLoaded, setReposLoaded] = React.useState(false);
+        const [repoId, setRepoIdState] = React.useState(() => state.gitRepoId || null);
+        const [detail, setDetail] = React.useState(null);
+        const [commits, setCommits] = React.useState([]);
+        const [logNote, setLogNote] = React.useState("");
+        const [loadingRepos, setLoadingRepos] = React.useState(false);
+        const [loadingDetail, setLoadingDetail] = React.useState(false);
+        const [busy, setBusy] = React.useState("");
+        const [listError, setListError] = React.useState("");
+        const [detailError, setDetailError] = React.useState("");
+        const [actionError, setActionError] = React.useState("");
+        const [commitMsg, setCommitMsg] = React.useState("");
+        const [viewer, setViewer] = React.useState(null);
+        const alive = React.useRef(true);
+        const busyRef = React.useRef(false);
+        const repoIdRef = React.useRef(repoId);
+        const listSeq = React.useRef(0);
+        const detailSeq = React.useRef(0);
+        const viewerSeq = React.useRef(0);
+        const viewerRef = React.useRef(null);
+        const applyViewer = (next) => { viewerRef.current = next; setViewer(next); };
+
+        const loadRepoList = (preferId) => {
+          const seq = ++listSeq.current;
+          setLoadingRepos(true);
+          return rpc("git.repos", { projectId }).then((res) => {
+            if (!alive.current || seq !== listSeq.current) return;
+            const list = res && Array.isArray(res.repos) ? res.repos : [];
+            setRepos(list);
+            setReposLoaded(true);
+            setListError("");
+            const ids = list.map((item) => item.repo && item.repo.id).filter(Boolean);
+            let next = preferId && ids.includes(preferId) ? preferId : (ids.includes(repoIdRef.current) ? repoIdRef.current : null);
+            if (!next) {
+              // 默认优先选“可操作的改动仓库”，避免首次进入落在只能只读的冲突仓库上
+              const pick = list.find((item) => !item.error && !item.blockReason && gitRepoHasChanges(item))
+                || list.find((item) => gitRepoHasChanges(item))
+                || list.find((item) => !item.error)
+                || list[0];
+              next = pick && pick.repo ? pick.repo.id : null;
+            }
+            if (next !== repoIdRef.current) {
+              repoIdRef.current = next;
+              state.gitRepoId = next;
+              setRepoIdState(next);
+            }
+          }).catch((e) => {
+            if (!alive.current || seq !== listSeq.current) return;
+            setReposLoaded(true);
+            setListError(e instanceof Error ? e.message : String(e));
+          }).finally(() => {
+            if (alive.current && seq === listSeq.current) setLoadingRepos(false);
+          });
+        };
+        const loadDetail = (id) => {
+          if (!id) return Promise.resolve();
+          const seq = ++detailSeq.current;
+          setLoadingDetail(true);
+          setDetailError("");
+          const statusReq = rpc("git.status", { projectId, repo: id });
+          const logReq = rpc("git.log", { projectId, repo: id, limit: LG_COMMIT_LIMIT })
+            .catch((e) => ({ error: e instanceof Error ? e.message : String(e), commits: [] }));
+          return Promise.all([statusReq, logReq]).then(([status, log]) => {
+            if (!alive.current || seq !== detailSeq.current) return;
+            setDetail(status);
+            setCommits(log && Array.isArray(log.commits) ? log.commits : []);
+            setLogNote(log && log.error ? `提交记录读取失败：${log.error}` : "");
+          }).catch((e) => {
+            if (!alive.current || seq !== detailSeq.current) return;
+            setDetail(null);
+            setCommits([]);
+            setLogNote("");
+            setDetailError(e instanceof Error ? e.message : String(e));
+          }).finally(() => {
+            if (alive.current && seq === detailSeq.current) setLoadingDetail(false);
+          });
+        };
+
+        React.useEffect(() => {
+          alive.current = true;
+          loadRepoList();
+          return () => {
+            alive.current = false;
+            listSeq.current += 1;
+            detailSeq.current += 1;
+            viewerSeq.current += 1;
+          };
+        }, [projectId]);
+
+        React.useEffect(() => {
+          if (!repoId) {
+            setDetail(null);
+            setCommits([]);
+            setLogNote("");
+            applyViewer(null);
+            return;
+          }
+          setDetail(null);
+          setCommits([]);
+          setLogNote("");
+          setDetailError("");
+          setActionError("");
+          setCommitMsg("");
+          applyViewer(null);
+          viewerSeq.current += 1;
+          loadDetail(repoId);
+        }, [repoId, projectId]);
+
+        const refreshPage = () => {
+          if (busyRef.current) return;
+          loadRepoList(repoIdRef.current).then(() => loadDetail(repoIdRef.current));
+        };
+        const selectRepo = (id) => {
+          if (!id || busyRef.current || id === repoIdRef.current) return;
+          repoIdRef.current = id;
+          state.gitRepoId = id;
+          setRepoIdState(id);
+        };
+        const runAction = async (key, fn) => {
+          if (busyRef.current) return false;
+          busyRef.current = true;
+          setBusy(key);
+          setActionError("");
+          let ok = false;
+          try {
+            const res = await fn();
+            if (!alive.current) return false;
+            ok = true;
+            if (res && res.message) toast(res.message);
+            const keepFile = (key === "stage" || key === "unstage") && viewerRef.current && viewerRef.current.kind === "file"
+              ? viewerRef.current.path : null;
+            if (!keepFile) {
+              applyViewer(null);
+              viewerSeq.current += 1;
+            }
+            await loadRepoList(repoIdRef.current);
+            await loadDetail(repoIdRef.current);
+            if (keepFile) showFileDiff(keepFile);
+          } catch (e) {
+            if (!alive.current) return false;
+            const msg = e instanceof Error ? e.message : String(e);
+            setActionError(msg);
+            toast(msg, true);
+            await loadDetail(repoIdRef.current);
+          } finally {
+            busyRef.current = false;
+            if (alive.current) setBusy("");
+          }
+          return ok;
+        };
+        const submitCommit = async () => {
+          const message = commitMsg.trim();
+          if (!message) { toast("请填写提交说明", true); return; }
+          if (!detail || !detail.counts || !detail.counts.staged) { toast("没有已暂存的文件", true); return; }
+          const ok = await runAction("commit", () => rpc("git.commit", { projectId, repo: repoIdRef.current, message }));
+          if (ok && alive.current) setCommitMsg("");
+        };
+        const confirmPush = () => {
+          const d = detail;
+          if (!d || !d.canPush || busyRef.current) return;
+          const rep = repoIdRef.current;
+          const repInfo = d.repo || {};
+          const repLabel = repInfo.isRoot ? `${repInfo.name || rep}（工作区根）` : (repInfo.name || rep);
+          const pushTarget = d.pushTarget;
+          const upstreamText = pushTarget
+            ? (pushTarget.setUpstream ? `并设置上游到 ${pushTarget.remote}/${pushTarget.branch}` : `到 ${pushTarget.remote}/${pushTarget.branch}`)
+            : "";
+          confirmModal("推送到远端", `将推送仓库「${repLabel}」的 ${d.branch} 分支${upstreamText}。不会强制推送；若远端有新提交或仓库存在冲突 / 合并中，会直接拒绝并提示。`, async () => {
+            closeDrawer();
+            await runAction("push", () => rpc("git.push", { projectId, repo: rep }));
+          }, false, "推送");
+        };
+        const showFileDiff = (filePath) => {
+          if (!filePath || !repoIdRef.current) return;
+          const seq = ++viewerSeq.current;
+          const repo = repoIdRef.current;
+          applyViewer({ kind: "file", path: filePath, loading: true });
+          rpc("git.diff", { projectId, repo, path: filePath }).then((res) => {
+            if (!alive.current || seq !== viewerSeq.current) return;
+            applyViewer({ kind: "file", path: filePath, loading: false, data: res });
+          }).catch((e) => {
+            if (!alive.current || seq !== viewerSeq.current) return;
+            applyViewer({ kind: "file", path: filePath, loading: false, error: e instanceof Error ? e.message : String(e) });
+          });
+        };
+        const toggleFile = (filePath) => {
+          if (viewerRef.current && viewerRef.current.kind === "file" && viewerRef.current.path === filePath && !viewerRef.current.loading) {
+            viewerSeq.current += 1;
+            applyViewer(null);
+            return;
+          }
+          showFileDiff(filePath);
+        };
+        const toggleCommit = (commit) => {
+          if (viewerRef.current && viewerRef.current.kind === "commit" && viewerRef.current.hash === commit.hash && !viewerRef.current.loading) {
+            viewerSeq.current += 1;
+            applyViewer(null);
+            return;
+          }
+          const seq = ++viewerSeq.current;
+          const repo = repoIdRef.current;
+          applyViewer({ kind: "commit", hash: commit.hash, loading: true });
+          rpc("git.show", { projectId, repo, hash: commit.hash }).then((res) => {
+            if (!alive.current || seq !== viewerSeq.current) return;
+            applyViewer({ kind: "commit", hash: commit.hash, loading: false, data: res });
+          }).catch((e) => {
+            if (!alive.current || seq !== viewerSeq.current) return;
+            applyViewer({ kind: "commit", hash: commit.hash, loading: false, error: e instanceof Error ? e.message : String(e) });
+          });
+        };
+
+        const repoButtons = repos.map((item) => {
+          const info = item.repo || {};
+          const c = item.counts || {};
+          const changes = gitRepoHasChanges(item);
+          const name = info.isRoot ? `${info.name}（根）` : info.name;
+          return h("button", {
+            key: info.id, type: "button",
+            className: "lg-repo" + (info.id === repoId ? " active" : ""),
+            "aria-pressed": info.id === repoId ? "true" : "false",
+            title: item.error ? `${info.relPath || "."}：${item.error}` : `${info.relPath || "."} · ${item.branch || (item.detached ? "分离 HEAD" : "空仓库")}`,
+            onClick: () => selectRepo(info.id)
+          },
+            iconElement("branch"),
+            h("span", { className: "lg-repo-name" }, name || info.id),
+            info.branch ? h("span", { className: "lg-repo-meta" }, info.branch) : null,
+            item.error ? h("span", { className: "lg-repo-count alert" }, "读取失败")
+              : (item.conflict || c.conflicted) ? h("span", { className: "lg-repo-count alert" }, `冲突 ${c.conflicted || 0}`)
+              : changes ? h("span", { className: "lg-repo-count" }, String(c.total || 0)) : null
+          );
+        });
+        const toolbar = h("div", { key: "toolbar", className: "lg-toolbar" },
+          h("div", { className: "lg-repos", role: "group", "aria-label": "本地仓库" },
+            !reposLoaded && loadingRepos ? h("span", { className: "lg-meta" }, "正在识别仓库…") : null,
+            ...repoButtons
+          ),
+          h(RButton, {
+            key: "refresh", text: loadingRepos ? "读取中…" : "刷新", cls: "dps-btn-sm", icon: "refresh",
+            disabled: loadingRepos || Boolean(busy), title: "重新识别仓库并刷新当前仓库状态",
+            onClick: refreshPage
+          })
+        );
+
+        const content = [];
+        if (listError) {
+          content.push(h("div", { key: "list-error", className: "lg-callout error" },
+            h("strong", null, "读取仓库失败"), h("span", null, listError)));
+        }
+        if (!reposLoaded && loadingRepos) {
+          content.push(h("div", { key: "loading", className: "lg-viewer-empty" }, "正在识别仓库…"));
+        }
+        if (reposLoaded && !listError && !repos.length) {
+          content.push(h("div", { key: "empty", className: "dps-card" },
+            h("div", { className: "lg-viewer-empty" }, "未发现 Git 仓库"),
+            h("div", { className: "lg-hint", style: { marginTop: "8px" } }, "只识别当前绑定工作区根（若本身是 Git 仓库）和一级子目录中的仓库（.git 目录或文件均可），不递归更深层。")
+          ));
+        }
+        if (repoId && detailError) {
+          content.push(h("div", { key: "detail-error", className: "lg-callout error" },
+            h("strong", null, "读取仓库状态失败"), h("span", null, detailError)));
+        }
+        if (repoId && !detail && !detailError) {
+          content.push(h("div", { key: "detail-loading", className: "lg-viewer-empty" }, loadingDetail ? "正在读取仓库状态…" : "正在等待仓库状态…"));
+        }
+
+        let detailNode = null;
+        if (detail) {
+          const info = detail.repo || {};
+          const counts = detail.counts || {};
+          const files = Array.isArray(detail.files) ? detail.files : [];
+          const blocked = detail.blockReason || "";
+          const stagedCount = Number(counts.staged) || 0;
+          const remotes = Array.isArray(detail.remotes) ? detail.remotes : [];
+          const countSummary = gitRepoCountsText(counts);
+          const repoLabel = info.isRoot ? `${info.name}（工作区根）` : (info.name || repoId);
+
+          const header = h("div", { key: "detail-head", className: "dps-card" },
+            h("div", { className: "lg-head-row" },
+              h("div", { className: "lg-head-main" },
+                h("span", { className: "lg-head-name" }, repoLabel),
+                h("span", { className: "lg-badge" }, detail.detached ? "分离 HEAD" : (detail.branch || "空仓库")),
+                detail.hasHead ? h("span", { className: "lg-badge" }, "HEAD " + detail.head) : h("span", { className: "lg-badge" }, "尚无提交"),
+                detail.upstream
+                  ? h("span", { className: "lg-meta" }, `上游 ${detail.upstream} · 领先 ${detail.ahead || 0} / 落后 ${detail.behind || 0}`)
+                  : h("span", { className: "lg-meta" }, "未设置上游分支")
+              ),
+              h("div", { className: "lg-head-actions" },
+                h(RButton, {
+                  text: busy === "fetch" ? "获取中…" : "获取远端", cls: "dps-btn-sm", icon: "refresh",
+                  disabled: Boolean(busy) || !remotes.length,
+                  title: remotes.length ? "fetch：只更新远端跟踪状态，不改动本地工作区" : "仓库未配置远端",
+                  onClick: () => runAction("fetch", () => rpc("git.fetch", { projectId, repo: repoIdRef.current }))
+                }),
+                h(RButton, {
+                  text: busy === "push" ? "推送中…" : "推送", cls: "dps-btn-sm", icon: "send",
+                  disabled: Boolean(busy) || !detail.canPush,
+                  title: blocked || detail.pushUnavailableReason || (!detail.canPush ? "当前状态不能推送" : "推送当前分支（不会强制推送）"),
+                  onClick: confirmPush
+                })
+              )
+            )
+          );
+
+          const notes = [];
+          if (blocked) {
+            notes.push(h("div", { key: "blocked", className: "lg-callout" },
+              h("strong", null, "只读提醒"), h("span", null, blocked)));
+          }
+          if (!blocked && Number(detail.behind) > 0) {
+            notes.push(h("div", { key: "behind", className: "lg-callout" },
+              h("strong", null, "需要同步"),
+              h("span", null, `远端有新提交（落后 ${detail.behind}）。请先在 VSCode 或终端同步后再推送；页面不会自动合并或变基。`)));
+          }
+          if (actionError) {
+            notes.push(h("div", { key: "action-error", className: "lg-callout error" },
+              h("strong", null, "操作失败"), h("span", null, actionError)));
+          }
+
+          const changesCard = h("div", { key: "changes", className: "dps-card" },
+            h("div", { className: "lg-section-head" },
+              h("span", { className: "lg-section-title" }, "未提交改动"),
+              h("span", { className: "dps-muted" }, String(counts.total || 0)),
+              h("span", { className: "lg-hint" }, countSummary.length ? countSummary.join(" · ") : "工作区干净")
+            ),
+            h("div", { className: "lg-rule", style: { marginTop: "4px" } }, "点击文件查看差异；只有暂存后的改动才会被提交。"),
+            !files.length
+              ? h("div", { className: "lg-viewer-empty", style: { marginTop: "8px" } }, "没有未提交的改动")
+              : h("div", { className: "lg-files" }, files.map((file) => {
+                const active = viewer && viewer.kind === "file" && viewer.path === file.path;
+                return h("div", { key: file.path, className: "lg-file" + (active ? " active" : "") },
+                  h("button", { type: "button", className: "lg-file-main", title: "查看该文件的差异", "aria-expanded": active ? "true" : "false", onClick: () => toggleFile(file.path) },
+                    h("span", { className: "lg-badge" + (file.conflict ? " conflict" : (file.staged ? " stage" : "")) }, file.statusLabel),
+                    h("span", { className: "lg-file-path" }, file.origPath ? `${file.origPath} → ${file.path}` : file.path),
+                    file.staged ? h("span", { className: "lg-badge stage" }, "已暂存") : null,
+                    file.unstaged ? h("span", { className: "lg-badge warn" }, "未暂存") : null,
+                    file.untracked ? h("span", { className: "lg-badge" }, "未跟踪") : null,
+                    file.conflict ? h("span", { className: "lg-badge conflict" }, "冲突") : null
+                  ),
+                  h("div", { className: "lg-file-acts" },
+                    file.staged ? h("button", {
+                      type: "button", className: "dps-btn dps-btn-sm",
+                      disabled: Boolean(busy) || Boolean(blocked), title: blocked || "把该文件从暂存区撤出",
+                      onClick: () => runAction("unstage", () => rpc("git.unstage", { projectId, repo: repoIdRef.current, paths: [file.path] }))
+                    }, busy === "unstage" ? "…" : "取消暂存") : null,
+                    (file.unstaged || file.untracked) ? h("button", {
+                      type: "button", className: "dps-btn dps-btn-sm",
+                      disabled: Boolean(busy) || Boolean(blocked), title: blocked || "把该文件的当前内容加入暂存区",
+                      onClick: () => runAction("stage", () => rpc("git.stage", { projectId, repo: repoIdRef.current, paths: [file.path] }))
+                    }, busy === "stage" ? "…" : "暂存") : null
+                  )
+                );
+              })),
+            detail.filesTruncated ? h("div", { className: "lg-hint", style: { marginTop: "4px" } },
+              `改动文件较多，只显示前 ${files.length} / ${counts.total} 个；完整列表请到编辑器查看。`) : null,
+            h("div", { className: "lg-commit-form" },
+              h("label", { className: "lg-hint", htmlFor: "lg-commit-message" },
+                stagedCount ? `提交说明（将提交 ${stagedCount} 个已暂存文件）` : "提交说明（请先暂存要提交的文件）"),
+              h("textarea", {
+                id: "lg-commit-message", className: "lg-commit-input", rows: 2, spellCheck: false,
+                placeholder: "填写提交说明，例如：修复分类页搜索…",
+                value: commitMsg, disabled: Boolean(busy) || Boolean(blocked),
+                onChange: (event) => setCommitMsg(event.target.value)
+              }),
+              h("div", { className: "lg-commit-foot" },
+                h(RButton, {
+                  text: busy === "commit" ? "提交中…" : `提交${stagedCount ? " " + stagedCount + " 个文件" : ""}`,
+                  cls: "primary dps-btn-sm", icon: "check",
+                  disabled: Boolean(busy) || Boolean(blocked) || !stagedCount || !commitMsg.trim(),
+                  title: blocked || (!stagedCount ? "没有已暂存的文件" : (!commitMsg.trim() ? "请填写提交说明" : "提交暂存区中的改动")),
+                  onClick: submitCommit
+                }),
+                h("span", { className: "lg-rule" }, "仅提交已暂存内容；被 Git 钩子拒绝时会显示提示。")
+              )
+            )
+          );
+
+          const historyCard = h("div", { key: "history", className: "dps-card" },
+            h("div", { className: "lg-section-head" },
+              h("span", { className: "lg-section-title" }, "提交记录"),
+              h("span", { className: "dps-muted" }, commits.length ? `最近 ${commits.length} 条` : "")
+            ),
+            logNote ? h("div", { className: "lg-callout error" }, h("span", null, logNote)) : null,
+            !commits.length
+              ? h("div", { className: "lg-viewer-empty", style: { marginTop: "8px" } }, logNote ? "提交记录不可用" : "还没有提交记录")
+              : h("div", { className: "lg-commits" }, commits.map((commit) => {
+                const active = viewer && viewer.kind === "commit" && viewer.hash === commit.hash;
+                const meta = [commit.author, (commit.date || "").replace("T", " ").slice(0, 16)].filter(Boolean).join(" · ");
+                return h("button", {
+                  key: commit.hash, type: "button", className: "lg-commit" + (active ? " active" : ""),
+                  "aria-pressed": active ? "true" : "false",
+                  title: "查看该提交的内容", onClick: () => toggleCommit(commit)
+                },
+                  h("span", { className: "lg-commit-hash" }, commit.shortHash || String(commit.hash || "").slice(0, 7)),
+                  h("span", { className: "lg-commit-main" },
+                    h("span", { className: "lg-commit-subject" }, commit.subject || "（无提交说明）"),
+                    meta ? h("span", { className: "lg-commit-meta" }, meta) : null
+                  )
+                );
+              })),
+            commits.length >= LG_COMMIT_LIMIT ? h("div", { className: "lg-hint", style: { marginTop: "6px" } },
+              `仅显示最近 ${LG_COMMIT_LIMIT} 条提交，更早记录请到终端或编辑器查看。`) : null,
+            h("div", { className: "lg-hint", style: { marginTop: "6px" } }, "查看历史不会改动本地文件。")
+          );
+
+          let viewerBody;
+          let viewerLabel = "差异对比";
+          if (!viewer) {
+            viewerBody = h("div", { className: "lg-viewer-empty" }, "点击左侧文件或提交，在这里查看差异");
+          } else {
+            viewerLabel = viewer.kind === "file" ? viewer.path : `提交 ${String(viewer.hash || "").slice(0, 8)}`;
+            if (viewer.loading) viewerBody = h("div", { className: "lg-viewer-empty" }, "正在读取差异…");
+            else if (viewer.error) viewerBody = h("div", { className: "lg-callout error" }, h("span", null, viewer.error));
+            else {
+              const data = viewer.data || {};
+              const parts = [];
+              if (data.notice) parts.push(h("div", { key: "notice", className: "lg-callout info" }, h("span", null, data.notice)));
+              if (Array.isArray(data.sections)) {
+                data.sections.forEach((section, index) => {
+                  const tone = section.scope === "staged" ? "stage" : (section.scope === "conflict" ? "conflict" : "warn");
+                  parts.push(h("div", { key: "sec-title-" + index, className: "lg-section-head", style: { marginTop: index ? "10px" : "0" } },
+                    h("span", { className: "lg-badge " + tone }, section.title)));
+                  if (section.binary) {
+                    parts.push(h("div", { key: "sec-bin-" + index, className: "lg-callout info", style: { marginTop: "4px" } },
+                      h("span", null, "二进制文件，无法在页面预览差异")));
+                  } else if (section.text) {
+                    parts.push(h("div", { key: "sec-diff-" + index, className: "lg-diff", role: "region", "aria-label": section.title || "差异内容" },
+                      h(GitDiffLines, { text: section.text })));
+                  }
+                });
+              } else if (data.binary) {
+                parts.push(h("div", { key: "binary", className: "lg-callout info" }, h("span", null, "二进制文件，无法在页面预览差异")));
+              } else if (data.text) {
+                parts.push(h("div", { key: "diff", className: "lg-diff", role: "region", "aria-label": "差异内容" }, h(GitDiffLines, { text: data.text })));
+              }
+              if (!parts.length) parts.push(h("div", { key: "none", className: "lg-viewer-empty" }, "没有可显示的差异"));
+              viewerBody = h(React.Fragment, null, parts);
+            }
+          }
+          const viewerCard = h("div", { key: "viewer", className: "dps-card lg-viewer" },
+            h("div", { className: "lg-viewer-head" },
+              h("span", { className: "lg-viewer-path" }, viewerLabel),
+              viewer && !viewer.loading ? h("span", { className: "lg-badge" }, viewer.kind === "file" ? "未提交差异" : "提交内容") : null,
+              viewer && viewer.data && viewer.data.truncated ? h("span", { className: "lg-badge warn" }, "已截断") : null
+            ),
+            viewerBody
+          );
+
+          detailNode = h(React.Fragment, null,
+            header,
+            ...notes,
+            h("div", { key: "cols", className: "lg-cols" },
+              h("div", { className: "lg-col" }, changesCard, historyCard),
+              viewerCard
+            )
+          );
+        }
+
+        return h(React.Fragment, null, toolbar, ...content, detailNode);
+      }
+      function renderLocalRepos(container, headSlot) {
+        mountPageReact(headSlot, h(PageHead, {
+          title: "本地仓库",
+          desc: "查看当前工作区根与一级子目录中的 Git 仓库改动；冲突、合并或变基进行中时只读并提示，不提供冲突解决。"
+        }));
+        mountPageReact(container, h(LocalReposPage, { projectId: B().project.id }));
+      }
+
       // ---- Tab：审核（先落库 → agent 分析 → 自动联动；验收 / 打回 / 忽略意见由人裁决） ----
       function ReviewsPage({ reviews }) {
         if (!reviews.length) {
@@ -4716,7 +5340,7 @@ window.__ModuleLoader__.load({
         mountPageReact(container, h("div", { className: "dps-card" }, h(ActivityList, { items: B().activity || [] })));
       }
 
-      // ---- Tab：本地部署（Jenkins + OrbStack 一键启停、流水线状态、选分支运行） ----
+      // ---- 部署中心（Jenkins 多配置：本地 / 远程；本地配置可选一键启停，流水线状态、选分支运行） ----
       const JD_DEFAULT_URL = "http://127.0.0.1:8091";
       const JD_STATUS_LABEL = { success: "成功", failure: "失败", unstable: "不稳定", aborted: "已中止", not_built: "未构建", running: "运行中", queued: "排队中", never: "未运行", unknown: "状态未知" };
       const JD_STATUS_TONE = { success: "ok", failure: "danger", unstable: "warn", aborted: "danger", running: "info", queued: "warn", not_built: "muted", never: "muted", unknown: "muted" };
@@ -4738,13 +5362,14 @@ window.__ModuleLoader__.load({
         sort: "recent",
         seq: 0,
         timer: null,
-        inFlight: false
+        inFlight: false,
+        configId: null         // 当前查看的部署配置；null 表示跟随宿主当前激活配置
       };
       function jdErrMsg(error) { return error instanceof Error ? error.message : String(error); }
       function jdActive() {
         return state.deployView === true && Boolean(root && root.isConnected);
       }
-      // 本地部署是项目工作台内的页内视图：入口是品牌行 / 项目列表页头的按钮，不占导航页签，返回后恢复原页签或原模式
+      // 部署中心是项目工作台内的页内视图：入口是品牌行 / 项目列表页头的按钮，不占导航页签，返回后恢复原页签或原模式
       function openDeployView() {
         closePopMenu();
         closePanel();
@@ -4800,32 +5425,69 @@ window.__ModuleLoader__.load({
         jdStop();
         if (!jd.inFlight) jdSchedule(0);
       }
-      async function jdLoadPipelines() {
+      function jdResetData() {
+        jd.status = null;
+        jd.statusError = "";
+        jd.actionError = "";
+        jd.pipelines = [];
+        jd.pipelinesLoaded = false;
+        jd.pipelinesError = "";
+        jd.fetchedAt = 0;
+        jd.query = "";
+        jd.filter = "all";
+      }
+      // 切到另一套部署配置：丢弃旧配置的界面数据并立即重拉；在途旧请求按 seq 作废，不会污染新配置
+      function jdSwitchTo(id) {
+        jd.configId = id || null;
+        jdResetData();
+        jdRestart();
+        if (jdActive()) renderAll();
+      }
+      function jdSelectConfig(id) {
+        if (!id || id === jd.configId) return;
+        jdSwitchTo(id);
+        jrpc("config.select", { id }).catch((error) => {
+          jd.actionError = jdErrMsg(error);
+          jd.configId = null;
+          jdResetData();
+          jdRestart();
+          if (jdActive()) renderAll();
+        });
+      }
+      async function jdLoadPipelines(seq) {
+        const configId = jd.configId || "";
         try {
-          const data = await jrpc("pipelines");
+          const data = await jrpc("pipelines", configId ? { configId } : {});
+          if (seq !== jd.seq) return;
           jd.pipelines = Array.isArray(data.items) ? data.items : [];
           jd.pipelinesLoaded = true;
           jd.pipelinesError = "";
           jd.fetchedAt = data.fetchedAt || Date.now();
         } catch (error) {
+          if (seq !== jd.seq) return;
           jd.pipelinesError = jdErrMsg(error);
         }
       }
       async function jdPull() {
+        const seq = jd.seq;
+        const configId = jd.configId || "";
         let s;
         try {
-          s = await jrpc("status");
+          s = await jrpc("status", configId ? { configId } : {});
+          if (seq !== jd.seq) return;
           jd.statusError = "";
         } catch (error) {
+          if (seq !== jd.seq) return;
           jd.statusError = jdErrMsg(error);
           return;
         }
+        if (!jd.configId && s.activeId) jd.configId = s.activeId;
         const prev = jd.status;
         jd.status = s;
         if (s.ready && s.config && s.config.hasToken) {
-          // 刚从非就绪变为就绪时清掉旧列表，避免把上一次运行的状态当成当前
-          if (!prev || !prev.ready) { jd.pipelines = []; jd.pipelinesLoaded = false; jd.pipelinesError = ""; }
-          await jdLoadPipelines();
+          // 刚从非就绪变为就绪（或换了配置）时清掉旧列表，避免把上一次运行的状态当成当前
+          if (!prev || !prev.ready || !prev.config || prev.config.id !== s.config.id) { jd.pipelines = []; jd.pipelinesLoaded = false; jd.pipelinesError = ""; }
+          await jdLoadPipelines(seq);
         } else {
           jd.pipelines = [];
           jd.pipelinesLoaded = false;
@@ -4854,7 +5516,7 @@ window.__ModuleLoader__.load({
         renderAll();
       }
       function jdSvcLabel(state) {
-        return { running: "运行中", starting: "启动中…", stopped: "已停止", stopping: "停止中…" }[state] || state || "-";
+        return { running: "运行中", starting: "启动中…", stopped: "已停止", stopping: "停止中…", unreachable: "无法连接" }[state] || state || "-";
       }
       function jdDur(ms) {
         const total = Math.max(0, Math.round(Number(ms || 0) / 1000));
@@ -4917,7 +5579,7 @@ window.__ModuleLoader__.load({
         jd.busy = true;
         jd.actionError = "";
         renderAll();
-        jrpc("open").then((res) => {
+        jrpc("open", jd.configId ? { configId: jd.configId } : {}).then((res) => {
           if (res && res.accepted === false && res.busy) jd.actionError = "已有启停操作正在进行中，请稍候";
         }).catch((error) => {
           jd.actionError = jdErrMsg(error);
@@ -4930,7 +5592,7 @@ window.__ModuleLoader__.load({
         if (jd.busy) return;
         confirmModal("停止本机环境", "将同时停止 Jenkins 与 OrbStack。OrbStack 停止后本机所有容器都会停止，正在运行的部署流水线也会被中断。确定停止？", () => {
           jd.actionError = "";
-          return jrpc("close").then((res) => {
+          return jrpc("close", jd.configId ? { configId: jd.configId } : {}).then((res) => {
             if (res && res.accepted === false && res.busy) jd.actionError = "已有启停操作正在进行中，请稍候";
           }).catch((error) => {
             jd.actionError = jdErrMsg(error);
@@ -4941,32 +5603,67 @@ window.__ModuleLoader__.load({
           });
         }, true, "停止");
       }
-      function JdSettingsBody({ cfg }) {
-        const [url, setUrl] = React.useState(() => cfg.url || JD_DEFAULT_URL);
-        const [username, setUsername] = React.useState(() => cfg.username || "");
+      function JdTypeTag({ type }) {
+        return h("span", { className: "jd-typetag " + (type === "local" ? "local" : "remote") }, type === "local" ? "本地" : "远程");
+      }
+      function JdConfigForm({ cfg, isNew, defaults, onCancel, onSaved }) {
+        const initType = cfg && cfg.type === "local" ? "local" : "remote";
+        const defaultsUrl = (defaults && defaults.url) || JD_DEFAULT_URL;
+        const defaultService = (defaults && defaults.serviceName) || "";
+        const [name, setName] = React.useState(() => (cfg && cfg.name) || "");
+        const [type, setType] = React.useState(initType);
+        const [url, setUrl] = React.useState(() => (cfg && cfg.url) || (initType === "local" ? defaultsUrl : ""));
+        const [username, setUsername] = React.useState(() => (cfg && cfg.username) || "");
+        const [serviceName, setServiceName] = React.useState(() => (cfg && cfg.serviceName) || "");
         const [token, setToken] = React.useState("");
         const [busy, setBusy] = React.useState(false);
         const [error, setError] = React.useState("");
+        const changeType = (next) => {
+          setType(next);
+          if (next === "local") {
+            if (!url.trim()) setUrl(defaultsUrl);
+            if (!serviceName.trim() && defaultService) setServiceName(defaultService);
+          }
+          if (next === "remote" && url.trim() === defaultsUrl) setUrl("");
+        };
         const save = () => {
           if (busy) return;
           setError("");
-          const payload = { url: url.trim(), username: username.trim() };
+          const cleanName = name.trim();
+          const cleanUrl = url.trim();
+          const cleanUser = username.trim();
+          if (!cleanName) { setError("请填写配置名称"); return; }
+          if (!/^https?:\/\/\S+$/i.test(cleanUrl)) { setError("Jenkins 地址必须以 http:// 或 https:// 开头"); return; }
+          if (!cleanUser) { setError("请填写 Jenkins 用户名"); return; }
+          if (!token.trim() && !(cfg && cfg.hasToken)) { setError("请填写 Jenkins API Token"); return; }
+          const payload = { name: cleanName, type, url: cleanUrl, username: cleanUser };
+          if (type === "local") payload.serviceName = serviceName.trim();
           if (token.trim()) payload.apiToken = token.trim();
           setBusy(true);
-          jrpc("config.save", payload).then((saved) => {
-            if (jd.status) jd.status.config = saved;
-            closeDrawer();
-            toast("已保存并连接成功");
-            jdRestart();
-          }).catch((err) => setError(jdErrMsg(err))).finally(() => setBusy(false));
+          const request = isNew ? jrpc("config.create", payload) : jrpc("config.save", Object.assign({ id: cfg.id }, payload));
+          request.then((saved) => onSaved(saved)).catch((err) => { setError(jdErrMsg(err)); setBusy(false); });
         };
         return h(React.Fragment, null,
-          h("h3", null, "Jenkins 连接设置"),
-          h("div", { className: "jd-dialog-desc" }, "填写 Jenkins 地址与访问凭据；凭据只保存在本机，不会回显。"),
+          h("h3", null, isNew ? "新增部署配置" : "编辑部署配置"),
+          h("div", { className: "jd-dialog-desc" }, "一套配置对应一个 Jenkins 环境；保存前会先测试连接，凭据只保存在本机且不回显。"),
           h("div", { className: "dps-form" },
             h("div", { className: "dps-field" },
+              h("label", null, "配置名称"),
+              h("input", { className: "dps-input", type: "text", placeholder: type === "local" ? "例如：本地环境" : "例如：远程预发", autoComplete: "off", value: name, onChange: (e) => setName(e.target.value) })
+            ),
+            h("div", { className: "dps-field" },
+              h("label", null, "环境类型"),
+              h("select", { className: "dps-select", value: type, "aria-label": "环境类型", onChange: (e) => changeType(e.target.value) },
+                h("option", { value: "local" }, "本地（本机 Jenkins，可选一键启停）"),
+                h("option", { value: "remote" }, "远程（远程 Jenkins，不限制系统）")
+              )
+            ),
+            type === "local"
+              ? h("div", { className: "jd-callout" }, iconElement("server"), h("span", null, "本地环境可填写启动服务：macOS 下可一键启停本机 Jenkins 与 OrbStack；留空则按本地常开处理，Jenkins 可访问即可使用。"))
+              : h("div", { className: "jd-callout" }, iconElement("server"), h("span", null, "远程环境只通过 Jenkins 地址与凭据访问，不依赖本机服务，macOS / Windows / Linux 均可使用。")),
+            h("div", { className: "dps-field" },
               h("label", null, "Jenkins 地址"),
-              h("input", { className: "dps-input", type: "text", placeholder: "http://127.0.0.1:8091", autoComplete: "off", value: url, onChange: (e) => setUrl(e.target.value) })
+              h("input", { className: "dps-input", type: "text", placeholder: type === "local" ? defaultsUrl : "https://jenkins.example.com", autoComplete: "off", value: url, onChange: (e) => setUrl(e.target.value) })
             ),
             h("div", { className: "dps-field" },
               h("label", null, "用户名"),
@@ -4974,21 +5671,135 @@ window.__ModuleLoader__.load({
             ),
             h("div", { className: "dps-field" },
               h("label", null, "API Token"),
-              h("input", { className: "dps-input", type: "password", placeholder: (cfg.hasToken ? "已保存，留空保持不变" : "Jenkins API Token"), autoComplete: "new-password", value: token, onChange: (e) => setToken(e.target.value) })
+              h("input", { className: "dps-input", type: "password", placeholder: (cfg && cfg.hasToken ? "已保存，留空保持不变" : "Jenkins API Token"), autoComplete: "new-password", value: token, onChange: (e) => setToken(e.target.value) })
             ),
-            cfg.hasToken ? h("div", { className: "jd-field-note" }, "API Token 已保存；需要更换时再填写。") : null
+            type === "local" ? h(React.Fragment, null,
+              h("div", { className: "dps-field" },
+                h("label", null, "启动服务（可选）"),
+                h("input", { className: "dps-input", type: "text", placeholder: "留空按本地常开处理，不启停服务", autoComplete: "off", value: serviceName, onChange: (e) => setServiceName(e.target.value) })
+              ),
+              h("div", { className: "jd-field-note" }, "启动服务填写 Homebrew 服务名（如 " + (defaultService || "jenkins-lts17") + "）：留空时按本地常开处理，只要 Jenkins 可访问即可使用，不显示启停按钮。")
+            ) : null,
+            (cfg && cfg.hasToken) ? h("div", { className: "jd-field-note" }, "API Token 已保存；需要更换时再填写。") : null
           ),
           h("div", { className: "jd-dialog-error" }, error),
           h("div", { className: "dps-dialog-actions dps-dialog-foot" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
+            h("button", { type: "button", className: "dps-btn", onClick: onCancel }, h("span", null, "取消")),
             h("button", { type: "button", className: "dps-btn primary" + (busy ? " dps-loading" : ""), disabled: busy, onClick: save },
               iconElement("check"), h("span", null, "测试连接并保存"))
           )
         );
       }
-      function openJdSettings() {
-        const cfg = (jd.status && jd.status.config) || {};
-        openDrawer((body) => mountDrawerReact(body, h(JdSettingsBody, { cfg })));
+      // 配置管理抽屉：列表（切换 / 编辑 / 删除 / 新增）↔ 表单（新建或编辑一套配置）
+      function JdConfigDrawer({ initial }) {
+        const snapshot = jd.status;
+        const initialConfigs = snapshot && Array.isArray(snapshot.configs) ? snapshot.configs : [];
+        const [list, setList] = React.useState(() => ({ configs: initialConfigs, activeId: (snapshot && snapshot.activeId) || null }));
+        const [mode, setMode] = React.useState(() => (initial && initial.mode === "create" ? "create" : (initial && initial.mode === "edit" && initial.id ? "edit" : "list")));
+        const [editingId, setEditingId] = React.useState(() => (initial && initial.mode === "edit" ? initial.id : null));
+        const [confirmId, setConfirmId] = React.useState("");
+        const [busyId, setBusyId] = React.useState("");
+        const [error, setError] = React.useState("");
+        const defaults = (snapshot && snapshot.defaults) || { url: JD_DEFAULT_URL, serviceName: "" };
+        const refreshList = () => jrpc("config.list").then((data) => {
+          setList({ configs: Array.isArray(data.configs) ? data.configs : [], activeId: data.activeId || null });
+        }).catch((err) => setError(jdErrMsg(err)));
+        // 打开抽屉时以宿主最新列表为准（首次状态还没返回时打开也不会显示为空）
+        React.useEffect(() => { refreshList(); }, []);
+        const useConfig = (cfg) => {
+          if (busyId || cfg.id === list.activeId) return;
+          setError(""); setConfirmId(""); setBusyId(cfg.id);
+          jrpc("config.select", { id: cfg.id }).then((res) => {
+            setBusyId("");
+            const activeId = (res && res.activeId) || cfg.id;
+            setList((prev) => ({ configs: prev.configs, activeId }));
+            jdSwitchTo(activeId);
+            toast("已切换到「" + cfg.name + "」");
+          }).catch((err) => { setBusyId(""); setError(jdErrMsg(err)); });
+        };
+        const removeConfig = (cfg) => {
+          if (busyId) return;
+          setError(""); setBusyId(cfg.id);
+          jrpc("config.delete", { id: cfg.id }).then((res) => {
+            setBusyId(""); setConfirmId("");
+            setList({ configs: Array.isArray(res.configs) ? res.configs : [], activeId: res.activeId || null });
+            toast("已删除部署配置");
+            if (!jd.configId || jd.configId === cfg.id) jdSwitchTo(res.activeId || null);
+          }).catch((err) => { setBusyId(""); setError(jdErrMsg(err)); });
+        };
+        const saved = (entry) => {
+          setError(""); setConfirmId(""); setEditingId(null); setMode("list");
+          refreshList();
+          jdSwitchTo(entry.id);
+          toast("已保存并连接成功");
+        };
+        const editingCfg = mode === "edit" ? (list.configs.find((c) => c.id === editingId) || null) : null;
+        if (mode === "create" || editingCfg) {
+          return h(JdConfigForm, {
+            key: mode === "create" ? "new" : "edit-" + editingCfg.id,
+            cfg: mode === "create" ? null : editingCfg,
+            isNew: mode === "create",
+            defaults,
+            onCancel: () => { setError(""); setEditingId(null); setMode("list"); },
+            onSaved: saved
+          });
+        }
+        return h(React.Fragment, null,
+          h("h3", null, "部署配置"),
+          h("div", { className: "jd-dialog-desc" }, "可保存多套 Jenkins 环境：本地环境可选填写启动服务，macOS 下一键启停本机 Jenkins 与 OrbStack；留空则按本地常开使用。远程环境只通过地址与凭据访问，不限制操作系统。"),
+          error ? h("div", { className: "jd-dialog-error" }, iconElement("circleAlert"), h("span", null, error)) : null,
+          list.configs.length
+            ? h("div", { className: "jd-cfg-list" },
+                list.configs.map((c) => {
+                  const isActive = c.id === list.activeId;
+                  const confirming = confirmId === c.id;
+                  const busy = busyId === c.id;
+                  return h("div", { key: c.id, className: "jd-cfg-item" + (isActive ? " active" : "") },
+                    h("div", { className: "jd-cfg-main" },
+                      h("div", { className: "jd-cfg-title" },
+                        h("span", { className: "jd-cfg-name" }, c.name),
+                        h(JdTypeTag, { type: c.type }),
+                        isActive ? h("span", { className: "jd-cfg-current" }, "当前") : null
+                      ),
+                      h("div", { className: "jd-cfg-meta jd-mono", title: c.url }, c.url),
+                      h("div", { className: "jd-cfg-meta" },
+                        c.username ? "用户 " + c.username : "尚未填写用户名",
+                        c.hasToken ? "" : " · 未保存 API Token"),
+                      c.type === "local"
+                        ? h("div", { className: "jd-cfg-meta" }, c.serviceName ? "启动服务：" + c.serviceName : "本地常开（不启停服务）")
+                        : null
+                    ),
+                    confirming
+                      ? h("div", { className: "jd-cfg-confirm" },
+                          h("span", null, "确定删除「" + c.name + "」？" + (isActive ? "删除后自动切换到其他配置。" : "")),
+                          h("button", { type: "button", className: "dps-btn dps-btn-sm", disabled: busy, onClick: () => setConfirmId("") }, h("span", null, "取消")),
+                          h("button", { type: "button", className: "dps-btn danger-solid dps-btn-sm" + (busy ? " dps-loading" : ""), disabled: busy, onClick: () => removeConfig(c) }, h("span", null, "确认删除"))
+                        )
+                      : h("div", { className: "jd-cfg-actions" },
+                          isActive ? null : h("button", { type: "button", className: "dps-btn dps-btn-sm", disabled: Boolean(busyId), onClick: () => useConfig(c) }, h("span", null, busy ? "切换中…" : "设为当前")),
+                          h("button", { type: "button", className: "dps-btn dps-btn-sm", disabled: Boolean(busyId), onClick: () => { setError(""); setConfirmId(""); setEditingId(c.id); setMode("edit"); } }, iconElement("edit"), h("span", null, "编辑")),
+                          h("button", {
+                            type: "button", className: "dps-btn dps-btn-sm", disabled: Boolean(busyId) || list.configs.length <= 1,
+                            title: list.configs.length <= 1 ? "至少保留一套部署配置，可先新增再删除" : "删除配置",
+                            onClick: () => { setError(""); setConfirmId(c.id); }
+                          }, iconElement("trash"), h("span", null, "删除"))
+                        )
+                  );
+                })
+              )
+            : h(DeployEmptyState, { iconName: "plug", title: "暂无部署配置", text: "新增一套本地或远程 Jenkins 配置后即可查看部署流水线。", actions: [] }),
+          h("div", { className: "dps-dialog-actions dps-dialog-foot" },
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭")),
+            h("button", { type: "button", className: "dps-btn primary", disabled: Boolean(busyId), onClick: () => { setError(""); setConfirmId(""); setEditingId(null); setMode("create"); } },
+              iconElement("plus"), h("span", null, "新增配置"))
+          )
+        );
+      }
+      function openJdSettings(opts) {
+        openDrawer((body) => mountDrawerReact(body, h(JdConfigDrawer, { initial: opts || null })));
+      }
+      function openJdCreate() {
+        openJdSettings({ mode: "create" });
       }
       function jdNameChipElement(name, iconName) {
         return h("span", { className: "jd-name-chip" }, iconElement(iconName || "layers"), h("span", null, name));
@@ -5017,7 +5828,7 @@ window.__ModuleLoader__.load({
           )
         );
       }
-      function JdRunDialogBody({ info }) {
+      function JdRunDialogBody({ info, configId }) {
         const name = info.displayName || info.name;
         const hasBranches = Array.isArray(info.branches) && info.branches.length > 0;
         const defBranch = info.branchParam ? (info.branchParam.defaultValue || "master") : "";
@@ -5030,6 +5841,7 @@ window.__ModuleLoader__.load({
           if (info.building || busy) return;
           setError("");
           const payload = { name: info.name };
+          if (configId) payload.configId = configId;
           if (info.branchParam) {
             const value = branch.trim();
             if (!value) { setError("请选择或填写分支"); return; }
@@ -5096,19 +5908,20 @@ window.__ModuleLoader__.load({
         );
       }
       function openJdRun(name) {
+        const configId = jd.configId || "";
         openDrawer((body) => mountDrawerReact(body, h(JdRunLoadingBody, { name })));
-        jrpc("pipeline", { name }).then((info) => {
+        jrpc("pipeline", configId ? { name, configId } : { name }).then((info) => {
           if (drawer.classList.contains("dps-hidden")) return;
-          renderJdRunDialog(info);
+          renderJdRunDialog(info, configId);
         }).catch((error) => {
           if (drawer.classList.contains("dps-hidden")) return;
           openDrawer((body) => mountDrawerReact(body, h(JdRunErrorBody, { name, error, onRetry: () => openJdRun(name) })));
         });
       }
-      function renderJdRunDialog(info) {
-        openDrawer((body) => mountDrawerReact(body, h(JdRunDialogBody, { info })));
+      function renderJdRunDialog(info, configId) {
+        openDrawer((body) => mountDrawerReact(body, h(JdRunDialogBody, { info, configId })));
       }
-      // 本地部署页：jd 仍负责轮询/取数（数据在闭包里），React 负责全部渲染；
+      // 部署中心页：jd 仍负责轮询/取数（数据在闭包里），React 负责全部渲染；
       // 筛选/搜索/排序只触发组件内重绘，不再整页 renderAll（输入焦点与 IME 不受影响）。
       function JdButton({ text, cls, onClick, icon, title, ariaLabel, disabled }) {
         return h("button", {
@@ -5146,7 +5959,7 @@ window.__ModuleLoader__.load({
       }
       function DeploySvcTile({ name, state, sub, iconName, subMono, title, action }) {
         const busy = state === "starting" || state === "stopping";
-        const tone = state === "running" ? "on" : busy ? "busy" : "";
+        const tone = state === "running" ? "on" : busy ? "busy" : state === "unreachable" ? "err" : "";
         return h("div", { className: "jd-svc" },
           h("span", { className: "jd-svc-ico", "aria-hidden": "true" }, iconElement(iconName)),
           h("div", { className: "jd-svc-main" },
@@ -5161,33 +5974,68 @@ window.__ModuleLoader__.load({
           action || null
         );
       }
+      function DeployConfigBar({ s }) {
+        const configs = s && Array.isArray(s.configs) ? s.configs : [];
+        const activeId = (s && s.activeId) || "";
+        const cfg = s && s.config;
+        return h("div", { className: "jd-configbar", role: "group", "aria-label": "部署配置" },
+          h("span", { className: "jd-configbar-label" }, "部署配置"),
+          configs.length
+            ? h("select", {
+                className: "dps-select jd-config-select", "aria-label": "切换部署配置", value: activeId,
+                onChange: (event) => jdSelectConfig(event.target.value)
+              }, configs.map((c) => h("option", { key: c.id, value: c.id }, c.name + "（" + (c.type === "local" ? "本地" : "远程") + "）")))
+            : h("span", { className: "jd-hint" }, s ? "暂无配置" : (jd.statusError ? "无法读取配置" : "读取中…")),
+          cfg ? h(JdTypeTag, { type: cfg.type }) : null,
+          cfg ? h("span", { className: "jd-configbar-url jd-mono", title: cfg.url }, cfg.url) : null,
+          h("button", {
+            type: "button", className: "dps-btn dps-btn-sm jd-config-add", onClick: openJdCreate,
+            title: "新增部署配置", "aria-label": "新增部署配置"
+          }, iconElement("plus"), h("span", null, "新增配置"))
+        );
+      }
       function DeployEnvCard({ s }) {
-        const trans = Boolean(s && (s.phase === "opening" || s.phase === "closing"));
+        const cfg = s && s.config;
+        const isLocal = Boolean(cfg && cfg.type === "local");
+        // managed = 本地配置且填写了启动服务；未填写（serviceName 为空）即本地常开：不启停、不要求 OrbStack
+        const managed = Boolean(isLocal && cfg.serviceName);
+        const canControl = Boolean(managed && s && s.supported);
+        const hasOrb = Boolean(s && s.orbstack);
+        const trans = Boolean(canControl && (s.phase === "opening" || s.phase === "closing"));
         const jState = s && s.jenkins ? s.jenkins.state : "stopped";
-        const oState = s && s.orbstack ? s.orbstack.state : "stopped";
+        const oState = hasOrb ? s.orbstack.state : "stopped";
         const jUp = jState === "running";
         const oUp = oState === "running";
         let pillTone = "";
         let pillText = "检测中…";
         if (s) {
-          if (trans) { pillTone = "warn"; pillText = s.phase === "opening" ? "启动中…" : "停止中…"; }
-          else if (jUp && oUp) { pillTone = "ok"; pillText = "运行中 · 2/2"; }
-          else if (jUp || oUp) { pillTone = "warn"; pillText = "部分运行 · 1/2"; }
-          else { pillText = "已停止 · 0/2"; }
+          if (!cfg) { pillText = "未配置"; }
+          else if (!canControl) { pillTone = jUp ? "ok" : "danger"; pillText = jUp ? "在线" : "无法连接"; }
+          else if (trans) { pillTone = "warn"; pillText = s.phase === "opening" ? "启动中…" : "停止中…"; }
+          else if (hasOrb) {
+            if (jUp && oUp) { pillTone = "ok"; pillText = "运行中 · 2/2"; }
+            else if (jUp || oUp) { pillTone = "warn"; pillText = "部分运行 · 1/2"; }
+            else { pillText = "已停止 · 0/2"; }
+          } else {
+            pillTone = jUp ? "ok" : "";
+            pillText = jUp ? "运行中" : "已停止";
+          }
         } else if (jd.statusError) { pillTone = "danger"; pillText = "无法读取状态"; }
 
+        const allUp = jUp && (!hasOrb || oUp);
+        const anyUp = jUp || (hasOrb && oUp);
         let actions = null;
-        if (s) {
+        if (canControl) {
           let inner;
           if (trans || jd.busy) {
             const busyText = trans ? (s.phase === "opening" ? "启动中…" : "停止中…") : "处理中…";
             inner = h(JdButton, { text: busyText, cls: "primary jd-inflight", icon: "loader", disabled: true });
-          } else if (jUp && oUp) {
+          } else if (allUp) {
             inner = h(JdButton, { text: "停止环境", cls: "jd-stop-btn", icon: "power", onClick: jdCloseAll });
           } else {
             inner = h(React.Fragment, null,
-              h(JdButton, { text: jUp || oUp ? "启动剩余服务" : "启动环境", cls: "primary", icon: "power", onClick: jdOpenAll }),
-              jUp || oUp ? h(JdButton, { text: "全部停止", cls: "jd-stop-btn", icon: "power", onClick: jdCloseAll }) : null
+              h(JdButton, { text: anyUp ? "启动剩余服务" : "启动环境", cls: "primary", icon: "power", onClick: jdOpenAll }),
+              anyUp ? h(JdButton, { text: "全部停止", cls: "jd-stop-btn", icon: "power", onClick: jdCloseAll }) : null
             );
           }
           actions = h("div", { className: "jd-env-actions" }, inner);
@@ -5197,16 +6045,19 @@ window.__ModuleLoader__.load({
         if (!s) {
           body = jd.statusError
             ? h("div", { className: "jd-inline-error jd-inline-block" }, jd.statusError)
-            : h("div", { className: "jd-hint" }, "正在检测本机服务…");
+            : h("div", { className: "jd-hint" }, "正在检测环境状态…");
+        } else if (!cfg) {
+          body = h("div", { className: "jd-hint" }, "暂无部署配置，请点击上方「新增配置」。");
         } else {
           const parts = [];
           if (trans) {
             parts.push(h("div", {
               key: "progress", className: "jd-progress", role: "progressbar",
-              "aria-label": s.phase === "opening" ? "正在启动本地部署" : "正在停止本地部署"
+              "aria-label": s.phase === "opening" ? "正在启动本机环境" : "正在停止本机环境"
             }));
           }
-          parts.push(h("div", { key: "grid", className: "jd-svc-grid" },
+          const twoTiles = Boolean(canControl && hasOrb);
+          parts.push(h("div", { key: "grid", className: "jd-svc-grid" + (twoTiles ? "" : " single") },
             h(DeploySvcTile, {
               name: "Jenkins", state: jState, sub: jdShortUrl(s.jenkins.url || JD_DEFAULT_URL), iconName: "server", subMono: true,
               title: s.jenkins.url || JD_DEFAULT_URL,
@@ -5215,20 +6066,22 @@ window.__ModuleLoader__.load({
                 onClick: () => { try { window.open(s.jenkins.url || JD_DEFAULT_URL, "_blank", "noopener"); } catch { /* 弹窗被拦时忽略 */ } }
               }) : null
             }),
-            h(DeploySvcTile, {
+            twoTiles ? h(DeploySvcTile, {
               name: "OrbStack", state: oState, sub: "Docker 容器环境", iconName: "package", subMono: false, title: "Docker 容器环境"
-            })
+            }) : null
           ));
-          const errText = jd.actionError || jd.statusError || (!trans && s.lastResult && !s.lastResult.ok ? s.lastResult.message : "");
+          const errText = jd.actionError || jd.statusError || (canControl && !trans && s.lastResult && !s.lastResult.ok ? s.lastResult.message : "");
           if (errText) parts.push(h("div", { key: "err", className: "jd-inline-error jd-inline-block" }, errText));
-          if (!s.supported) parts.push(h("div", { key: "unsupported", className: "jd-inline-error jd-inline-block" }, "本机服务控制仅支持 macOS"));
+          if (isLocal && !managed) parts.push(h("div", { key: "always-on", className: "jd-hint jd-inline-block" }, "未填写启动服务，按本地常开使用：Jenkins 可访问即可。"));
+          if (isLocal && managed && !s.supported) parts.push(h("div", { key: "unsupported", className: "jd-hint jd-inline-block" }, "本机服务启停仅支持 macOS；Jenkins 可达时仍可直接使用。"));
           body = parts;
         }
 
-        return h("section", { className: "jd-env-card", "aria-label": "本机环境" },
+        const title = !cfg ? "部署环境" : (isLocal ? "本地环境" : "远程环境");
+        return h("section", { className: "jd-env-card", "aria-label": title },
           h("div", { className: "jd-env-head" },
             h("div", { className: "jd-env-title" },
-              h("h2", { className: "jd-h2" }, "本机环境"),
+              h("h2", { className: "jd-h2" }, title),
               h("span", { className: "jd-pill" + (pillTone ? " " + pillTone : "") },
                 h("span", { className: "jd-pill-dot" }), h("span", null, pillText))
             ),
@@ -5385,14 +6238,17 @@ window.__ModuleLoader__.load({
         if (!cfg || !cfg.hasToken) {
           body = h(DeployEmptyState, {
             iconName: "plug", title: "尚未配置 Jenkins 连接", text: "填写 Jenkins 地址与访问凭据后即可查看部署流水线。",
-            actions: [h(JdButton, { key: "cfg", text: "配置连接", cls: "primary dps-btn-sm", icon: "plug", onClick: openJdSettings })]
+            actions: [h(JdButton, {
+              key: "cfg", text: "配置连接", cls: "primary dps-btn-sm", icon: "plug",
+              onClick: () => openJdSettings(cfg && cfg.id ? { mode: "edit", id: cfg.id } : { mode: "create" })
+            })]
           });
         } else if (jd.pipelinesError && !jd.pipelines.length) {
           body = h(DeployEmptyState, {
             iconName: "circleAlert", title: "流水线读取失败", text: jd.pipelinesError,
             actions: [
               h(JdButton, { key: "retry", text: "重试", cls: "primary dps-btn-sm", icon: "refresh", onClick: () => jdRestart() }),
-              h(JdButton, { key: "cfg", text: "设置", cls: "dps-btn-sm", icon: "plug", onClick: openJdSettings })
+              h(JdButton, { key: "cfg", text: "配置管理", cls: "dps-btn-sm", icon: "plug", onClick: () => openJdSettings() })
             ]
           });
         } else if (!jd.pipelinesLoaded) {
@@ -5420,19 +6276,28 @@ window.__ModuleLoader__.load({
       function DeployPage() {
         const s = jd.status;
         return h("div", { className: "jd-page" },
+          h(DeployConfigBar, { s }),
           h(DeployEnvCard, { s }),
-          s && s.ready ? h(DeployRunsCard, { s }) : null
+          s && s.ready && s.config ? h(DeployRunsCard, { s }) : null
         );
       }
       function renderDeploy(container, headSlot) {
+        const s = jd.status;
+        const cfg = s && s.config;
+        const localControl = Boolean(cfg && cfg.type === "local" && cfg.serviceName && s && s.supported);
+        const desc = !cfg
+          ? "管理多套本地与远程 Jenkins 环境"
+          : (cfg.type === "local"
+            ? (cfg.serviceName ? (localControl ? "本地 Jenkins 环境（可启停服务）" : "本地 Jenkins 环境") : "本地 Jenkins 环境（常开）")
+            : "远程 Jenkins 环境");
         mountPageReact(headSlot, h(PageHead, {
-          title: "本地部署",
-          desc: "本机 Jenkins 与 OrbStack 环境",
+          title: "部署中心",
+          desc,
           actions: [
             h(RButton, { text: state.bundle ? "返回项目" : "返回项目列表", cls: "dps-btn-sm", onClick: closeDeployView, icon: "back" }),
             h(RButton, {
               text: "刷新", cls: "dps-btn-sm", icon: "refresh",
-              title: "重新读取服务与流水线状态", ariaLabel: "刷新本地部署状态",
+              title: "重新读取环境与流水线状态", ariaLabel: "刷新部署中心状态",
               onClick: (event) => {
                 const b = event.currentTarget;
                 b.classList.add("jd-refreshing");
@@ -5440,7 +6305,7 @@ window.__ModuleLoader__.load({
                 jdRestart();
               }
             }),
-            h(RButton, { text: "设置", cls: "dps-btn-sm", onClick: openJdSettings, icon: "plug" })
+            h(RButton, { text: "配置管理", cls: "dps-btn-sm", onClick: () => openJdSettings(), icon: "plug", title: "管理多套部署配置", ariaLabel: "部署配置管理" })
           ]
         }));
         mountPageReact(container, h(DeployPage));
@@ -5455,7 +6320,7 @@ window.__ModuleLoader__.load({
         for (const root of pageReactRoots) { try { root.unmount(); } catch { /* 已卸载 */ } }
         pageReactRoots.clear();
         sideRoot = null;
-        // 离开本地部署视图（返回 / 切模式 / 开项目 / 卸载）时停止其轮询；回到本视图时由 renderDeploy 重新调度
+        // 离开部署中心视图（返回 / 切模式 / 开项目 / 卸载）时停止其轮询；回到本视图时由 renderDeploy 重新调度
         if (!state.deployView) jdStop();
         if (!headEl || !mainEl) return;
         // 记住内容区与详情面板的滚动位置：同类重绘后还原（切页签 / 选中项时 scrollReset 已置位，回到顶部）
@@ -5478,7 +6343,7 @@ window.__ModuleLoader__.load({
         main.append(body);
         section.append(headSlot, main);
         if (showDeploy) {
-          // 本地部署页内视图：有项目时沿用原侧栏与布局（不新增页签），无项目时直接铺满内容区
+          // 部署中心页内视图：有项目时沿用原侧栏与布局（不新增页签），无项目时直接铺满内容区
           if (state.bundle) mountSideReact(h(ProjectSide));
           renderDeploy(body, headSlot);
         } else if (yx) {
