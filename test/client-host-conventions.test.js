@@ -130,8 +130,8 @@ test("doc history view is composed of React components mounted on the right pane
   assert.ok(client.includes('if (!right.isConnected) return;'));
 });
 
-test("yunxiao sidebar tab labels are plain strings passed through identity trText", () => {
-  assert.ok(client.includes('h("span", { className: "dps-nav-label" }, trText(item.label))'));
+test("yunxiao sidebar tab labels are plain strings rendered directly", () => {
+  assert.ok(client.includes('h("span", { className: "dps-nav-label" }, item.label)'));
   assert.ok(!client.includes("YX_TABS.forEach((item) => {"));
   assert.ok(client.includes("function YxSide("));
   assert.ok(client.includes("function ProjectSide("));
@@ -405,7 +405,7 @@ test("yunxiao confirm / pipeline / run / log dialogs render React bodies via ren
   assert.ok(client.includes("function YxPipelineDetailBody({ pipelineId, pipelineName })"));
   assert.ok(client.includes("function YxPipelineRunBody({ pipelineId, pipelineName, runId })"));
   assert.ok(client.includes("function YxJobLogBody({ pipelineId, runId, jobId })"));
-  assert.ok(client.includes('dialog.renderBody(h("p", { className: "yx-confirm-text" }, trText(String(message == null ? "" : message))));'));
+  assert.ok(client.includes('dialog.renderBody(h("p", { className: "yx-confirm-text" }, String(message == null ? "" : message)));'));
   assert.ok(client.includes('dialog.renderFoot(h(YxConfirmActions, { okLabel: opts.okLabel || "确认", danger: Boolean(opts.danger), onOk, onCancel: dialog.close }));'));
   assert.ok(client.includes("dialog.renderBody(h(YxPipelineDetailBody, { pipelineId: item.id, pipelineName: item.name }));"));
   assert.ok(client.includes("dialog.renderBody(h(YxPipelineRunBody, { pipelineId: pipeline.id, pipelineName: pipeline.name, runId: run.pipelineRunId }));"));
@@ -462,10 +462,15 @@ test("yunxiao policy drawer body and field controls are React components", () =>
   assert.ok(client.includes("function YxPolicyTextarea({ label, value, placeholder, rows, onCommit })"));
   assert.ok(client.includes("function YxPolicyCheck({ label, checked, onChange })"));
   assert.ok(client.includes("function YxPolicySelect({ label, options, value, onChange, role })"));
+  assert.ok(client.includes("function YxPolicyDrawerActions({ onTest, onCancel, onSave })"));
   assert.ok(client.includes("dialog.renderBody(h(YxPolicyDrawerBody, { base: base, model: model }));"));
-  assert.ok(client.includes('h(YxButton, { text: "试运行匹配", onClick: function () { testPolicyMatches(base); } })'));
+  assert.ok(client.includes('h(YxButton, { text: "试运行匹配", disabled: busy, onClick: onTest }),'));
+  assert.ok(client.includes("onTest: function () { testPolicyMatches(base); },"));
+  assert.ok(client.includes("onSave: save"));
   assert.ok(!client.includes("function fillSelectOptions("));
   assert.ok(!client.includes('dialog.foot.append(yxButton("保存规则"'));
+  assert.ok(!client.includes("dialog.body"));
+  assert.ok(!client.includes("dialog.foot"));
 });
 
 test("tasks empty state is React and obsolete command DOM builders are removed", () => {
@@ -476,7 +481,7 @@ test("tasks empty state is React and obsolete command DOM builders are removed",
   }
 });
 
-test("client is Chinese-only: locale dictionaries, translation rules and locale subscription are removed", () => {
+test("client is Chinese-only: locale dictionaries, translation helpers and locale subscription are removed", () => {
   assert.ok(!client.includes("LOCALE_DICTS"));
   assert.ok(!client.includes("TR_TEXT_RULES"));
   assert.ok(!client.includes("LOCALE_NS"));
@@ -484,10 +489,12 @@ test("client is Chinese-only: locale dictionaries, translation rules and locale 
   assert.ok(!client.includes("localeT"));
   assert.ok(!client.includes("localeId"));
   assert.ok(!client.includes("mountedWorkspaces"));
-  assert.ok(client.includes("const ZH_TEXT = {"));
-  assert.ok(client.includes("function trText(text) { return text; }"));
-  assert.ok(client.includes('"app.name": "项目工作台"'));
-  assert.ok(client.includes('"status.task.todo": "待开始"'));
+  assert.ok(!client.includes("ZH_TEXT"));
+  assert.ok(!client.includes("trText"));
+  assert.ok(!client.includes("localizedLabels"));
+  assert.ok(!/\btr\(/.test(client));
+  assert.ok(client.includes('title: "项目工作台",'));
+  assert.ok(client.includes('task: {"todo":"待开始"'));
 });
 
 test("toast module renders through the host-provided react-dom root with a legacy fallback", () => {

@@ -21,96 +21,6 @@ window.__ModuleLoader__.load({
       return overlayLayerEl;
     }
 
-    // ---- 界面文案：仅中文（多语言/英文翻译已移除；tr 仅用于带 {param} 占位符的中文文案模板） ----
-    const ZH_TEXT = {
-      "app.name": "项目工作台",
-      "app.betterDescription": "跨设备项目管理工作台",
-      "nav.overview": "概览",
-      "nav.docs": "文档",
-      "nav.tasks": "任务",
-      "nav.reviews": "审核",
-      "nav.sessions": "会话",
-      "nav.activity": "动态",
-      "page.overview": "概览",
-      "page.docs": "文档",
-      "page.tasks": "任务",
-      "page.reviews": "审核",
-      "page.sessions": "会话",
-      "page.activity": "动态",
-      "page.deploy": "本地部署",
-      "page.deployDescription": "本机 Jenkins 与 OrbStack 环境",
-      "page.projectsCount": "共 {count} 个项目",
-      "mode.project": "项目",
-      "mode.yunxiao": "云效",
-      "mode.label": "工作台模式",
-      "deploy.label": "本地部署",
-      "deploy.title": "本地部署（Jenkins + OrbStack）",
-      "project.switch": "切换项目",
-      "project.all": "全部项目",
-      "project.new": "新建项目",
-      "sidebar.navigation": "项目导航",
-      "sidebar.closeShort": "关闭工作台",
-      "sidebar.close": "关闭项目工作台",
-      "popmenu.pinned": "固定",
-      "popmenu.current": "当前",
-      "status.task.todo": "待开始",
-      "status.task.doing": "进行中",
-      "status.task.reviewing": "审核中",
-      "status.task.review": "待验收",
-      "status.task.done": "已完成",
-      "status.task.cancelled": "已取消",
-      "status.task.blocked": "被阻塞",
-      "status.doc.draft": "草稿",
-      "status.doc.published": "已发布",
-      "status.specCat.coding-style": "编码规范",
-      "status.specCat.api-convention": "接口约定",
-      "status.specCat.db-convention": "库表约定",
-      "status.specCat.commit": "提交规范",
-      "status.specCat.test": "测试规范",
-      "status.specCat.env": "环境约定",
-      "status.specCat.preference": "习惯偏好",
-      "status.specCat.lessons": "踩坑记录",
-      "status.specCat.other": "其他",
-      "status.review.requested": "已发起",
-      "status.review.running": "审核中",
-      "status.review.passed": "通过",
-      "status.review.failed": "不通过",
-      "status.review.changes_requested": "已打回",
-      "status.review.closed": "已关闭",
-      "status.review.stale": "已过期",
-      "status.reviewType.working-tree": "未提交代码",
-      "status.reviewType.sessions": "按会话记录",
-      "status.reviewType.commit-range": "提交范围",
-      "status.conformance.yes": "符合",
-      "status.conformance.partial": "部分符合",
-      "status.conformance.no": "不符合",
-      "status.sev.blocker": "阻塞",
-      "status.sev.major": "主要",
-      "status.sev.minor": "次要",
-      "status.sev.info": "提示",
-      "status.cat.scope": "范围",
-      "status.cat.conformance": "符合度",
-      "status.cat.spec-violation": "规范",
-      "status.cat.bug": "缺陷",
-      "status.cat.security": "安全",
-      "status.cat.performance": "性能",
-      "status.cat.style": "风格",
-      "status.cat.docs": "文档",
-      "status.exp.met": "满足",
-      "status.exp.partial": "部分满足",
-      "status.exp.unmet": "未满足",
-      "status.exp.n/a": "不适用",
-      "；": "；",
-    };
-    function tr(key, params) {
-      const template = ZH_TEXT[key] || key;
-      if (!params) return template;
-      return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match));
-    }
-    // 多语言已移除：保留无副作用的中文直通占位，既有调用点不再做任何翻译。
-    function trText(text) { return text; }
-
-
     const CSS = [
       // 主题变量：中性灰阶 + 单一强调色；语义色只用于状态徽标、待处理提示与危险操作
       // 主题变量来自宿主 token（--dsw-alias-*），随 DSH 浅/深色设置自动切换；括号内是脱离宿主时的回退值。
@@ -821,7 +731,7 @@ window.__ModuleLoader__.load({
     function el(tag, className, text) {
       const e = document.createElement(tag);
       if (className) e.className = className;
-      if (text !== undefined && text !== null) e.textContent = trText(String(text));
+      if (text !== undefined && text !== null) e.textContent = String(text);
       return e;
     }
     // 线性图标（路径取自 Lucide，24 视口）：icon() 生成内联 SVG，颜色跟随所在文字；btn() 第 4 个参数给按钮加前置图标
@@ -996,9 +906,9 @@ window.__ModuleLoader__.load({
             .map((d) => ({
               name: d.code,
               label: d.title,
-              description: `${data.project.code}${d.isOverview ? " · " + trText("概览") : ""}`,
+              description: `${data.project.code}${d.isOverview ? " · 概览" : ""}`,
               icon: "file",
-              section: trText("项目文档"),
+              section: "项目文档",
               value: JSON.stringify({ projectCode: data.project.code, code: d.code, title: d.title, isOverview: !!d.isOverview })
             }));
         },
@@ -1036,38 +946,24 @@ window.__ModuleLoader__.load({
     };
     function DocRefChip({ node, raw }) {
       const code = node && node.data && typeof node.data.code === "string" ? node.data.code : String(raw || "文档");
-      return h("span", { className: "dps-chat-doc-ref", title: trText(`项目文档 ${code}（引用，正文由 agent 按需读取）`) },
+      return h("span", { className: "dps-chat-doc-ref", title: `项目文档 ${code}（引用，正文由 agent 按需读取）` },
         h("span", { className: "dps-chat-doc-ref-mark", "aria-hidden": true }, "@"),
         h("span", { className: "dps-chat-doc-ref-code" }, code));
     }
 
-    // ---- 文案映射 ----
-    // 状态 / 分类词表：按当前 locale 惰性取值（getter），所以全站 20+ 处 L.x[key] 的调用点无需逐个改。
-    function localizedLabels(raw, prefix) {
-      const out = {};
-      for (const key of Object.keys(raw)) {
-        Object.defineProperty(out, key, {
-          enumerable: true,
-          get() {
-            const k = prefix + "." + key;
-            const text = tr(k);
-            return text === k ? raw[key] : text;
-          }
-        });
-      }
-      return out;
-    }
+    // ---- 文案映射：状态 / 分类中文标签 ----
     const L = {
-      task: localizedLabels({"todo":"待开始","doing":"进行中","reviewing":"审核中","review":"待验收","done":"已完成","cancelled":"已取消","blocked":"被阻塞"}, "status.task"),
-      doc: localizedLabels({"draft":"草稿","published":"已发布"}, "status.doc"),
-      specCat: localizedLabels({"coding-style":"编码规范","api-convention":"接口约定","db-convention":"库表约定","commit":"提交规范","test":"测试规范","env":"环境约定","preference":"习惯偏好","lessons":"踩坑记录","other":"其他"}, "status.specCat"),
-      review: localizedLabels({"requested":"已发起","running":"审核中","passed":"通过","failed":"不通过","changes_requested":"已打回","closed":"已关闭","stale":"已过期"}, "status.review"),
-      reviewType: localizedLabels({"working-tree":"未提交代码","sessions":"按会话记录","commit-range":"提交范围"}, "status.reviewType"),
-      conformance: localizedLabels({"yes":"符合","partial":"部分符合","no":"不符合"}, "status.conformance"),
-      sev: localizedLabels({"blocker":"阻塞","major":"主要","minor":"次要","info":"提示"}, "status.sev"),
-      cat: localizedLabels({"scope":"范围","conformance":"符合度","spec-violation":"规范","bug":"缺陷","security":"安全","performance":"性能","style":"风格","docs":"文档"}, "status.cat"),
-      exp: localizedLabels({"met":"满足","partial":"部分满足","unmet":"未满足","n/a":"不适用"}, "status.exp")
-    };;
+      task: {"todo":"待开始","doing":"进行中","reviewing":"审核中","review":"待验收","done":"已完成","cancelled":"已取消","blocked":"被阻塞"},
+      doc: {"draft":"草稿","published":"已发布"},
+      specCat: {"coding-style":"编码规范","api-convention":"接口约定","db-convention":"库表约定","commit":"提交规范","test":"测试规范","env":"环境约定","preference":"习惯偏好","lessons":"踩坑记录","other":"其他"},
+      review: {"requested":"已发起","running":"审核中","passed":"通过","failed":"不通过","changes_requested":"已打回","closed":"已关闭","stale":"已过期"},
+      reviewType: {"working-tree":"未提交代码","sessions":"按会话记录","commit-range":"提交范围"},
+      conformance: {"yes":"符合","partial":"部分符合","no":"不符合"},
+      sev: {"blocker":"阻塞","major":"主要","minor":"次要","info":"提示"},
+      cat: {"scope":"范围","conformance":"符合度","spec-violation":"规范","bug":"缺陷","security":"安全","performance":"性能","style":"风格","docs":"文档"},
+      exp: {"met":"满足","partial":"部分满足","unmet":"未满足","n/a":"不适用"}
+    };
+
     const DIMS = [["scope", "① 范围：是否有额外改动"], ["conformance", "② 符合度：是否实现描述的每一点"], ["spec-violation", "③ 规范：是否违反启用规范"], ["quality", "④ 质量：缺陷 / 安全 / 性能 / 风格"], ["docs", "⑤ 文档：需求与文档是否需同步"]];
     const dimOf = (cat) => ["bug", "security", "performance", "style"].includes(cat) ? "quality" : cat;
 
@@ -1235,7 +1131,7 @@ window.__ModuleLoader__.load({
           }, item.message)));
       }
       function toast(message, isError) {
-        const text = trText(message);
+        const text = message;
         if (toastRoot) { pushToast(text, isError); return; }
         if (!toastWrap) return;
         const item = el("div", "dps-toast" + (isError ? " error" : ""), text);
@@ -1283,7 +1179,7 @@ window.__ModuleLoader__.load({
       }
       function PopMenuItem({ item, onPick }) {
         if (item.sep) return h("div", { className: "dps-menu-sep" });
-        if (item.heading) return h("div", { className: "dps-menu-heading" }, trText(item.heading));
+        if (item.heading) return h("div", { className: "dps-menu-heading" }, item.heading);
         const pick = item.doc || item.review;
         const className = "dps-menu-item"
           + (item.danger ? " danger" : "")
@@ -1292,13 +1188,13 @@ window.__ModuleLoader__.load({
         const children = [];
         if (item.toc) {
           children.push(h("span", { className: "dps-toc-num" }, String(item.index).padStart(2, "0")));
-          children.push(h("span", { className: "dps-toc-label" }, trText(item.label)));
+          children.push(h("span", { className: "dps-toc-label" }, item.label));
         } else if (pick) {
           children.push(iconElement(pick.icon || (item.doc ? (item.doc.isOverview ? "overview" : "file") : "review")));
           const metaChildren = [h("code", null, pick.code)];
-          if (item.doc && item.doc.isOverview) metaChildren.push(h("span", null, tr("popmenu.pinned")));
+          if (item.doc && item.doc.isOverview) metaChildren.push(h("span", null, "固定"));
           for (const node of (pick.meta || [])) metaChildren.push(node);
-          if (pick.active) metaChildren.push(h("span", null, tr("popmenu.current")));
+          if (pick.active) metaChildren.push(h("span", null, "当前"));
           children.push(h("span", { className: "dps-doc-option-copy" },
             h("span", { className: "dps-doc-option-title" }, pick.title),
             h("span", { className: "dps-doc-option-meta" }, ...metaChildren)
@@ -1306,7 +1202,7 @@ window.__ModuleLoader__.load({
           if (pick.active) children.push(iconElement("check"));
         } else {
           if (item.icon) children.push(iconElement(item.icon));
-          children.push(h("span", null, trText(item.label)));
+          children.push(h("span", null, item.label));
         }
         return h("button", {
           type: "button",
@@ -1366,7 +1262,7 @@ window.__ModuleLoader__.load({
       }
       // 行尾折叠菜单按钮（低频 / 危险操作收纳入口）：React 组件，直接用 currentTarget 作浮层锚点。
       function RowMenuButton({ items, label }) {
-        const text = trText(label || "更多操作");
+        const text = label || "更多操作";
         return h("button", {
           type: "button", className: "dps-icon-btn dps-row-more", title: text, "aria-label": text,
           onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, items); }
@@ -1458,7 +1354,7 @@ window.__ModuleLoader__.load({
           role: "dialog",
           "aria-modal": model.side ? undefined : "true"
         },
-          h("button", { type: "button", className: "dps-close dps-dialog-close", title: trText("关闭"), "aria-label": trText("关闭"), onClick: closeDrawer }, "×"),
+          h("button", { type: "button", className: "dps-close dps-dialog-close", title: "关闭", "aria-label": "关闭", onClick: closeDrawer }, "×"),
           h("div", { className: "dps-dialog-body", ref: bodyRef }),
           h("div", { ref: footHostRef, style: { display: "contents" } })
         );
@@ -1500,12 +1396,12 @@ window.__ModuleLoader__.load({
             .finally(() => setBusy(false));
         };
         return h(React.Fragment, null,
-          h("h3", null, trText(title)),
-          h("p", null, trText(message)),
+          h("h3", null, title),
+          h("p", null, message),
           h("div", { className: "dps-dialog-actions" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, trText("取消"))),
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
             h("button", { type: "button", className: "dps-btn " + (danger ? "danger-solid" : "primary"), disabled: busy, onClick: confirm },
-              h("span", null, trText(okLabel || "确认")))
+              h("span", null, okLabel || "确认"))
           )
         );
       }
@@ -1562,22 +1458,22 @@ window.__ModuleLoader__.load({
       // 品牌行 +「项目 | 云效」模式切换（两种模式的侧栏共用；云效段带未读缺陷数角标）
       // 品牌行 +「项目 | 云效」模式切换（两种模式的侧栏共用；云效页签带未读缺陷角标）。
       function Brand() {
-        const deployTitle = tr("deploy.title");
+        const deployTitle = "本地部署（Jenkins + OrbStack）";
         return h("div", { className: "dps-mode-wrap" },
           h("div", { className: "dps-brand-row" },
             h("div", { className: "dps-brand" },
               h("div", { className: "dps-logo" }, "PM"),
-              h("span", null, tr("app.name"))
+              h("span", null, "项目工作台")
             ),
             h("button", {
               type: "button", className: "dps-deploy-entry" + (state.deployView ? " active" : ""),
               title: deployTitle, "aria-label": deployTitle,
               onClick: (event) => { event.stopPropagation(); openDeployView(); }
-            }, iconElement("rocket"), h("span", null, tr("deploy.label")))
+            }, iconElement("rocket"), h("span", null, "本地部署"))
           ),
-          h("div", { className: "dps-mode-switch", role: "tablist", "aria-label": tr("mode.label") },
-            h(ModeButton, { modeKey: "project", label: tr("mode.project") }),
-            h(ModeButton, { modeKey: "yunxiao", label: tr("mode.yunxiao") })
+          h("div", { className: "dps-mode-switch", role: "tablist", "aria-label": "工作台模式" },
+            h(ModeButton, { modeKey: "project", label: "项目" }),
+            h(ModeButton, { modeKey: "yunxiao", label: "云效" })
           )
         );
       }
@@ -1596,20 +1492,20 @@ window.__ModuleLoader__.load({
         return h("aside", { className: "dps-side" },
           h(Brand),
           h("button", {
-            type: "button", className: "dps-proj", title: trText("切换账号 / 项目"),
+            type: "button", className: "dps-proj", title: "切换账号 / 项目",
             onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, yxAccountMenu()); }
           },
             h("div", { className: "dps-proj-copy" }, h("span", { className: "dps-proj-name" }, info.subtitle)),
             iconElement("chevron")
           ),
-          h("nav", { className: "dps-nav", "aria-label": trText("云效导航") },
+          h("nav", { className: "dps-nav", "aria-label": "云效导航" },
             YX_TABS.map((item) => h("button", {
               key: item.key, type: "button",
               className: "dps-nav-item" + (info.tab === item.key ? " active" : ""),
               onClick: () => yxWorkbench.setTab(item.key)
             },
               iconElement(item.icon),
-              h("span", { className: "dps-nav-label" }, trText(item.label)),
+              h("span", { className: "dps-nav-label" }, item.label),
               item.key === "defects" && info.unread ? h("span", { className: "dps-nav-count alert" }, String(info.unread)) : null
             ))
           ),
@@ -1650,14 +1546,14 @@ window.__ModuleLoader__.load({
         let control;
         if (f.type === "textarea") {
           control = h("textarea", {
-            className: "dps-textarea", spellCheck: false, placeholder: f.placeholder ? trText(f.placeholder) : undefined,
+            className: "dps-textarea", spellCheck: false, placeholder: f.placeholder ? f.placeholder : undefined,
             value: value ?? "", readOnly: Boolean(f.readonly), onChange: (e) => onChange(e.target.value)
           });
         } else if (f.type === "select") {
           control = h("select", {
             className: "dps-select", value: String(value ?? ""),
             onChange: (e) => onChange(e.target.value)
-          }, (f.options || []).map((o, i) => h("option", { key: i + ":" + String(o.value), value: String(o.value) }, trText(o.label))));
+          }, (f.options || []).map((o, i) => h("option", { key: i + ":" + String(o.value), value: String(o.value) }, o.label)));
         } else if (f.type === "checkbox") {
           control = h("input", {
             type: "checkbox", checked: Boolean(value), readOnly: Boolean(f.readonly),
@@ -1666,13 +1562,13 @@ window.__ModuleLoader__.load({
         } else {
           control = h("input", {
             className: "dps-input", type: f.type === "number" || f.type === "date" ? f.type : "text",
-            placeholder: f.placeholder ? trText(f.placeholder) : undefined, value: value ?? "", readOnly: Boolean(f.readonly),
+            placeholder: f.placeholder ? f.placeholder : undefined, value: value ?? "", readOnly: Boolean(f.readonly),
             ...(listId ? { list: listId } : {}),
             onChange: (e) => onChange(e.target.value)
           });
         }
         return h("div", { className: "dps-field" },
-          h("label", null, trText(f.label)),
+          h("label", null, f.label),
           control,
           listId && (f.suggestions || []).length ? h("datalist", { id: listId },
             f.suggestions.map((s, i) => h("option", { key: i, value: s }))) : null
@@ -1705,16 +1601,16 @@ window.__ModuleLoader__.load({
             .finally(() => setBusy(false));
         };
         return h(React.Fragment, null,
-          h("h3", null, trText(opt.title)),
+          h("h3", null, opt.title),
           opt.note ? h("div", { className: "dps-muted" }, opt.note) : null,
           h("div", { className: "dps-form" }, fields.map((f) => {
             const listId = f.suggestions && f.suggestions.length ? "dps-list-" + String(opt.title || "").replace(/\s/g, "") + "-" + f.key : null;
             return h(FormField, { key: f.key, field: f, value: values[f.key], onChange: (v) => setValue(f.key, v), listId });
           })),
           h("div", { className: "dps-dialog-actions" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, trText("取消"))),
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
             h("button", { type: "button", className: "dps-btn " + (opt.submitCls || "primary"), disabled: busy, onClick: submit },
-              h("span", null, trText(opt.submitLabel || "保存")))
+              h("span", null, opt.submitLabel || "保存"))
           )
         );
       }
@@ -1862,8 +1758,8 @@ window.__ModuleLoader__.load({
         const list = (actions || []).filter(Boolean);
         return h("header", { className: "dps-page" },
           h("div", { className: "dps-page-copy" },
-            h("h1", { className: "dps-page-title" }, trText(title)),
-            desc ? h("p", { className: "dps-page-desc" }, trText(desc)) : null
+            h("h1", { className: "dps-page-title" }, title),
+            desc ? h("p", { className: "dps-page-desc" }, desc) : null
           ),
           list.length ? h("div", { className: "dps-page-actions" }, list) : null
         );
@@ -1871,7 +1767,7 @@ window.__ModuleLoader__.load({
       // 大屏 / 关闭按钮（React；项目页头与侧栏共用，交互与历史 DOM 实现一致）。
       function ExpandButton() {
         return h("button", {
-          type: "button", className: "dps-icon-btn dps-expand-btn", title: trText("大屏显示"), "aria-label": trText("大屏显示"),
+          type: "button", className: "dps-icon-btn dps-expand-btn", title: "大屏显示", "aria-label": "大屏显示",
           onClick: () => {
             const on = root.classList.toggle("dps-root-large");
             root.querySelectorAll(".dps-expand-btn").forEach((x) => x.classList.toggle("active", on));
@@ -1880,19 +1776,19 @@ window.__ModuleLoader__.load({
       }
       function CloseButton() {
         return h("button", {
-          type: "button", className: "dps-close", title: tr("sidebar.closeShort"), "aria-label": tr("sidebar.close"),
+          type: "button", className: "dps-close", title: "关闭工作台", "aria-label": "关闭项目工作台",
           onClick: onRequestClose
         }, "×");
       }
 
       // ---- 侧栏：品牌 / 项目切换 / 六个页签 / 设备、工作区与操作 ----
       const NAV = [
-        { key: "overview", label: () => tr("nav.overview"), icon: "overview" },
-        { key: "docs", label: () => tr("nav.docs"), icon: "file" },
-        { key: "tasks", label: () => tr("nav.tasks"), icon: "tasks" },
-        { key: "reviews", label: () => tr("nav.reviews"), icon: "review" },
-        { key: "sessions", label: () => tr("nav.sessions"), icon: "sessions" },
-        { key: "activity", label: () => tr("nav.activity"), icon: "activity" }
+        { key: "overview", label: () => "概览", icon: "overview" },
+        { key: "docs", label: () => "文档", icon: "file" },
+        { key: "tasks", label: () => "任务", icon: "tasks" },
+        { key: "reviews", label: () => "审核", icon: "review" },
+        { key: "sessions", label: () => "会话", icon: "sessions" },
+        { key: "activity", label: () => "动态", icon: "activity" }
       ];
       // 项目模式侧栏（React）：品牌 / 项目切换 / 六个页签 / 设备、工作区与操作。
       function ProjectSide() {
@@ -1905,9 +1801,9 @@ window.__ModuleLoader__.load({
             ((boundIds.has(b.id) ? 1 : 0) - (boundIds.has(a.id) ? 1 : 0)) || a.code.localeCompare(b.code)
           );
           openPopMenu(event.currentTarget, [
-            { label: tr("project.all"), icon: "back", onClick: goToList },
+            { label: "全部项目", icon: "back", onClick: goToList },
             { sep: true },
-            { heading: tr("project.switch") },
+            { heading: "切换项目" },
             ...ordered.map((x) => ({
               label: (x.id === p.id ? "" : (boundIds.has(x.id) ? "● " : "")) + x.name,
               icon: x.id === p.id ? "check" : null,
@@ -1917,7 +1813,7 @@ window.__ModuleLoader__.load({
               }
             })),
             { sep: true },
-            { label: tr("project.new"), icon: "plus", onClick: () => projectForm(null) }
+            { label: "新建项目", icon: "plus", onClick: () => projectForm(null) }
           ]);
         };
         const summary = B().summary || {};
@@ -1931,11 +1827,11 @@ window.__ModuleLoader__.load({
         const binding = state.bindings.find((b) => b.projectId === p.id && b.deviceName === state.deviceName);
         return h("aside", { className: "dps-side" },
           h(Brand),
-          h("button", { type: "button", className: "dps-proj", title: tr("project.switch"), onClick: openProjectMenu },
+          h("button", { type: "button", className: "dps-proj", title: "切换项目", onClick: openProjectMenu },
             h("div", { className: "dps-proj-copy" }, h("span", { className: "dps-proj-name" }, p.name)),
             iconElement("chevron")
           ),
-          h("nav", { className: "dps-nav", "aria-label": tr("sidebar.navigation") },
+          h("nav", { className: "dps-nav", "aria-label": "项目导航" },
             NAV.map((item) => {
               const c = counts[item.key];
               return h("button", {
@@ -1951,9 +1847,9 @@ window.__ModuleLoader__.load({
           ),
           h("div", { className: "dps-side-foot" },
             h("div", { className: "dps-side-meta" },
-              h("div", null, trText("设备 " + state.deviceName)),
+              h("div", null, "设备 " + state.deviceName),
               binding
-                ? h("div", { title: binding.dshWorkspaceName }, trText("工作区 " + binding.dshWorkspaceName))
+                ? h("div", { title: binding.dshWorkspaceName }, "工作区 " + binding.dshWorkspaceName)
                 // 未绑定：给直接入口，而不是一句需要自己去菜单里找的状态文字
                 : h(RButton, { text: "绑定工作区", cls: "dps-btn-sm", onClick: () => bindingForm(p), icon: "plug" })
             ),
@@ -2018,7 +1914,7 @@ window.__ModuleLoader__.load({
           }).catch((e) => toast(e.message, true)).finally(() => setBusyId(null));
         };
         return h(React.Fragment, null,
-          h("h3", null, trText("绑定管理")),
+          h("h3", null, "绑定管理"),
           bindings.length
             ? bindings.map((b, index) => {
               const p = state.projects.find((x) => x.id === b.projectId);
@@ -2028,19 +1924,19 @@ window.__ModuleLoader__.load({
                   h("span", null, `${b.deviceName} → ${b.dshWorkspaceName}`),
                   b.localPath ? h("span", null, b.localPath) : null,
                   h("span", { className: "dps-spacer" }),
-                  h("span", null, trText("绑定于 " + fmtTime(b.createdAt))),
+                  h("span", null, "绑定于 " + fmtTime(b.createdAt)),
                   h("button", {
                     type: "button",
                     className: "dps-btn dps-btn-sm danger",
                     disabled: busyId === b.id,
                     onClick: () => unbind(b)
-                  }, h("span", null, trText("解绑")))
+                  }, h("span", null, "解绑"))
                 )
               );
             })
-            : h("div", { className: "dps-muted" }, trText("暂无绑定")),
+            : h("div", { className: "dps-muted" }, "暂无绑定"),
           h("div", { className: "dps-dialog-actions" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, trText("关闭")))
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭"))
           )
         );
       }
@@ -2114,11 +2010,11 @@ window.__ModuleLoader__.load({
       function ProjectListBody() {
         if (!state.projects.length) {
           return h("div", { className: "dps-empty" },
-            h("strong", null, trText("还没有项目")),
+            h("strong", null, "还没有项目"),
             h("div", null, ""),
             h("div", { className: "dps-empty-cta" },
               h("button", { type: "button", className: "dps-btn primary", onClick: () => projectForm(null) },
-                iconElement("plus"), h("span", null, trText("新建"))))
+                iconElement("plus"), h("span", null, "新建")))
           );
         }
         return h("div", { className: "dps-cards" }, state.projects.map((p) => {
@@ -2134,18 +2030,18 @@ window.__ModuleLoader__.load({
                 h("span", { className: "dps-spacer" }),
                 iconElement("arrow")
               ),
-              h("div", { className: "dps-pcard-desc" }, p.description || trText("（无描述）")),
+              h("div", { className: "dps-pcard-desc" }, p.description || "（无描述）"),
               h("div", { className: "dps-pcard-foot" },
                 binding
-                  ? h("span", { className: "dps-badge creating" }, trText("工作区 " + binding.dshWorkspaceName))
-                  : h("span", { className: "dps-badge draft" }, trText("未绑定")),
+                  ? h("span", { className: "dps-badge creating" }, "工作区 " + binding.dshWorkspaceName)
+                  : h("span", { className: "dps-badge draft" }, "未绑定"),
                 h("span", { className: "dps-spacer" }),
-                h("span", null, trText("更新 " + fmtTime(p.updatedAt)))
+                h("span", null, "更新 " + fmtTime(p.updatedAt))
               )
             ),
             h("button", {
               type: "button", className: "dps-icon-btn dps-row-more dps-pcard-more",
-              title: trText(`项目操作（${p.name}）`), "aria-label": trText(`项目操作（${p.name}）`),
+              title: `项目操作（${p.name}）`, "aria-label": `项目操作（${p.name}）`,
               onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, projectMenuItems(p)); }
             }, iconElement("more"))
           );
@@ -2153,8 +2049,8 @@ window.__ModuleLoader__.load({
       }
       function renderProjectList(container, headSlot) {
         mountPageReact(headSlot, h(PageHead, {
-          title: tr("app.name"),
-          desc: tr("page.projectsCount", { count: state.projects.length }),
+          title: "项目工作台",
+          desc: `共 ${state.projects.length} 个项目`,
           actions: [
             h(RButton, { text: "本地部署", onClick: openDeployView, icon: "rocket" }),
             h(RButton, { text: "云效工作台", onClick: () => switchMode("yunxiao"), icon: "plug" }),
@@ -2394,16 +2290,16 @@ window.__ModuleLoader__.load({
       function SessionManualModalBody({ hint, wsName, promptText }) {
         const copy = () => { navigator.clipboard?.writeText(promptText).then(() => toast("已复制")).catch(() => {}); };
         return h(React.Fragment, null,
-          h("h3", null, trText("手动发起会话")),
+          h("h3", null, "手动发起会话"),
           hint ? h("div", { className: "dps-callout warn" }, hint) : null,
-          h("div", { className: "dps-muted" }, trText(`在左侧工作区「${wsName}」新建会话，粘贴提示词后发送。`)),
+          h("div", { className: "dps-muted" }, `在左侧工作区「${wsName}」新建会话，粘贴提示词后发送。`),
           h("div", { className: "dps-field" },
-            h("label", null, trText("提示词")),
+            h("label", null, "提示词"),
             h("textarea", { className: "dps-textarea", spellCheck: false, readOnly: true, value: promptText, style: { minHeight: "88px" } })
           ),
           h("div", { className: "dps-dialog-actions" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, trText("关闭"))),
-            h("button", { type: "button", className: "dps-btn primary", onClick: copy }, iconElement("copy"), h("span", null, trText("复制")))
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭")),
+            h("button", { type: "button", className: "dps-btn primary", onClick: copy }, iconElement("copy"), h("span", null, "复制"))
           )
         );
       }
@@ -2418,13 +2314,13 @@ window.__ModuleLoader__.load({
           else toast("无法自动打开，请在左侧工作区列表点击该会话", true);
         };
         return h(React.Fragment, null,
-          h("h3", null, trText("会话已创建")),
-          h("div", { className: "dps-muted" }, trText("未能自动打开：可在左侧工作区列表找到它，粘贴提示词后发送。")),
-          h("div", { className: "dps-muted" }, trText("会话 ID：" + res.sessionId)),
+          h("h3", null, "会话已创建"),
+          h("div", { className: "dps-muted" }, "未能自动打开：可在左侧工作区列表找到它，粘贴提示词后发送。"),
+          h("div", { className: "dps-muted" }, "会话 ID：" + res.sessionId),
           h("div", { className: "dps-dialog-actions" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, trText("关闭"))),
-            h("button", { type: "button", className: "dps-btn", onClick: copy }, iconElement("copy"), h("span", null, trText("复制提示词"))),
-            h("button", { type: "button", className: "dps-btn primary", onClick: open }, h("span", null, trText("打开")))
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭")),
+            h("button", { type: "button", className: "dps-btn", onClick: copy }, iconElement("copy"), h("span", null, "复制提示词")),
+            h("button", { type: "button", className: "dps-btn primary", onClick: open }, h("span", null, "打开"))
           )
         );
       }
@@ -2477,12 +2373,12 @@ window.__ModuleLoader__.load({
           startDocSession(chosen);
         };
         return h(React.Fragment, null,
-          h("h3", null, trText("选择文档")),
+          h("h3", null, "选择文档"),
           h("div", { className: "dps-pick-bar" },
-            h("span", { className: "dps-muted" }, trText(`已选 ${chosen.length} / ${docs.length} 篇`)),
+            h("span", { className: "dps-muted" }, `已选 ${chosen.length} / ${docs.length} 篇`),
             h("span", { className: "dps-spacer" }),
-            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => setAll(true) }, h("span", null, trText("全选"))),
-            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => setAll(false) }, h("span", null, trText("清空")))
+            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => setAll(true) }, h("span", null, "全选")),
+            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => setAll(false) }, h("span", null, "清空"))
           ),
           h("div", { className: "dps-check-list dps-doc-pick-list" },
             docs.map((doc) => h("label", { className: "dps-check dps-check-row dps-doc-pick-row", key: doc.id },
@@ -2495,10 +2391,10 @@ window.__ModuleLoader__.load({
             ))
           ),
           h("div", { className: "dps-dialog-actions" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, trText("取消"))),
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
             h("button", { type: "button", className: "dps-btn ai", disabled: chosen.length === 0, onClick: submit },
               iconElement("sparkles"),
-              h("span", null, trText(chosen.length ? `开始（${chosen.length} 篇）` : "开始")))
+              h("span", null, chosen.length ? `开始（${chosen.length} 篇）` : "开始"))
           )
         );
       }
@@ -2538,19 +2434,19 @@ window.__ModuleLoader__.load({
         if (task.status === "done" || task.status === "cancelled") return null;
         const pending = taskResultPending(task);
         return h(React.Fragment, null,
-          pending.pendingChoices.length ? h("span", { className: "dps-badge st-review" }, trText(`待你选择 ${pending.pendingChoices.length}`)) : null,
-          pending.pendingRequests.length ? h("span", { className: "dps-badge st-review" }, trText(`待你提供 ${pending.pendingRequests.length}`)) : null);
+          pending.pendingChoices.length ? h("span", { className: "dps-badge st-review" }, `待你选择 ${pending.pendingChoices.length}`) : null,
+          pending.pendingRequests.length ? h("span", { className: "dps-badge st-review" }, `待你提供 ${pending.pendingRequests.length}`) : null);
       }
       function RButton({ text, cls, onClick, icon, trailIcon, title, ariaLabel, disabled }) {
         return h("button", { type: "button", className: "dps-btn" + (cls ? " " + cls : ""), onClick, title, "aria-label": ariaLabel, disabled },
           icon ? iconElement(icon) : null,
-          text ? h("span", null, trText(text)) : null,
+          text ? h("span", null, text) : null,
           trailIcon ? iconElement(trailIcon) : null);
       }
       function OverviewCard({ title, actions, children }) {
         return h("div", { className: "dps-card" },
           h("div", { className: "dps-card-head" },
-            h("h3", null, trText(title)),
+            h("h3", null, title),
             actions && actions.length ? h("div", { className: "dps-actions-cell" }, actions) : null),
           ...(children || []));
       }
@@ -2586,27 +2482,27 @@ window.__ModuleLoader__.load({
           key: index, type: "button", className: "dps-stat" + (alert ? " alert" : ""), onClick: () => goTab(tab)
         },
           h("b", { className: "dps-stat-num" }, String(num)),
-          h("span", { className: "dps-stat-label" }, trText(label)),
-          sub ? h("span", { className: "dps-stat-sub" }, trText(sub)) : null
+          h("span", { className: "dps-stat-label" }, label),
+          sub ? h("span", { className: "dps-stat-sub" }, sub) : null
         ))));
         const steps = stage.steps || [];
         if (steps.length) {
           out.push(h("div", { key: "flow", className: "dps-card", style: { marginTop: "12px" } },
-            h("div", { className: "dps-card-head" }, h("h3", null, trText("主流程"))),
+            h("div", { className: "dps-card-head" }, h("h3", null, "主流程")),
             h("ol", { className: "dps-flow-steps" }, steps.map((s, index) => h("li", {
               key: index, className: "dps-flow-step " + (s.done ? "done" : (stage.current === s.key ? "current" : ""))
             }, h("button", {
-              type: "button", className: "dps-flow-btn", title: s.done ? trText("已完成") : undefined,
+              type: "button", className: "dps-flow-btn", title: s.done ? "已完成" : undefined,
               onClick: () => goTab(s.tab)
             },
               h("span", { className: "dps-flow-node" }, s.done ? iconElement("check") : String(index + 1)),
-              h("span", { className: "dps-flow-label" }, trText(s.label)),
+              h("span", { className: "dps-flow-label" }, s.label),
               s.count ? h("span", { className: "dps-flow-count" + (s.alert ? " alert" : "") }, String(s.count)) : null
             )))),
             stage.nextStep ? h("div", { className: "dps-flow-next" },
               h("span", { className: "dps-flow-next-text" }, (() => {
                 const picked = stage.current ? /^下一步「(.+?)」/.exec(stage.nextStep) : null;
-                return trText(picked ? "下一步「" + picked[1] + "」" : "主流程已全部完成");
+                return picked ? "下一步「" + picked[1] + "」" : "主流程已全部完成";
               })())
             ) : null
           ));
@@ -2614,18 +2510,18 @@ window.__ModuleLoader__.load({
         const docActions = [
           overview ? h(RButton, { key: "edit", text: overview.content ? "修改" : "撰写", cls: "ai dps-btn-sm", onClick: () => pickDocsForSession(overview), icon: "sparkles" }) : null,
           h("button", {
-            key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: trText("更多操作"), "aria-label": trText("更多操作"),
+            key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
             onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, [{ label: "生成整套文档", icon: "sparkles", onClick: startDocsInitSession }]); }
           }, iconElement("more")),
           h(RButton, { key: "all", text: "全部", cls: "ghost dps-btn-sm", onClick: () => goTab("docs"), trailIcon: "arrow" })
         ].filter(Boolean);
         const docChildren = overview && overview.content
           ? [h(DocPreview, { key: "preview", content: overview.content })]
-          : [h("div", { key: "empty", className: "dps-muted" }, trText("还没有概览内容"))];
+          : [h("div", { key: "empty", className: "dps-muted" }, "还没有概览内容")];
         const docCard = h(OverviewCard, { key: "doc", title: "概览文档", actions: docActions, children: docChildren });
         const taskChildren = [];
         if (!activeMainTasks.length) {
-          taskChildren.push(h("div", { key: "empty", className: "dps-muted" }, trText("还没有任务")));
+          taskChildren.push(h("div", { key: "empty", className: "dps-muted" }, "还没有任务"));
         } else {
           taskChildren.push(h("div", { key: "list", className: "dps-list" }, activeMainTasks.slice(0, 8).map((t) => {
             const kids = taskKidsV5(t.id);
@@ -2640,7 +2536,7 @@ window.__ModuleLoader__.load({
                 h(TaskAttentionBadges, { task: t })
               ),
               h("div", { className: "dps-list-side" },
-                sum ? h("span", { className: "dps-muted" }, trText(`子任务 ${sum.done}/${sum.total} · ${sum.progress}%`)) : null,
+                sum ? h("span", { className: "dps-muted" }, `子任务 ${sum.done}/${sum.total} · ${sum.progress}%`) : null,
                 iconElement("arrow")
               )
             );
@@ -2665,7 +2561,7 @@ window.__ModuleLoader__.load({
         return h(React.Fragment, null, out);
       }
       function renderOverviewV5(container, headSlot) {
-        mountPageReact(headSlot, h(PageHead, { title: tr("page.overview") }));
+        mountPageReact(headSlot, h(PageHead, { title: "概览" }));
         mountPageReact(container, h(OverviewPage));
       }
 
@@ -2701,7 +2597,7 @@ window.__ModuleLoader__.load({
         return h("div", {
           className: "dps-st-ring tone-" + (tone || "brand"),
           style: { "--p": String(p) },
-          role: "img", "aria-label": trText(String(label || (p + "%")))
+          role: "img", "aria-label": String(label || (p + "%"))
         },
           h("span", { className: "dps-st-ring-in" },
             h("b", null, String(p)),
@@ -2711,9 +2607,9 @@ window.__ModuleLoader__.load({
       }
       function SubtaskStack({ counts, total, label }) {
         const keys = SUBTASK_STATUS_ORDER.filter((k) => counts[k] > 0);
-        const items = keys.map((k) => `${L.task[k]} ${counts[k]} ${trText("项")}`);
+        const items = keys.map((k) => `${L.task[k]} ${counts[k]} 项`);
         const sep = "，";
-        const aria = `${trText(label || "")}：${items.join(sep) || trText("暂无子任务")}${sep}${trText("共")} ${total} ${trText("项")}`;
+        const aria = `${label || ""}：${items.join(sep) || "暂无子任务"}${sep}共 ${total} 项`;
         return h("div", { className: "dps-st-stack", role: "img", "aria-label": aria },
           keys.map((k) => h("i", { key: k, className: "dps-st-seg-" + k, style: { flex: counts[k] + " 1 0" } }))
         );
@@ -2733,23 +2629,23 @@ window.__ModuleLoader__.load({
         if (!subtasks.length) return null;
         const sum = summarizeTasksV5(subtasks);
         const groupCount = mainTasks.filter((t) => taskKidsV5(t.id).length).length;
-        return h("section", { className: "dps-st-overview", "aria-label": trText("子任务总览") },
+        return h("section", { className: "dps-st-overview", "aria-label": "子任务总览" },
           h("div", { className: "dps-st-ov-lead" },
             h(SubtaskRing, {
               percent: sum.progress, tone: subtaskToneV5(sum.status),
-              label: trText(`全部子任务平均推进 ${sum.progress}%`)
+              label: `全部子任务平均推进 ${sum.progress}%`
             }),
             h("div", { className: "dps-st-ov-copy" },
-              h("span", { className: "dps-st-eyebrow" }, trText("子任务总览")),
+              h("span", { className: "dps-st-eyebrow" }, "子任务总览"),
               h("div", { className: "dps-st-ov-title" },
-                trText(`${sum.total} 个子任务，收在 ${groupCount} 个主任务下`)
+                `${sum.total} 个子任务，收在 ${groupCount} 个主任务下`
               )
             )
           ),
           h("div", { className: "dps-st-ov-mid" },
             h("div", { className: "dps-st-ov-line" },
-              h("span", null, trText("平均推进") + " ", h("b", null, sum.progress + "%")),
-              h("span", null, trText("已完成") + " ", h("b", null, String(sum.done)), ` / ${sum.total}`)
+              h("span", null, "平均推进" + " ", h("b", null, sum.progress + "%")),
+              h("span", null, "已完成" + " ", h("b", null, String(sum.done)), ` / ${sum.total}`)
             ),
             h(SubtaskStack, { counts: sum.counts, total: sum.total, label: "全部子任务状态分布" }),
             h(SubtaskLegend, { counts: sum.counts })
@@ -2763,26 +2659,26 @@ window.__ModuleLoader__.load({
         else if (sum.total && sum.progress === 0 && sum.counts.todo === sum.total) foot = "子任务尚未开始";
         return h("aside", {
           className: "dps-st-board",
-          "aria-label": trText(`${task.code} 子任务进度看板：平均推进 ${sum.progress}%，已完成 ${sum.done}/${sum.total}`)
+          "aria-label": `${task.code} 子任务进度看板：平均推进 ${sum.progress}%，已完成 ${sum.done}/${sum.total}`
         },
           h("div", { className: "dps-st-board-head" },
-            h("span", { className: "dps-st-board-title" }, iconElement("activity"), trText("进度看板")),
-            h("span", { className: "dps-st-board-scope" }, trText(`${task.code} · ${sum.total} 项`))
+            h("span", { className: "dps-st-board-title" }, iconElement("activity"), "进度看板"),
+            h("span", { className: "dps-st-board-scope" }, `${task.code} · ${sum.total} 项`)
           ),
           h("div", { className: "dps-st-board-top" },
-            h(SubtaskRing, { percent: sum.progress, tone: subtaskToneV5(sum.status), label: trText(`平均推进 ${sum.progress}%`) }),
+            h(SubtaskRing, { percent: sum.progress, tone: subtaskToneV5(sum.status), label: `平均推进 ${sum.progress}%` }),
             h("div", { className: "dps-st-board-copy" },
-              h("span", { className: "dps-st-board-kicker" }, trText("平均推进")),
+              h("span", { className: "dps-st-board-kicker" }, "平均推进"),
               h("span", { className: "dps-st-board-fig" }, String(sum.progress), h("small", null, "%")),
-              h("span", { className: "dps-st-board-done" }, h("b", null, String(sum.done)), ` / ${sum.total} `, trText("已完成"))
+              h("span", { className: "dps-st-board-done" }, h("b", null, String(sum.done)), ` / ${sum.total} `, "已完成")
             )
           ),
           h("div", { className: "dps-st-board-dist" },
-            h("div", { className: "dps-st-board-dist-label" }, trText("状态分布")),
+            h("div", { className: "dps-st-board-dist-label" }, "状态分布"),
             h(SubtaskStack, { counts: sum.counts, total: sum.total, label: `${task.code} 子任务状态分布` }),
             h(SubtaskLegend, { counts: sum.counts })
           ),
-          foot ? h("div", { className: footCls }, trText(foot)) : null
+          foot ? h("div", { className: footCls }, foot) : null
         );
       }
 
@@ -2799,7 +2695,7 @@ window.__ModuleLoader__.load({
             onClick: (event) => { event.stopPropagation(); first.fn(); }
           }),
           rest.length ? h("button", {
-            type: "button", className: "dps-icon-btn dps-row-more", title: trText("更多操作"), "aria-label": trText("更多操作"),
+            type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
             onClick: (event) => {
               event.stopPropagation();
               openPopMenu(event.currentTarget, rest.map((a) => ({ label: a.label, icon: a.icon, onClick: a.fn })));
@@ -2811,23 +2707,23 @@ window.__ModuleLoader__.load({
       function TaskSubtaskRow({ task }) {
         const p = task.status === "done" ? 100 : Math.max(0, Math.min(100, Math.round(Number(task.progress) || 0)));
         const titleChildren = [
-          h("button", { key: "title", type: "button", className: "dps-st-titlebtn dps-st-sub-title" }, trText(task.title)),
+          h("button", { key: "title", type: "button", className: "dps-st-titlebtn dps-st-sub-title" }, task.title),
           (task.priority === "P0" || task.priority === "P1") ? h("span", { key: "priority", className: "dps-tag" }, task.priority) : null,
-          ...(task.tags || []).map((tag, i) => h("span", { key: "tag-" + i, className: "dps-tag" }, trText(tag))),
-          (task.blockedBy || []).length ? h("span", { key: "blocked", className: "dps-badge blocked" }, trText("阻塞：" + task.blockedBy.join("、"))) : null
+          ...(task.tags || []).map((tag, i) => h("span", { key: "tag-" + i, className: "dps-tag" }, tag)),
+          (task.blockedBy || []).length ? h("span", { key: "blocked", className: "dps-badge blocked" }, "阻塞：" + task.blockedBy.join("、")) : null
         ];
         return h("li", {
           className: "dps-st-subrow", "data-subtask": String(task.id),
           onClick: () => openTaskDrawerV5(task.id)
         },
-          h("span", { className: "dps-st-subcode" }, trText(task.code)),
+          h("span", { className: "dps-st-subcode" }, task.code),
           h("span", { className: "dps-st-subwrap" }, ...titleChildren),
           h("span", { className: "dps-st-status" },
             h(TaskStatusBadge, { task }),
             h(TaskAttentionBadges, { task })
           ),
           h("span", { className: "dps-st-progcell" },
-            h("span", { className: "dps-st-miniprog", title: trText("推进度 " + p + "%") },
+            h("span", { className: "dps-st-miniprog", title: "推进度 " + p + "%" },
               h("span", { className: "dps-st-track" },
                 h("i", { className: "st-" + task.status, style: { width: p + "%" } })
               ),
@@ -3090,7 +2986,7 @@ window.__ModuleLoader__.load({
         if (raw.length <= 500) return h("div", { className: "dps-result-raw" }, raw);
         return h(React.Fragment, null,
           h("div", { className: "dps-result-raw" }, open ? raw : raw.slice(0, 500) + "…"),
-          h("button", { type: "button", className: "dps-result-more", onClick: () => setOpen((value) => !value) }, trText(open ? "收起" : "展开全文"))
+          h("button", { type: "button", className: "dps-result-more", onClick: () => setOpen((value) => !value) }, open ? "收起" : "展开全文")
         );
       }
       function ResultChoiceItem({ task, latest, choice }) {
@@ -3131,7 +3027,7 @@ window.__ModuleLoader__.load({
                 onClick: () => click(opt)
               }, h("span", null, selected ? "●" : "○"), h("span", null, opt));
             })),
-            current ? h("div", { className: "dps-ask-hint" }, trText("已选择：" + current.answer)) : null
+            current ? h("div", { className: "dps-ask-hint" }, "已选择：" + current.answer) : null
           );
         }
         const toggle = (opt) => {
@@ -3242,7 +3138,7 @@ window.__ModuleLoader__.load({
               className: "dps-ask" + (pending.pendingChoices.length ? "" : " answered")
             },
               h("div", { className: "dps-ask-title" },
-                trText(pending.pendingChoices.length ? `需要你选择（${pending.pendingChoices.length}）` : "你的选择")),
+                pending.pendingChoices.length ? `需要你选择（${pending.pendingChoices.length}）` : "你的选择"),
               pending.choices.map((choice, index) => h(ResultChoiceItem, { key: index, task, latest, choice }))
             ));
           }
@@ -3252,7 +3148,7 @@ window.__ModuleLoader__.load({
               className: "dps-ask" + (pending.pendingRequests.length ? "" : " answered")
             },
               h("div", { className: "dps-ask-title" },
-                trText(pending.pendingRequests.length ? `需要你提供（${pending.pendingRequests.length}）` : "你的补充")),
+                pending.pendingRequests.length ? `需要你提供（${pending.pendingRequests.length}）` : "你的补充"),
               pending.requests.map((req, index) => h(ResultRequestItem, { key: index, task, latest, req }))
             ));
           }
@@ -3260,10 +3156,10 @@ window.__ModuleLoader__.load({
         if (!body.length) return null;
         return h("div", { className: "dps-result-card" },
           h("div", { className: "dps-result-head" },
-            h("b", null, trText("最新结果")),
+            h("b", null, "最新结果"),
             h("span", null, fmtTime(latest.at) + (latest.device ? " · " + latest.device : "")),
             stateBadge ? h("span", { className: "dps-result-state" },
-              h("span", { className: "dps-badge " + stateBadge[1] }, trText(stateBadge[0]))) : null
+              h("span", { className: "dps-badge " + stateBadge[1] }, stateBadge[0])) : null
           ),
           h("div", { className: "dps-result-body" }, ...body)
         );
@@ -3306,8 +3202,8 @@ window.__ModuleLoader__.load({
           banner = null;
         } else if (pendingTotal > 0) {
           const parts = [];
-          if (pending.pendingChoices.length) parts.push(trText(`${pending.pendingChoices.length} 个选择`));
-          if (pending.pendingRequests.length) parts.push(trText(`${pending.pendingRequests.length} 项资料`));
+          if (pending.pendingChoices.length) parts.push(`${pending.pendingChoices.length} 个选择`);
+          if (pending.pendingRequests.length) parts.push(`${pending.pendingRequests.length} 项资料`);
           banner = { tone: "warn", icon: "help", title: `需要你处理 · ${parts.join(" · ")}` };
         } else if (canSend) {
           banner = { tone: "", icon: "send", title: "回答已记录，待发送" };
@@ -3380,7 +3276,7 @@ window.__ModuleLoader__.load({
       }
       function TaskStatusBadge({ task }) {
         const st = taskDisplayStatus(task);
-        return h("span", { className: "dps-badge " + (st.key || ""), title: st.title ? trText(st.title) : undefined }, trText(st.label || ""));
+        return h("span", { className: "dps-badge " + (st.key || ""), title: st.title ? st.title : undefined }, st.label || "");
       }
       function TaskDrawerBody(props) {
         const { task, kids, isParent, sum, parent, reviews, sessions, latest, banner, mainBtn, more } = props;
@@ -3401,24 +3297,24 @@ window.__ModuleLoader__.load({
         out.push(h("div", { key: "meta", className: "dps-meta-line" },
           h(TaskStatusBadge, { task }),
           isParent
-            ? h("span", { className: "dps-muted" }, trText(`平均推进 ${sum.progress}% · ${sum.done}/${sum.total} 已完成`))
-            : h("span", { className: "dps-muted" }, trText("推进 " + ownProgress + "%")),
-          parent ? h("span", { className: "dps-muted" }, trText(`所属主任务 ${parent.code} · ${parent.title}`)) : null,
+            ? h("span", { className: "dps-muted" }, `平均推进 ${sum.progress}% · ${sum.done}/${sum.total} 已完成`)
+            : h("span", { className: "dps-muted" }, "推进 " + ownProgress + "%"),
+          parent ? h("span", { className: "dps-muted" }, `所属主任务 ${parent.code} · ${parent.title}`) : null,
           (task.blockedBy || []).length
-            ? h("span", { className: "dps-badge blocked" }, trText("被阻塞：" + task.blockedBy.join("、")))
+            ? h("span", { className: "dps-badge blocked" }, "被阻塞：" + task.blockedBy.join("、"))
             : null
         ));
         if (banner) {
           out.push(h("div", { key: "banner", className: "dps-task-next" + (banner.tone ? " " + banner.tone : "") },
             h("span", { className: "dps-task-next-ico" }, iconElement(banner.icon || "help")),
-            h("div", { className: "dps-task-next-copy" }, trText(banner.title || ""))
+            h("div", { className: "dps-task-next-copy" }, banner.title || "")
           ));
         }
         if (latest) out.push(h(TaskResultCard, { key: "result", task, latest }));
         if (task.detail) {
           if (latest) {
             out.push(h("details", { key: "detail", className: "dps-details" },
-              h("summary", null, trText("任务说明")),
+              h("summary", null, "任务说明"),
               h("div", { className: "dps-handoff", style: { marginTop: "6px" } },
                 h("div", { className: "dps-handoff-body" }, task.detail))
             ));
@@ -3429,20 +3325,20 @@ window.__ModuleLoader__.load({
         }
         if (oldHandoffs.length) {
           out.push(h("details", { key: "history", className: "dps-details" },
-            h("summary", null, trText(`历史交接（${oldHandoffs.length}）`)),
+            h("summary", null, `历史交接（${oldHandoffs.length}）`),
             oldHandoffs.map((hnd, index) => {
               const reps = (task.responses || []).filter((r) => r.handoffAt === hnd.at);
               return h("div", { key: index, className: "dps-handoff", style: { marginTop: "6px" } },
                 h("div", { className: "dps-handoff-head" }, fmtTime(hnd.at) + " · " + (hnd.device || "")),
                 h("div", { className: "dps-handoff-body" }, hnd.content),
                 reps.length ? h("div", { className: "dps-muted" },
-                  trText("我的回答：") + reps.map((r) => trText(r.kind === "choice" ? "选择：" : "补充：") + String(r.answer || "").slice(0, 200)).join(trText("；"))) : null
+                  "我的回答：" + reps.map((r) => (r.kind === "choice" ? "选择：" : "补充：") + String(r.answer || "").slice(0, 200)).join("；")) : null
               );
             })
           ));
         }
         if (sessions.length) {
-          out.push(h("div", { key: "sessions-head", className: "dps-sub" }, trText("执行会话")));
+          out.push(h("div", { key: "sessions-head", className: "dps-sub" }, "执行会话"));
           sessions.forEach((s) => out.push(h("button", {
             key: "session-" + s.sessionId, type: "button", className: "dps-krow",
             onClick: () => {
@@ -3457,7 +3353,7 @@ window.__ModuleLoader__.load({
           )));
         }
         if (reviews.length) {
-          out.push(h("div", { key: "reviews-head", className: "dps-sub" }, trText("审核记录")));
+          out.push(h("div", { key: "reviews-head", className: "dps-sub" }, "审核记录"));
           reviews.forEach((rv) => out.push(h("button", {
             key: "review-" + rv.id, type: "button", className: "dps-krow",
             onClick: () => openReviewDetail(rv)
@@ -3465,11 +3361,11 @@ window.__ModuleLoader__.load({
             h("span", { className: "dps-code" }, rv.code),
             h("span", null, `${L.reviewType[rv.type] || rv.type}`),
             h("span", { className: "dps-spacer" }),
-            h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) }, rv.stale ? trText("已过期") : (L.review[rv.status] || rv.status))
+            h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) }, rv.stale ? "已过期" : (L.review[rv.status] || rv.status))
           )));
         }
         if (isParent) {
-          out.push(h("div", { key: "kids-head", className: "dps-sub" }, trText(`子任务（${kids.length}）· 平均推进 ${sum.progress}%`)));
+          out.push(h("div", { key: "kids-head", className: "dps-sub" }, `子任务（${kids.length}）· 平均推进 ${sum.progress}%`));
           kids.forEach((c) => {
             const dep = (c.dependsOn || []).map((id) => (B().tasks.find((x) => x.id === id) || {}).code).filter(Boolean);
             const childProgress = c.status === "done" ? 100 : Math.max(0, Math.min(100, Math.round(Number(c.progress) || 0)));
@@ -3478,7 +3374,7 @@ window.__ModuleLoader__.load({
               onClick: () => openTaskDrawerV5(c.id)
             },
               h("span", { className: "dps-code" }, c.code),
-              h("span", { className: "dps-st-kid-title" }, trText(c.title + (dep.length ? "（依赖 " + dep.join("、") + "）" : ""))),
+              h("span", { className: "dps-st-kid-title" }, c.title + (dep.length ? "（依赖 " + dep.join("、") + "）" : "")),
               h("span", { className: "dps-spacer" }),
               h(TaskStatusBadge, { task: c }),
               h("span", { className: "dps-muted" }, childProgress + "%")
@@ -3488,13 +3384,13 @@ window.__ModuleLoader__.load({
         if (isParent) {
           out.push(h("div", { key: "actions", className: "dps-dialog-actions dps-dialog-foot" },
             h("button", { type: "button", className: "dps-btn ai", onClick: expandSubtasks },
-              iconElement("layers"), h("span", null, trText("展开子任务")))
+              iconElement("layers"), h("span", null, "展开子任务"))
           ));
         } else if (mainBtn || more.length) {
           out.push(h("div", { key: "actions", className: "dps-dialog-actions dps-dialog-foot" },
             mainBtn || null,
             more.length ? h("button", {
-              type: "button", className: "dps-icon-btn dps-row-more", title: trText("更多操作"), "aria-label": trText("更多操作"),
+              type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
               onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, more); }
             }, iconElement("more")) : null
           ));
@@ -3611,7 +3507,7 @@ window.__ModuleLoader__.load({
         return h("div", { className: "dps-st-pane" },
           h("div", { className: "dps-st-pane-bar" },
             h("div", {
-              className: "dps-st-tabs", role: "tablist", "aria-label": trText(`${task.code} 子任务筛选`),
+              className: "dps-st-tabs", role: "tablist", "aria-label": `${task.code} 子任务筛选`,
               onKeyDown: onTabsKeyDown
             }, available.map((key) => {
               const count = key === "all" ? sum.total : sum.counts[key];
@@ -3621,14 +3517,14 @@ window.__ModuleLoader__.load({
                 role: "tab", id: `dps-st-tab-${task.id}-${key}`, "aria-selected": selected ? "true" : "false",
                 tabIndex: selected ? 0 : -1, "data-subtask-filter": String(task.id), "data-status": key,
                 "aria-controls": `dps-st-sublist-${task.id}`, onClick: () => select(key)
-              }, trText(key === "all" ? "全部" : (L.task[key] || key)),
+              }, key === "all" ? "全部" : (L.task[key] || key),
                 h("span", { className: "dps-st-tab-count" }, String(count)));
             })),
-            h("span", { className: "dps-st-pane-hint" }, trText(active === "all" ? `${sum.total} 项` : `${visible.length} / ${sum.total} 项`))
+            h("span", { className: "dps-st-pane-hint" }, active === "all" ? `${sum.total} 项` : `${visible.length} / ${sum.total} 项`)
           ),
           h("div", { className: "dps-st-listwrap" },
             h("div", { className: "dps-st-sublist-head", "aria-hidden": "true" },
-              ["编号", "子任务", "状态", "推进", "操作"].map((x, i) => h("span", { key: i }, trText(x)))),
+              ["编号", "子任务", "状态", "推进", "操作"].map((x, i) => h("span", { key: i }, x))),
             visible.length
               ? h("ul", {
                 id: `dps-st-sublist-${task.id}`, role: "tabpanel",
@@ -3637,7 +3533,7 @@ window.__ModuleLoader__.load({
               : h("div", {
                 id: `dps-st-sublist-${task.id}`, role: "tabpanel",
                 "aria-labelledby": `dps-st-tab-${task.id}-${active}`, className: "dps-st-empty"
-              }, trText("当前筛选下没有子任务"))
+              }, "当前筛选下没有子任务")
           )
         );
       }
@@ -3657,10 +3553,10 @@ window.__ModuleLoader__.load({
         const titleChildren = [
           h("button", { key: "title", type: "button", className: "dps-st-titlebtn dps-st-main-title" }, task.title),
           (task.priority === "P0" || task.priority === "P1") ? h("span", { key: "priority", className: "dps-tag" }, task.priority) : null,
-          (task.blockedBy || []).length ? h("span", { key: "blocked", className: "dps-badge blocked" }, trText("阻塞：" + task.blockedBy.join("、"))) : null
+          (task.blockedBy || []).length ? h("span", { key: "blocked", className: "dps-badge blocked" }, "阻塞：" + task.blockedBy.join("、")) : null
         ];
         if (kids.length) {
-          const markLabel = trText(`${open ? "收起" : "展开"} ${task.code} 的子任务与进度看板（平均推进 ${sum.progress}%）`);
+          const markLabel = `${open ? "收起" : "展开"} ${task.code} 的子任务与进度看板（平均推进 ${sum.progress}%）`;
           titleChildren.push(h("button", {
             key: "kidmark", type: "button", className: "dps-st-kidmark",
             "data-subtask-toggle": String(task.id), "data-state": sum.status,
@@ -3668,7 +3564,7 @@ window.__ModuleLoader__.load({
             "aria-label": markLabel, title: markLabel, onClick: toggleKids
           },
             iconElement("layers"),
-            h("span", null, trText("含子任务")),
+            h("span", null, "含子任务"),
             h("span", { className: "dps-st-kidmark-count" }, String(sum.total)),
             h("span", { className: "dps-st-kidmark-chev" }, iconElement("chevron"))
           ));
@@ -3685,7 +3581,7 @@ window.__ModuleLoader__.load({
           ),
           open ? h("section", {
             className: "dps-st-panel", id: `dps-st-panel-${task.id}`,
-            "aria-label": trText(`${task.code} 子任务与进度看板`)
+            "aria-label": `${task.code} 子任务与进度看板`
           },
             h(SubtaskBoard, { task, sum }),
             h(TaskSubtaskPane, { task, sum })
@@ -3718,42 +3614,42 @@ window.__ModuleLoader__.load({
         return h(React.Fragment, null,
           h("div", { className: "dps-filterbar" },
             h("select", {
-              className: "dps-select", "aria-label": trText("任务状态"), value: statusFilter,
+              className: "dps-select", "aria-label": "任务状态", value: statusFilter,
               onChange: (event) => { setStatusFilter(event.target.value); state.taskFilterStatus = event.target.value; }
-            }, statusOptions.map((o, i) => h("option", { key: i, value: o.value }, trText(o.label)))),
+            }, statusOptions.map((o, i) => h("option", { key: i, value: o.value }, o.label))),
             h("select", {
-              className: "dps-select", "aria-label": trText("任务类型"), title: trText("任务类型"), value: typeFilter,
+              className: "dps-select", "aria-label": "任务类型", title: "任务类型", value: typeFilter,
               onChange: (event) => { setTypeFilter(event.target.value); state.taskFilterType = event.target.value; }
-            }, typeOptions.map((o, i) => h("option", { key: i, value: o.value }, trText(o.label)))),
+            }, typeOptions.map((o, i) => h("option", { key: i, value: o.value }, o.label))),
             h("input", {
-              className: "dps-input", type: "search", placeholder: trText("搜索主任务标题或编号"), "aria-label": trText("搜索主任务"),
+              className: "dps-input", type: "search", placeholder: "搜索主任务标题或编号", "aria-label": "搜索主任务",
               value: query,
               onChange: (event) => { setQuery(event.target.value); state.taskFilterQ = event.target.value; }
             }),
             h("span", { className: "dps-spacer" }),
             h("span", { className: "dps-muted" },
-              trText(`可开工 ${summary.readyTasks.length} · 被阻塞 ${summary.blockedTasks.length} · 子任务 ${taskActiveSubtasksV5().length}`))
+              `可开工 ${summary.readyTasks.length} · 被阻塞 ${summary.blockedTasks.length} · 子任务 ${taskActiveSubtasksV5().length}`)
           ),
           activeSubtasks.length ? h("div", { className: "dps-st-ov-slot" }, h(SubtaskOverview, { mainTasks, subtasks: activeSubtasks })) : null,
           h("div", { className: "dps-st-list-slot" },
             h("div", { className: "dps-st-listbar" },
-              h("h2", null, trText("主任务")),
-              h("small", null, trText(`${countText} · 普通任务 ${plain} · 存在子任务 ${withSubtasks}`))
+              h("h2", null, "主任务"),
+              h("small", null, `${countText} · 普通任务 ${plain} · 存在子任务 ${withSubtasks}`)
             ),
             visible.length
               ? h(React.Fragment, null,
                 h("div", { className: "dps-st-head", "aria-hidden": "true" },
-                  ["编号", "主任务", "状态", "操作"].map((x, i) => h("span", { key: i }, trText(x)))),
+                  ["编号", "主任务", "状态", "操作"].map((x, i) => h("span", { key: i }, x))),
                 h("div", { className: "dps-st-list" }, visible.map((t) => h(TaskMainItem, { key: t.id, task: t, rerender: forceRender })))
               )
-              : h("div", { className: "dps-st-noresult" }, trText("没有匹配的主任务"))
+              : h("div", { className: "dps-st-noresult" }, "没有匹配的主任务")
           )
         );
       }
       // 无任务时的空态（React）：与原 emptyState(title, "", [btn(...)]) 输出同构（strong + 空说明 + cta 按钮）。
       function TasksEmptyState({ onCreate }) {
         return h("div", { className: "dps-empty" },
-          h("strong", null, trText("还没有任务")),
+          h("strong", null, "还没有任务"),
           h("div", null, ""),
           h("div", { className: "dps-empty-cta" }, h(RButton, { text: "新建", cls: "ai", onClick: onCreate, icon: "sparkles" }))
         );
@@ -3762,7 +3658,7 @@ window.__ModuleLoader__.load({
         const tasks = B().tasks || [];
         const talk = () => startSession({ kind: "task", toast: "正在新建任务沟通会话…" });
         mountPageReact(headSlot, h(PageHead, {
-          title: tr("page.tasks"),
+          title: "任务",
           actions: [h(RButton, { text: "新建", cls: "ai", onClick: talk, icon: "sparkles" })]
         }));
         if (!tasks.length) {
@@ -3803,13 +3699,13 @@ window.__ModuleLoader__.load({
         const modeBar = h("div", { className: "dps-doc-modebar" },
           h("div", { className: "dps-doc-tabs", role: "tablist", "aria-label": "文档视图" },
             tabs.map((m) => h("button", {
-              key: m.key, type: "button", id: "dps-doc-tab-" + m.key, title: trText(m.title),
+              key: m.key, type: "button", id: "dps-doc-tab-" + m.key, title: m.title,
               className: "dps-doc-tab" + (docView === m.key ? " active" : ""),
               role: "tab", "aria-selected": docView === m.key ? "true" : "false", "aria-controls": "dps-doc-view-pane",
               onClick: () => switchView(m.key)
             },
               iconElement(m.icon),
-              h("span", null, trText(m.label)),
+              h("span", null, m.label),
               h("span", { className: "dps-doc-tab-count" }, String(m.count))
             ))
           )
@@ -3821,14 +3717,14 @@ window.__ModuleLoader__.load({
         const q = String(query || "").trim().toLowerCase();
         const visible = q ? items.filter(({ d }) => String(d.title || "").toLowerCase().includes(q)) : items;
         const treeChildren = [
-          h("div", { key: "head", className: "dps-tree-head" }, trText(q ? `文档（${docs.length}）· 匹配 ${visible.length}` : `文档（${docs.length}）`))
+          h("div", { key: "head", className: "dps-tree-head" }, q ? `文档（${docs.length}）· 匹配 ${visible.length}` : `文档（${docs.length}）`)
         ];
         if (!items.length) {
-          treeChildren.push(h("div", { key: "empty", className: "dps-muted" }, trText("还没有文档")));
+          treeChildren.push(h("div", { key: "empty", className: "dps-muted" }, "还没有文档"));
         } else {
           treeChildren.push(h("input", {
             key: "search", type: "search", className: "dps-input dps-doc-search",
-            placeholder: trText("搜索文档标题"), "aria-label": "搜索文档标题",
+            placeholder: "搜索文档标题", "aria-label": "搜索文档标题",
             autoComplete: "off", spellCheck: false, value: query,
             onChange: (event) => { setQuery(event.target.value); state.docSearchQ = event.target.value; },
             onKeyDown: (event) => {
@@ -3851,16 +3747,16 @@ window.__ModuleLoader__.load({
                 iconElement(d.isOverview ? "overview" : "file"),
                 h("span", { className: "dps-tree-name" }, d.title),
                 d.isOverview
-                  ? h("span", { className: "dps-badge creating" }, trText("固定"))
+                  ? h("span", { className: "dps-badge creating" }, "固定")
                   : h("span", { className: "dps-tree-code" }, d.code)
               ))
-              : h("div", { className: "dps-muted dps-tree-empty" }, trText("没有匹配的文档"))
+              : h("div", { className: "dps-muted dps-tree-empty" }, "没有匹配的文档")
           ));
         }
         const tree = h("aside", { className: "dps-tree-box" }, treeChildren);
         const doc = B().docs.find((x) => x.id === state.docSelectedId);
         const right = h("div", { className: "dps-card dps-doc-card" },
-          doc ? h(DocRightContent, { doc }) : h("div", { className: "dps-empty" }, trText("选择一篇文档查看"))
+          doc ? h(DocRightContent, { doc }) : h("div", { className: "dps-empty" }, "选择一篇文档查看")
         );
         return h(React.Fragment, null, modeBar,
           h("div", {
@@ -3869,7 +3765,7 @@ window.__ModuleLoader__.load({
       }
       function renderDocs(container, headSlot) {
         mountPageReact(headSlot, h(PageHead, {
-          title: tr("page.docs"),
+          title: "文档",
           actions: [h(RButton, { text: "生成", cls: "ai", onClick: startDocsInitSession, icon: "sparkles" })]
         }));
         mountPageReact(container, h(DocsPage));
@@ -3888,7 +3784,7 @@ window.__ModuleLoader__.load({
           if (label) {
             const note = document.createElement("div");
             note.className = "dps-doc-impl-note";
-            note.textContent = trText(label);
+            note.textContent = label;
             content.prepend(note);
           }
           if (!text) {
@@ -3910,9 +3806,9 @@ window.__ModuleLoader__.load({
               h("h2", { className: "dps-doc-title" }, doc.title),
               h("div", { className: "dps-doc-eyebrow" },
                 h("span", { className: "dps-code-chip" }, doc.code),
-                h("span", { className: "dps-badge " + doc.status }, trText(L.doc[doc.status] || doc.status)),
-                h("span", { className: "dps-doc-trash-at" }, trText(`已删除 · ${fmtTime(doc.deletedAt)}`)),
-                h("span", null, trText(`更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`))
+                h("span", { className: "dps-badge " + doc.status }, L.doc[doc.status] || doc.status),
+                h("span", { className: "dps-doc-trash-at" }, `已删除 · ${fmtTime(doc.deletedAt)}`),
+                h("span", null, `更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`)
               )
             ),
             h("div", { className: "dps-actions-cell dps-doc-acts" },
@@ -3927,20 +3823,20 @@ window.__ModuleLoader__.load({
       }
       function DocsTrashView() {
         const trashDocs = B().trashDocs || [];
-        const treeChildren = [h("div", { key: "head", className: "dps-tree-head" }, trText(`垃圾箱（${trashDocs.length}）`))];
+        const treeChildren = [h("div", { key: "head", className: "dps-tree-head" }, `垃圾箱（${trashDocs.length}）`)];
         let right;
         if (!trashDocs.length) {
-          treeChildren.push(h("div", { key: "empty", className: "dps-muted dps-tree-empty" }, trText("垃圾箱是空的")));
+          treeChildren.push(h("div", { key: "empty", className: "dps-muted dps-tree-empty" }, "垃圾箱是空的"));
           right = h("div", { className: "dps-card dps-doc-card" },
             h("div", { className: "dps-empty" },
-              h("strong", null, trText("垃圾箱是空的")),
+              h("strong", null, "垃圾箱是空的"),
               h("div", null, "")));
         } else {
           const doc = trashDocs.find((d) => d.id === state.trashSelectedId) || trashDocs[0];
           state.trashSelectedId = doc.id;
           treeChildren.push(h("div", { key: "list", className: "dps-tree-items" }, trashDocs.map((d) => h("button", {
             key: d.id, type: "button", className: "dps-tree-item" + (d.id === doc.id ? " active" : ""),
-            title: trText(`删除于 ${fmtTime(d.deletedAt)}`),
+            title: `删除于 ${fmtTime(d.deletedAt)}`,
             onClick: () => {
               if (state.trashSelectedId === d.id) return;
               state.trashSelectedId = d.id;
@@ -3981,11 +3877,11 @@ window.__ModuleLoader__.load({
           openPopMenu(event.currentTarget, items);
         };
         return h("button", {
-          type: "button", className: "dps-btn dps-btn-sm dps-doc-switch", title: trText("切换垃圾箱文档"),
+          type: "button", className: "dps-btn dps-btn-sm dps-doc-switch", title: "切换垃圾箱文档",
           "aria-haspopup": "menu", "aria-expanded": "false", onClick: open
         },
           iconElement("trash"),
-          h("span", null, trText("垃圾箱")),
+          h("span", null, "垃圾箱"),
           h("span", { className: "dps-doc-count" }, String(trashDocs.length)),
           iconElement("chevron", "dps-doc-chev")
         );
@@ -4049,11 +3945,11 @@ window.__ModuleLoader__.load({
           openPopMenu(event.currentTarget, items);
         };
         return h("button", {
-          type: "button", className: "dps-btn dps-btn-sm dps-doc-switch", title: trText("切换文档"),
+          type: "button", className: "dps-btn dps-btn-sm dps-doc-switch", title: "切换文档",
           "aria-haspopup": "menu", "aria-expanded": "false", onClick: open
         },
           iconElement("file"),
-          h("span", null, trText("文档列表")),
+          h("span", null, "文档列表"),
           h("span", { className: "dps-doc-count" }, String(B().docs.length)),
           iconElement("chevron", "dps-doc-chev")
         );
@@ -4071,18 +3967,18 @@ window.__ModuleLoader__.load({
           ]);
         };
         return h("button", {
-          type: "button", className: "dps-btn dps-btn-sm dps-doc-toc-btn", title: trText(`本文目录（${heads.length} 节）`),
+          type: "button", className: "dps-btn dps-btn-sm dps-doc-toc-btn", title: `本文目录（${heads.length} 节）`,
           "aria-haspopup": "menu", "aria-expanded": "false", onClick: open
         },
           iconElement("list"),
-          h("span", null, trText("目录")),
+          h("span", null, "目录"),
           h("span", { className: "dps-doc-count" }, String(heads.length)),
           iconElement("chevron", "dps-doc-chev")
         );
       }
       // 双文本文档正文切换：业务规则（默认）↔ 实现链路附卷。没有 implContent 的文档不显示切换。
       function DocPartTabs() {
-        return h("div", { className: "dps-doc-parts", role: "tablist", "aria-label": trText("文档正文切换") },
+        return h("div", { className: "dps-doc-parts", role: "tablist", "aria-label": "文档正文切换" },
           [
             { key: "business", label: "业务规则" },
             { key: "impl", label: "实现链路" }
@@ -4096,7 +3992,7 @@ window.__ModuleLoader__.load({
                 state.docPart = p.key;
                 rerenderAtTop();
               }
-            }, trText(p.label));
+            }, p.label);
           })
         );
       }
@@ -4157,13 +4053,13 @@ window.__ModuleLoader__.load({
           onClick: () => pickDocsForSession(doc)
         }));
         actions.push(h("button", {
-          key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: trText("更多操作"), "aria-label": trText("更多操作"),
+          key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
           onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, menu); }
         }, iconElement("more")));
         const eyebrow = h("div", { className: "dps-doc-eyebrow" },
           h("span", { className: "dps-code-chip" }, doc.code),
-          h("span", { className: "dps-badge " + doc.status }, trText(L.doc[doc.status] || doc.status)),
-          h("span", null, trText(`更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`))
+          h("span", { className: "dps-badge " + doc.status }, L.doc[doc.status] || doc.status),
+          h("span", null, `更新 ${fmtTime(doc.updatedAt)} · v${doc.version}`)
         );
         const copy = h("div", { className: "dps-doc-copy" },
           h("h2", { className: "dps-doc-title" }, doc.title),
@@ -4178,14 +4074,14 @@ window.__ModuleLoader__.load({
         if (!doc.content && !doc.implContent) {
           view = h("div", { ref: viewRef, className: "dps-doc-view dps-doc-paper" },
             h("div", { className: "dps-empty" },
-              h("strong", null, trText("还没有正文")),
+              h("strong", null, "还没有正文"),
               h("div", null, ""),
               h("div", { className: "dps-empty-cta" },
                 h("button", { type: "button", className: "dps-btn ai", onClick: () => pickDocsForSession(doc) },
-                  iconElement("sparkles"), h("span", null, trText("撰写"))))));
+                  iconElement("sparkles"), h("span", null, "撰写")))));
         } else if (!bodyText) {
           view = h("div", { ref: viewRef, className: "dps-doc-view dps-doc-paper" },
-            h("div", { className: "dps-muted dps-doc-ro-empty" }, trText("暂无内容")));
+            h("div", { className: "dps-muted dps-doc-ro-empty" }, "暂无内容"));
         } else {
           view = h("div", {
             ref: viewRef, className: "dps-doc-view dps-doc-paper",
@@ -4217,14 +4113,14 @@ window.__ModuleLoader__.load({
           h("div", { className: "dps-handoff-body" }, preview),
           open ? h(React.Fragment, null,
             h("div", { className: "dps-doc-view", dangerouslySetInnerHTML: { __html: mdToHtml(revContent) } }),
-            rev.implContent ? h("div", { className: "dps-doc-impl-note" }, trText("实现链路附卷")) : null,
+            rev.implContent ? h("div", { className: "dps-doc-impl-note" }, "实现链路附卷") : null,
             rev.implContent ? h("div", { className: "dps-doc-view", dangerouslySetInnerHTML: { __html: mdToHtml(rev.implContent) } }) : null
           ) : null,
           h("div", { className: "dps-dialog-actions" },
             h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => setOpen((value) => !value) },
-              h("span", null, trText(open ? "收起" : "展开"))),
+              h("span", null, open ? "收起" : "展开")),
             h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: rollback },
-              h("span", null, trText("回滚")))
+              h("span", null, "回滚"))
           )
         );
       }
@@ -4235,12 +4131,12 @@ window.__ModuleLoader__.load({
             h("button", {
               type: "button", className: "dps-btn dps-btn-sm",
               onClick: () => { state.docMode = "read"; rerenderAtTop(); }
-            }, iconElement("back"), h("span", null, trText("返回"))),
-            h("span", null, trText(`版本历史 · ${revisions.length} 次留档`))
+            }, iconElement("back"), h("span", null, "返回")),
+            h("span", null, `版本历史 · ${revisions.length} 次留档`)
           ),
           revisions.length
             ? revisions.map((rev) => h(DocRevisionItem, { key: rev.revision, doc, rev }))
-            : h("div", { className: "dps-empty" }, trText("还没有历史版本"))
+            : h("div", { className: "dps-empty" }, "还没有历史版本")
         );
       }
       function renderDocHistory(right, doc) {
@@ -4344,7 +4240,7 @@ window.__ModuleLoader__.load({
       // 选一个任务作为审核对象（任务结束后也可审核）
       function PickTaskForReviewBody({ title, tasks, onPick }) {
         return h(React.Fragment, null,
-          h("h3", null, trText(title)),
+          h("h3", null, title),
           tasks.map((t, index) => {
             const st = taskDisplayStatus(t);
             return h("button", {
@@ -4353,11 +4249,11 @@ window.__ModuleLoader__.load({
               onClick: () => { closeDrawer(); onPick(t); }
             },
               h("span", null, `${t.code}  ${t.title}`),
-              h("span", { className: "dps-badge " + (st.key || ""), title: st.title ? trText(st.title) : undefined }, trText(st.label || "")),
+              h("span", { className: "dps-badge " + (st.key || ""), title: st.title ? st.title : undefined }, st.label || ""),
               h("span", { className: "dps-muted" }, (t.progress || 0) + "%")
             );
           }),
-          h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, trText("关闭")))
+          h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭"))
         );
       }
       function pickTaskForReview(title, cb) {
@@ -4370,7 +4266,7 @@ window.__ModuleLoader__.load({
       function ReviewsPage({ reviews }) {
         if (!reviews.length) {
           return h("div", { className: "dps-empty" },
-            h("strong", null, trText("还没有审核记录")),
+            h("strong", null, "还没有审核记录"),
             h("div", null, ""));
         }
         const selected = reviews.find((r) => r.id === state.selectedReviewId) || reviews[0];
@@ -4382,16 +4278,16 @@ window.__ModuleLoader__.load({
             h("div", { className: "dps-rv-top" },
               h("b", null, rv.code),
               h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) },
-                trText(rv.stale ? "已过期" : (L.review[rv.status] || rv.status)))),
-            h("div", { className: "dps-rv-title" }, rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : trText("当前工作区未提交代码（不关联任务）")),
-            h("div", { className: "dps-rv-meta" }, trText(`${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`))
+                rv.stale ? "已过期" : (L.review[rv.status] || rv.status))),
+            h("div", { className: "dps-rv-title" }, rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : "当前工作区未提交代码（不关联任务）"),
+            h("div", { className: "dps-rv-meta" }, `${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`)
           ))),
           h(ReviewDetailCard, { key: selected.id, rv: selected, reviews })
         );
       }
       function renderReviews(container, headSlot) {
         mountPageReact(headSlot, h(PageHead, {
-          title: tr("page.reviews"),
+          title: "审核",
           actions: [h(RButton, { text: "审核改动", cls: "primary", onClick: () => confirmWorkspaceReview(), icon: "review" })]
         }));
         const reviews = (B().reviews || []).slice().sort((a, b) => String(b.startedAt || "").localeCompare(String(a.startedAt || "")));
@@ -4411,8 +4307,8 @@ window.__ModuleLoader__.load({
                 title: rv.taskCode ? `${rv.taskCode} ${rv.taskTitle || ""}` : "当前工作区未提交代码（不关联任务）",
                 active: rv.id === current.id,
                 meta: [
-                  h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) }, trText(rv.stale ? "已过期" : (L.review[rv.status] || rv.status))),
-                  h("span", null, trText(`${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`))
+                  h("span", { className: "dps-badge " + (rv.stale ? "stale" : rv.status) }, rv.stale ? "已过期" : (L.review[rv.status] || rv.status)),
+                  h("span", null, `${L.reviewType[rv.type] || rv.type} · ${fmtTime(rv.finishedAt || rv.startedAt)}`)
                 ]
               },
               onClick: () => {
@@ -4429,7 +4325,7 @@ window.__ModuleLoader__.load({
           "aria-haspopup": "menu", "aria-expanded": "false", onClick: open
         },
           iconElement("review"),
-          h("span", null, trText("记录")),
+          h("span", null, "记录"),
           h("span", { className: "dps-doc-count" }, String(reviews.length)),
           iconElement("chevron", "dps-rv-chev")
         );
@@ -4438,10 +4334,10 @@ window.__ModuleLoader__.load({
         const stateLabel = ({ open: "待处理", fixed: "已修复", ignored: "已忽略", applied: "已沉淀" })[f.state || "open"] || f.state;
         return h("div", { className: "dps-handoff" },
           h("div", { className: "dps-handoff-head" },
-            h("span", { className: "dps-badge sev-" + (f.severity || "minor") }, trText(L.sev[f.severity] || f.severity)),
-            h("span", { className: "dps-badge" }, trText(L.cat[f.category] || f.category)),
+            h("span", { className: "dps-badge sev-" + (f.severity || "minor") }, L.sev[f.severity] || f.severity),
+            h("span", { className: "dps-badge" }, L.cat[f.category] || f.category),
             f.file ? h("span", { className: "dps-code" }, f.file + (f.line ? ":" + f.line : "")) : null,
-            h("span", null, trText(stateLabel)),
+            h("span", null, stateLabel),
             h("span", { className: "dps-spacer" }),
             (!f.state || f.state === "open") ? h(RButton, {
               text: "忽略", cls: "dps-btn-sm",
@@ -4451,7 +4347,7 @@ window.__ModuleLoader__.load({
           h("div", null,
             h("div", { className: "dps-f-title" }, f.title),
             f.detail ? h("div", { className: "dps-f-detail" }, f.detail) : null,
-            f.suggestion ? h("div", { className: "dps-f-sug" }, trText("建议：") + f.suggestion) : null
+            f.suggestion ? h("div", { className: "dps-f-sug" }, "建议：" + f.suggestion) : null
           )
         );
       }
@@ -4464,34 +4360,34 @@ window.__ModuleLoader__.load({
           if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast("已复制：" + text)).catch(() => toast(text));
           else toast(text);
         };
-        const desc = `${trText("对象")} ${rv.taskCode ? `${rv.taskCode}「${rv.taskTitle || ""}」` : trText("当前工作区未提交代码（不关联任务）")} · ${trText("发起")} ${fmtTime(rv.startedAt)}${rv.finishedAt ? " · " + trText("完成") + " " + fmtTime(rv.finishedAt) : ""} · ${trText("发起方")} ${rv.createdBy === "agent" ? "agent" : trText("人")}`;
+        const desc = `对象 ${rv.taskCode ? `${rv.taskCode}「${rv.taskTitle || ""}」` : "当前工作区未提交代码（不关联任务）"} · 发起 ${fmtTime(rv.startedAt)}${rv.finishedAt ? " · 完成 " + fmtTime(rv.finishedAt) : ""} · 发起方 ${rv.createdBy === "agent" ? "agent" : "人"}`;
         const out = [];
         out.push(h("div", { key: "head", className: "dps-card-head" },
           h("h3", null, `${rv.code} · ${L.reviewType[rv.type] || rv.type}`),
-          h("small", null, trText(desc)),
+          h("small", null, desc),
           h("div", { className: "dps-actions-cell" }, h(ReviewPickerButton, { current: rv, reviews }))
         ));
         const meta = [];
         meta.push(h("span", { key: "status", className: "dps-badge " + (rv.stale ? "stale" : rv.status) },
-          trText(rv.stale ? "已过期" : (L.review[rv.status] || rv.status))));
+          rv.stale ? "已过期" : (L.review[rv.status] || rv.status)));
         if (rv.conformance) {
-          meta.push(h("span", { key: "conformance-label" }, trText("符合度")));
+          meta.push(h("span", { key: "conformance-label" }, "符合度"));
           meta.push(h("span", {
             key: "conformance",
             className: "dps-badge " + (rv.conformance === "yes" ? "st-done" : rv.conformance === "no" ? "rejected" : "draft")
-          }, trText(L.conformance[rv.conformance] || rv.conformance)));
+          }, L.conformance[rv.conformance] || rv.conformance));
         }
         if (["requested", "running"].includes(rv.status) && !rv.stale) {
-          meta.push(h("span", { key: "waiting", className: "dps-muted" }, trText("等待 agent 分析")));
+          meta.push(h("span", { key: "waiting", className: "dps-muted" }, "等待 agent 分析"));
         }
         out.push(h("div", { key: "meta", className: "dps-meta-line" }, meta));
-        const csHead = [h("b", { key: "label" }, trText("变更集快照"))];
+        const csHead = [h("b", { key: "label" }, "变更集快照")];
         if (cs.available) {
           csHead.push(h("span", { key: "head-hash", className: "dps-code" }, "HEAD " + cs.head));
           csHead.push(h("span", { key: "diff-hash", className: "dps-code" }, "diff " + cs.diffHash));
           csHead.push(h("span", { key: "stat" }, cs.stat || ""));
         } else {
-          csHead.push(h("span", { key: "unavailable", className: "dps-muted" }, cs.error || trText("不可用")));
+          csHead.push(h("span", { key: "unavailable", className: "dps-muted" }, cs.error || "不可用"));
         }
         const csChildren = [h("div", { key: "head", className: "dps-handoff-head" }, csHead)];
         if (cs.available && (cs.files || []).length) {
@@ -4523,7 +4419,7 @@ window.__ModuleLoader__.load({
             }));
           }
           acts.push(h("button", {
-            key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: trText("更多操作"), "aria-label": trText("更多操作"),
+            key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
             onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, [{ label: "复制指令", icon: "copy", onClick: copyCmd }]); }
           }, iconElement("more")));
           out.push(h("div", { key: "processing-actions", className: "dps-dialog-actions", style: { justifyContent: "flex-start", marginTop: "10px" } }, acts));
@@ -4531,37 +4427,37 @@ window.__ModuleLoader__.load({
         }
         if (rv.summary) {
           out.push(h("div", { key: "summary", className: "dps-callout " + (rv.status === "passed" ? "ok" : "warn"), style: { marginTop: "10px" } },
-            h("b", null, trText(rv.status === "passed" ? "审核通过" : "审核不通过")),
+            h("b", null, rv.status === "passed" ? "审核通过" : "审核不通过"),
             h("div", null, rv.summary)
           ));
         }
-        out.push(h("div", { key: "dims-title", className: "dps-sub" }, trText("五维审核结果")));
+        out.push(h("div", { key: "dims-title", className: "dps-sub" }, "五维审核结果"));
         DIMS.forEach(([dim, label], dimIndex) => {
           const fs = findings.filter((f) => dimOf(f.category) === dim);
-          const bodyChildren = [h("div", { key: "title", className: "dps-f-title" }, trText(label))];
+          const bodyChildren = [h("div", { key: "title", className: "dps-f-title" }, label)];
           fs.forEach((f, index) => bodyChildren.push(h(FindingRow, { key: index, rv, finding: f })));
-          if (!fs.length) bodyChildren.push(h("div", { key: "none", className: "dps-f-detail" }, trText("未发现问题")));
+          if (!fs.length) bodyChildren.push(h("div", { key: "none", className: "dps-f-detail" }, "未发现问题"));
           out.push(h("div", { key: "dim-" + dimIndex, className: "dps-finding" + (fs.length ? " has" : "") },
             h("span", { className: "dps-finding-count" }, fs.length ? String(fs.length) : "✓"),
             h("div", null, bodyChildren)
           ));
         });
         if ((rv.expectations || []).length) {
-          out.push(h("div", { key: "exp-title", className: "dps-sub" }, trText("会话要求逐条核对")));
+          out.push(h("div", { key: "exp-title", className: "dps-sub" }, "会话要求逐条核对"));
           out.push(h("div", { key: "exp-table", className: "dps-table-wrap" },
             h("table", { className: "dps-table dps-table-static" },
               h("thead", null, h("tr", null,
-                h("th", null, trText("要求")), h("th", null, trText("来源")),
-                h("th", null, trText("状态")), h("th", null, trText("证据 / 说明")))),
+                h("th", null, "要求"), h("th", null, "来源"),
+                h("th", null, "状态"), h("th", null, "证据 / 说明"))),
               h("tbody", null, rv.expectations.map((e, i) => {
                 const src = e.source || {};
                 const s = B().sessions.find((x) => x.sessionId === src.sessionId);
                 return h("tr", { key: i },
                   h("td", null, e.text),
-                  h("td", null, s ? `${s.title} · ${trText(src.role === "assistant" ? "助手" : "用户")}` : (src.sessionId || "-")),
+                  h("td", null, s ? `${s.title} · ${src.role === "assistant" ? "助手" : "用户"}` : (src.sessionId || "-")),
                   h("td", null, h("span", {
                     className: "dps-badge " + (e.status === "met" ? "st-done" : e.status === "unmet" ? "rejected" : "draft")
-                  }, trText(L.exp[e.status] || e.status))),
+                  }, L.exp[e.status] || e.status)),
                   h("td", null, e.evidence || "-")
                 );
               }))
@@ -4569,15 +4465,15 @@ window.__ModuleLoader__.load({
           ));
         }
         if ((rv.specSuggestions || []).length) {
-          out.push(h("div", { key: "spec-title", className: "dps-sub" }, trText("规范建议")));
+          out.push(h("div", { key: "spec-title", className: "dps-sub" }, "规范建议"));
           rv.specSuggestions.forEach((sg, i) => {
             out.push(h("div", { key: "sg-" + i, className: "dps-box" },
               h("div", { className: "dps-handoff-head" },
                 h("b", null, sg.title),
-                h("span", { className: "dps-badge" }, trText(L.specCat[sg.category] || sg.category)),
+                h("span", { className: "dps-badge" }, L.specCat[sg.category] || sg.category),
                 h("span", { className: "dps-spacer" }),
                 sg.applied
-                  ? h("span", { className: "dps-badge st-done" }, trText("已采纳"))
+                  ? h("span", { className: "dps-badge st-done" }, "已采纳")
                   : h(RButton, { text: "采纳", cls: "dps-btn-sm accept", icon: "check", onClick: () => decide(rv, "apply_spec", { suggestionIndex: i }) })
               ),
               h("div", { className: "dps-handoff-body" }, sg.content)
@@ -4585,11 +4481,11 @@ window.__ModuleLoader__.load({
           });
         }
         if ((rv.decisions || []).length) {
-          out.push(h("div", { key: "dec-title", className: "dps-sub" }, trText("裁决记录")));
+          out.push(h("div", { key: "dec-title", className: "dps-sub" }, "裁决记录"));
           rv.decisions.forEach((x, i) => out.push(h("div", { key: "dec-" + i, className: "dps-handoff-head" },
             h("b", null, x.by),
             h("span", null, fmtTime(x.at)),
-            h("span", null, trText(({ accept: "验收通过", reject: "打回", ignore: "忽略意见", apply_spec: "采纳规范建议", close: "关闭" }[x.action] || x.action)) + (x.note ? "：" + x.note : ""))
+            h("span", null, ({ accept: "验收通过", reject: "打回", ignore: "忽略意见", apply_spec: "采纳规范建议", close: "关闭" }[x.action] || x.action) + (x.note ? "：" + x.note : ""))
           )));
         }
         const actionChildren = [];
@@ -4618,7 +4514,7 @@ window.__ModuleLoader__.load({
         const more = [{ label: "复制指令", icon: "copy", onClick: copyCmd }];
         if (rv.status !== "closed") more.push({ label: "关闭", icon: "check", onClick: () => decide(rv, "close") });
         actionChildren.push(h("button", {
-          key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: trText("更多操作"), "aria-label": trText("更多操作"),
+          key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
           onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, more); }
         }, iconElement("more")));
         out.push(h("div", { key: "actions", className: "dps-dialog-actions", style: { marginTop: "14px" } }, actionChildren));
@@ -4648,11 +4544,11 @@ window.__ModuleLoader__.load({
         const newSession = () => startSession({ kind: "custom", toast: "正在新建会话…" });
         if (!sessions.length) {
           return h("div", { className: "dps-empty" },
-            h("strong", null, trText("还没有会话记录")),
+            h("strong", null, "还没有会话记录"),
             h("div", null, ""),
             h("div", { className: "dps-empty-cta" },
               h("button", { type: "button", className: "dps-btn ai", onClick: newSession },
-                iconElement("sparkles"), h("span", null, trText("新建")))));
+                iconElement("sparkles"), h("span", null, "新建"))));
         }
         const n = selected.length;
         const reviewSelected = () => {
@@ -4685,21 +4581,21 @@ window.__ModuleLoader__.load({
         out.push(h("div", { key: "bar", className: "dps-sess-bar" },
           h("label", { className: "dps-check" },
             h("input", {
-              ref: selectAllRef, type: "checkbox", "aria-label": trText("全选会话"),
+              ref: selectAllRef, type: "checkbox", "aria-label": "全选会话",
               checked: sessions.length > 0 && n === sessions.length,
               onChange: (event) => applySelected(event.target.checked ? sessions.map((s) => s.sessionId) : [])
             }),
-            h("span", null, trText("全选"))
+            h("span", null, "全选")
           ),
-          h("span", { className: "dps-muted" }, trText(n ? `已选 ${n} / ${sessions.length}` : `共 ${sessions.length} 条`)),
+          h("span", { className: "dps-muted" }, n ? `已选 ${n} / ${sessions.length}` : `共 ${sessions.length} 条`),
           h("span", { className: "dps-spacer" }),
           n ? h("div", { className: "dps-actions-cell" },
             h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: reviewSelected },
-              iconElement("review"), h("span", null, trText(`审核 (${n})`))),
+              iconElement("review"), h("span", null, `审核 (${n})`)),
             h("button", { type: "button", className: "dps-btn dps-btn-sm danger", onClick: deleteSelected },
-              iconElement("trash"), h("span", null, trText("删除"))),
+              iconElement("trash"), h("span", null, "删除")),
             h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => applySelected([]) },
-              h("span", null, trText("取消选择")))
+              h("span", null, "取消选择"))
           ) : null
         ));
         sessions.forEach((s) => {
@@ -4721,20 +4617,20 @@ window.__ModuleLoader__.load({
           cardChildren.push(h("div", { key: "head", className: "dps-sess-head" },
             h("input", {
               type: "checkbox", checked: selected.includes(s.sessionId),
-              "aria-label": trText(`勾选会话「${s.title}」`),
+              "aria-label": `勾选会话「${s.title}」`,
               onChange: () => toggle(s.sessionId)
             }),
-            h("button", { type: "button", className: "dps-sess-title", title: trText("打开会话"), onClick: () => openSession(s) },
+            h("button", { type: "button", className: "dps-sess-title", title: "打开会话", onClick: () => openSession(s) },
               h("span", null, s.title), iconElement("external")),
             h("span", { className: "dps-muted" }, fmtTime(s.linkedAt)),
-            s.deviceName ? h("span", { className: "dps-muted" }, trText("设备 ") + s.deviceName) : null,
-            h("span", { className: "dps-code dps-sess-id", title: trText("复制会话 ID：" + s.sessionId), onClick: () => copySessionId(s) },
+            s.deviceName ? h("span", { className: "dps-muted" }, "设备 " + s.deviceName) : null,
+            h("span", { className: "dps-code dps-sess-id", title: "复制会话 ID：" + s.sessionId, onClick: () => copySessionId(s) },
               iconElement("copy"),
               h("span", null, String(s.sessionId).slice(0, 18) + (String(s.sessionId).length > 18 ? "…" : ""))),
             h("span", { className: "dps-spacer" }),
             h("button", {
               type: "button", className: "dps-icon-btn dps-row-more",
-              title: trText(`更多操作（${s.title}）`), "aria-label": trText(`更多操作（${s.title}）`),
+              title: `更多操作（${s.title}）`, "aria-label": `更多操作（${s.title}）`,
               onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, menu); }
             }, iconElement("more"))
           ));
@@ -4742,25 +4638,25 @@ window.__ModuleLoader__.load({
             cardChildren.push(h("div", { key: "summary", className: "dps-doc-view", dangerouslySetInnerHTML: { __html: mdToHtml(s.summary) } }));
           }
           if (s.decisions || s.outputs) {
-            const detailChildren = [h("summary", { key: "summary-label" }, trText("关键决策与产出"))];
+            const detailChildren = [h("summary", { key: "summary-label" }, "关键决策与产出")];
             if (s.decisions) {
-              detailChildren.push(h("div", { key: "decisions-label", className: "dps-sub" }, trText("关键决策")));
+              detailChildren.push(h("div", { key: "decisions-label", className: "dps-sub" }, "关键决策"));
               detailChildren.push(h("div", { key: "decisions", className: "dps-doc-view", dangerouslySetInnerHTML: { __html: mdToHtml(s.decisions) } }));
             }
             if (s.outputs) {
-              detailChildren.push(h("div", { key: "outputs-label", className: "dps-sub" }, trText("产出 / 下一步")));
+              detailChildren.push(h("div", { key: "outputs-label", className: "dps-sub" }, "产出 / 下一步"));
               detailChildren.push(h("div", { key: "outputs", className: "dps-doc-view", dangerouslySetInnerHTML: { __html: mdToHtml(s.outputs) } }));
             }
             cardChildren.push(h("details", { key: "details", className: "dps-details" }, detailChildren));
           }
           if (Array.isArray(s.expectations) && s.expectations.length) {
             cardChildren.push(h("div", { key: "expectations", className: "dps-meta-line", style: { marginTop: "8px" } },
-              h("span", null, trText("要求清单")),
+              h("span", null, "要求清单"),
               s.expectations.map((x, index) => h("span", { key: index, className: "dps-tag" }, x))));
           }
           if (Array.isArray(s.reviewRefs) && s.reviewRefs.length) {
             cardChildren.push(h("div", { key: "reviewRefs", className: "dps-meta-line" },
-              h("span", null, trText("关联审核")),
+              h("span", null, "关联审核"),
               s.reviewRefs.map((code, index) => h("span", {
                 key: index, className: "dps-badge confirmed", style: { cursor: "pointer" },
                 onClick: () => openReviewByCode(code)
@@ -4768,7 +4664,7 @@ window.__ModuleLoader__.load({
           }
           if (Array.isArray(s.refs) && s.refs.length) {
             cardChildren.push(h("div", { key: "refs", className: "dps-meta-line" },
-              h("span", null, trText("引用")),
+              h("span", null, "引用"),
               s.refs.map((code, index) => h("span", {
                 key: index, className: "dps-xref", "data-code": code,
                 onClick: () => openXrefCode(code)
@@ -4785,7 +4681,7 @@ window.__ModuleLoader__.load({
         state.selectedSessions = state.selectedSessions.filter((id) => validIds.has(id));
         const newSession = () => startSession({ kind: "custom", toast: "正在新建会话…" });
         mountPageReact(headSlot, h(PageHead, {
-          title: tr("page.sessions"),
+          title: "会话",
           actions: [
             h(RButton, { text: "新建", cls: "ai", onClick: newSession, icon: "sparkles" }),
             sessions.length ? h(RowMenuButton, {
@@ -4816,7 +4712,7 @@ window.__ModuleLoader__.load({
           h("time", null, fmtTime(a.at)), h("span", null, a.summary))));
       }
       function renderActivity(container, headSlot) {
-        mountPageReact(headSlot, h(PageHead, { title: tr("page.activity") }));
+        mountPageReact(headSlot, h(PageHead, { title: "动态" }));
         mountPageReact(container, h("div", { className: "dps-card" }, h(ActivityList, { items: B().activity || [] })));
       }
 
@@ -5065,28 +4961,28 @@ window.__ModuleLoader__.load({
           }).catch((err) => setError(jdErrMsg(err))).finally(() => setBusy(false));
         };
         return h(React.Fragment, null,
-          h("h3", null, trText("Jenkins 连接设置")),
-          h("div", { className: "jd-dialog-desc" }, trText("填写 Jenkins 地址与访问凭据；凭据只保存在本机，不会回显。")),
+          h("h3", null, "Jenkins 连接设置"),
+          h("div", { className: "jd-dialog-desc" }, "填写 Jenkins 地址与访问凭据；凭据只保存在本机，不会回显。"),
           h("div", { className: "dps-form" },
             h("div", { className: "dps-field" },
-              h("label", null, trText("Jenkins 地址")),
+              h("label", null, "Jenkins 地址"),
               h("input", { className: "dps-input", type: "text", placeholder: "http://127.0.0.1:8091", autoComplete: "off", value: url, onChange: (e) => setUrl(e.target.value) })
             ),
             h("div", { className: "dps-field" },
-              h("label", null, trText("用户名")),
-              h("input", { className: "dps-input", type: "text", placeholder: trText("Jenkins 用户名"), autoComplete: "username", value: username, onChange: (e) => setUsername(e.target.value) })
+              h("label", null, "用户名"),
+              h("input", { className: "dps-input", type: "text", placeholder: "Jenkins 用户名", autoComplete: "username", value: username, onChange: (e) => setUsername(e.target.value) })
             ),
             h("div", { className: "dps-field" },
               h("label", null, "API Token"),
-              h("input", { className: "dps-input", type: "password", placeholder: trText(cfg.hasToken ? "已保存，留空保持不变" : "Jenkins API Token"), autoComplete: "new-password", value: token, onChange: (e) => setToken(e.target.value) })
+              h("input", { className: "dps-input", type: "password", placeholder: (cfg.hasToken ? "已保存，留空保持不变" : "Jenkins API Token"), autoComplete: "new-password", value: token, onChange: (e) => setToken(e.target.value) })
             ),
-            cfg.hasToken ? h("div", { className: "jd-field-note" }, trText("API Token 已保存；需要更换时再填写。")) : null
+            cfg.hasToken ? h("div", { className: "jd-field-note" }, "API Token 已保存；需要更换时再填写。") : null
           ),
           h("div", { className: "jd-dialog-error" }, error),
           h("div", { className: "dps-dialog-actions dps-dialog-foot" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, trText("取消"))),
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
             h("button", { type: "button", className: "dps-btn primary" + (busy ? " dps-loading" : ""), disabled: busy, onClick: save },
-              iconElement("check"), h("span", null, trText("测试连接并保存")))
+              iconElement("check"), h("span", null, "测试连接并保存"))
           )
         );
       }
@@ -5099,25 +4995,25 @@ window.__ModuleLoader__.load({
       }
       function jdStatusBadgeElement(status) {
         const tone = JD_STATUS_TONE[status] || "muted";
-        return h("span", { className: "dps-badge jd-run-badge tone-" + tone }, trText(JD_STATUS_LABEL[status] || status || "状态未知"));
+        return h("span", { className: "dps-badge jd-run-badge tone-" + tone }, JD_STATUS_LABEL[status] || status || "状态未知");
       }
       function JdRunLoadingBody({ name }) {
         return h(React.Fragment, null,
-          h("h3", null, trText("运行流水线")),
+          h("h3", null, "运行流水线"),
           h("div", { className: "jd-dialog-sub" }, jdNameChipElement(name)),
           h("div", { className: "jd-dialog-loading", role: "status" },
-            iconElement("loader"), h("span", null, trText("正在读取分支信息…")))
+            iconElement("loader"), h("span", null, "正在读取分支信息…"))
         );
       }
       function JdRunErrorBody({ name, error, onRetry }) {
         return h(React.Fragment, null,
-          h("h3", null, trText("运行流水线")),
+          h("h3", null, "运行流水线"),
           h("div", { className: "jd-dialog-sub" }, jdNameChipElement(name)),
           h("div", { className: "jd-dialog-error" },
-            iconElement("circleAlert"), h("span", null, trText("读取流水线信息失败：" + jdErrMsg(error)))),
+            iconElement("circleAlert"), h("span", null, "读取流水线信息失败：" + jdErrMsg(error))),
           h("div", { className: "dps-dialog-actions dps-dialog-foot" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, trText("关闭"))),
-            h("button", { type: "button", className: "dps-btn primary", onClick: onRetry }, iconElement("refresh"), h("span", null, trText("重试")))
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭")),
+            h("button", { type: "button", className: "dps-btn primary", onClick: onRetry }, iconElement("refresh"), h("span", null, "重试"))
           )
         );
       }
@@ -5136,7 +5032,7 @@ window.__ModuleLoader__.load({
           const payload = { name: info.name };
           if (info.branchParam) {
             const value = branch.trim();
-            if (!value) { setError(trText("请选择或填写分支")); return; }
+            if (!value) { setError("请选择或填写分支"); return; }
             payload.branch = value;
           }
           setBusy(true);
@@ -5149,49 +5045,49 @@ window.__ModuleLoader__.load({
         const branchControl = info.branchParam
           ? (hasBranches
             ? h("select", {
-              className: "dps-select", value: branch, "aria-label": trText("部署分支"),
+              className: "dps-select", value: branch, "aria-label": "部署分支",
               onChange: (e) => setBranch(e.target.value)
             }, info.branches.map((b, i) => h("option", { key: i, value: b }, b)))
             : h("input", {
-              className: "dps-input", type: "text", placeholder: trText("例如 master"), "aria-label": trText("部署分支"),
+              className: "dps-input", type: "text", placeholder: "例如 master", "aria-label": "部署分支",
               value: branch, onChange: (e) => setBranch(e.target.value)
             }))
           : null;
         return h(React.Fragment, null,
-          h("h3", null, trText("运行流水线")),
+          h("h3", null, "运行流水线"),
           h("div", { className: "jd-dialog-sub" },
             jdNameChipElement(name),
             info.number && info.status && info.status !== "never"
               ? h(React.Fragment, null,
-                h("span", { className: "jd-recent-note" }, trText("最近 #" + info.number)),
+                h("span", { className: "jd-recent-note" }, "最近 #" + info.number),
                 jdStatusBadgeElement(info.status))
               : null
           ),
           info.branchParam
             ? h(React.Fragment, null,
               h("div", { className: "dps-form jd-run-form" },
-                h("div", { className: "dps-field" }, h("label", null, trText("部署分支")), branchControl)),
+                h("div", { className: "dps-field" }, h("label", null, "部署分支"), branchControl)),
               hasBranches ? null : h("div", { className: "jd-callout" },
                 iconElement("circleAlert"),
-                h("span", null, trText("未自动读取到远程分支，请手动填写分支名（默认 " + defBranch + "）。"))),
+                h("span", null, "未自动读取到远程分支，请手动填写分支名（默认 " + defBranch + "）。")),
               h("div", { className: "jd-callout" },
                 iconElement("route"),
-                h("span", null, trText("将部署所选分支到该流水线目标。")))
+                h("span", null, "将部署所选分支到该流水线目标。"))
             )
             : h(React.Fragment, null,
               h("div", { className: "dps-form jd-run-form" }),
               h("div", { className: "jd-callout" },
                 iconElement("circleAlert"),
-                h("span", null, trText("此流水线未配置分支参数，将按任务默认配置运行。")))
+                h("span", null, "此流水线未配置分支参数，将按任务默认配置运行。"))
             ),
           info.building
             ? h("div", { className: "jd-callout warn" },
               iconElement("clock"),
-              h("span", null, trText("最近一次运行仍在进行中，完成前不能再次运行。")))
+              h("span", null, "最近一次运行仍在进行中，完成前不能再次运行。"))
             : null,
           h("div", { className: "jd-dialog-error" }, error),
           h("div", { className: "dps-dialog-actions dps-dialog-foot" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, trText("取消"))),
+            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "取消")),
             h("button", {
               type: "button", className: "dps-btn primary" + (busy ? " dps-loading" : ""),
               disabled: Boolean(info.building) || busy, onClick: go
@@ -5224,15 +5120,15 @@ window.__ModuleLoader__.load({
           disabled: Boolean(disabled)
         },
           icon ? iconElement(icon) : null,
-          text ? h("span", null, trText(text)) : null
+          text ? h("span", null, text) : null
         );
       }
       function DeployEmptyState({ iconName, title, text, actions }) {
         const list = (actions || []).filter(Boolean);
         return h("div", { className: "dps-empty jd-empty-state" },
           h("span", { className: "jd-empty-ico", "aria-hidden": "true" }, iconElement(iconName)),
-          h("strong", null, trText(title)),
-          h("div", null, trText(text)),
+          h("strong", null, title),
+          h("div", null, text),
           list.length ? h("div", { className: "dps-empty-cta" }, list) : null
         );
       }
@@ -5246,7 +5142,7 @@ window.__ModuleLoader__.load({
             h("span", { className: "jd-sk-bar w-action" })
           ));
         }
-        return h("div", { className: "jd-skeleton", role: "status", "aria-label": trText("正在读取流水线") }, ...rows);
+        return h("div", { className: "jd-skeleton", role: "status", "aria-label": "正在读取流水线" }, ...rows);
       }
       function DeploySvcTile({ name, state, sub, iconName, subMono, title, action }) {
         const busy = state === "starting" || state === "stopping";
@@ -5258,9 +5154,9 @@ window.__ModuleLoader__.load({
               h("span", { className: "jd-svc-name" }, name),
               h("span", { className: "jd-svc-state " + tone },
                 h("span", { className: "jd-dot " + tone, "aria-hidden": "true" }),
-                h("span", null, trText(jdSvcLabel(state))))
+                h("span", null, jdSvcLabel(state)))
             ),
-            h("div", { className: "jd-svc-sub" + (subMono ? " jd-mono" : ""), title }, trText(sub))
+            h("div", { className: "jd-svc-sub" + (subMono ? " jd-mono" : ""), title }, sub)
           ),
           action || null
         );
@@ -5301,7 +5197,7 @@ window.__ModuleLoader__.load({
         if (!s) {
           body = jd.statusError
             ? h("div", { className: "jd-inline-error jd-inline-block" }, jd.statusError)
-            : h("div", { className: "jd-hint" }, trText("正在检测本机服务…"));
+            : h("div", { className: "jd-hint" }, "正在检测本机服务…");
         } else {
           const parts = [];
           if (trans) {
@@ -5325,16 +5221,16 @@ window.__ModuleLoader__.load({
           ));
           const errText = jd.actionError || jd.statusError || (!trans && s.lastResult && !s.lastResult.ok ? s.lastResult.message : "");
           if (errText) parts.push(h("div", { key: "err", className: "jd-inline-error jd-inline-block" }, errText));
-          if (!s.supported) parts.push(h("div", { key: "unsupported", className: "jd-inline-error jd-inline-block" }, trText("本机服务控制仅支持 macOS")));
+          if (!s.supported) parts.push(h("div", { key: "unsupported", className: "jd-inline-error jd-inline-block" }, "本机服务控制仅支持 macOS"));
           body = parts;
         }
 
         return h("section", { className: "jd-env-card", "aria-label": "本机环境" },
           h("div", { className: "jd-env-head" },
             h("div", { className: "jd-env-title" },
-              h("h2", { className: "jd-h2" }, trText("本机环境")),
+              h("h2", { className: "jd-h2" }, "本机环境"),
               h("span", { className: "jd-pill" + (pillTone ? " " + pillTone : "") },
-                h("span", { className: "jd-pill-dot" }), h("span", null, trText(pillText)))
+                h("span", { className: "jd-pill-dot" }), h("span", null, pillText))
             ),
             actions
           ),
@@ -5352,7 +5248,7 @@ window.__ModuleLoader__.load({
                 key: f.id, type: "button", className: "jd-tab", "aria-pressed": active ? "true" : "false", "data-jd-filter": f.id,
                 onClick: () => { jd.filter = f.id; refresh(); }
               },
-                h("span", null, trText(f.label)),
+                h("span", null, f.label),
                 h("span", { className: "jd-tab-count" + (count === 0 ? " zero" : "") }, String(count))
               );
             })
@@ -5361,21 +5257,21 @@ window.__ModuleLoader__.load({
             h("div", { className: "jd-search" },
               iconElement("search"),
               h("input", {
-                ref: searchRef, type: "text", className: "dps-input jd-search-input", "data-jd-search": "", placeholder: trText("搜索流水线"),
-                "aria-label": trText("搜索流水线"), autoComplete: "off", spellCheck: false, value: jd.query,
+                ref: searchRef, type: "text", className: "dps-input jd-search-input", "data-jd-search": "", placeholder: "搜索流水线",
+                "aria-label": "搜索流水线", autoComplete: "off", spellCheck: false, value: jd.query,
                 onChange: (event) => { jd.query = event.target.value; refresh(); }
               }),
               h("button", {
-                type: "button", className: "jd-search-clear" + (jd.query ? "" : " dps-hidden"), title: trText("清除搜索"), "aria-label": trText("清除搜索"),
+                type: "button", className: "jd-search-clear" + (jd.query ? "" : " dps-hidden"), title: "清除搜索", "aria-label": "清除搜索",
                 onClick: () => { jd.query = ""; refresh(); if (searchRef.current) searchRef.current.focus(); }
               }, iconElement("x"))
             ),
             h("div", { className: "jd-sort-wrap" },
-              h("span", { className: "jd-tool-label" }, trText("排序")),
+              h("span", { className: "jd-tool-label" }, "排序"),
               h("select", {
                 className: "dps-select jd-sort", "aria-label": "流水线排序", value: jd.sort,
                 onChange: (event) => { jd.sort = event.target.value; refresh(); }
-              }, JD_SORTS.map((o) => h("option", { key: o.value, value: o.value }, trText(o.label))))
+              }, JD_SORTS.map((o) => h("option", { key: o.value, value: o.value }, o.label)))
             )
           )
         );
@@ -5387,12 +5283,12 @@ window.__ModuleLoader__.load({
         const sep = () => { if (metaChildren.length) metaChildren.push(h("span", { key: "sep" + metaChildren.length, className: "jd-meta-sep" }, "·")); };
         let activity = "";
         let runningActivity = false;
-        if (status === "queued") metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, trText("等待空闲执行器")));
-        else if (status === "never") metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, trText("尚未运行过")));
-        else if (status === "not_built") metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, trText("最近构建未执行")));
+        if (status === "queued") metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, "等待空闲执行器"));
+        else if (status === "never") metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, "尚未运行过"));
+        else if (status === "not_built") metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, "最近构建未执行"));
         else {
           if (p.branch) {
-            metaChildren.push(h("span", { key: "branch", className: "jd-branch", title: trText("分支 " + p.branch) },
+            metaChildren.push(h("span", { key: "branch", className: "jd-branch", title: "分支 " + p.branch },
               iconElement("branch"), h("span", null, p.branch)));
           }
           if (p.number) {
@@ -5406,12 +5302,12 @@ window.__ModuleLoader__.load({
             }, fmtTime(new Date(p.timestamp).toISOString())));
           }
           if (status === "running") {
-            activity = trText(p.timestamp ? "已运行 " + jdDur(Date.now() - p.timestamp) : "正在运行");
+            activity = p.timestamp ? "已运行 " + jdDur(Date.now() - p.timestamp) : "正在运行";
             runningActivity = true;
           } else if (p.duration) {
-            activity = trText("耗时 " + jdDur(p.duration));
+            activity = "耗时 " + jdDur(p.duration);
           }
-          if (!metaChildren.length) metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, trText("暂无构建信息")));
+          if (!metaChildren.length) metaChildren.push(h("span", { key: "note", className: "jd-run-meta-note" }, "暂无构建信息"));
         }
         const activeRun = status === "running" || status === "queued" || p.building === true;
         const runLabel = activeRun ? (status === "queued" ? "排队中" : "运行中") : "运行";
@@ -5475,7 +5371,7 @@ window.__ModuleLoader__.load({
           return h(React.Fragment, null, parts);
         }
         if (jd.query.trim() || jd.filter !== "all") {
-          parts.push(h("div", { key: "summary", className: "jd-result-summary" }, trText("显示 " + list.length + " / " + jd.pipelines.length + " 条流水线")));
+          parts.push(h("div", { key: "summary", className: "jd-result-summary" }, "显示 " + list.length + " / " + jd.pipelines.length + " 条流水线"));
         }
         parts.push(h("div", { key: "runs", className: "jd-runs", role: "list", "aria-label": "部署流水线卡片" },
           list.map((p) => h(DeployRunRow, { key: p.name, p, s }))));
@@ -5512,10 +5408,10 @@ window.__ModuleLoader__.load({
         return h("section", { className: "jd-runs-card", "aria-label": "部署流水线" },
           h("div", { className: "jd-runs-head" },
             h("div", { className: "jd-runs-title" },
-              h("h2", { className: "jd-h2" }, trText("部署流水线")),
+              h("h2", { className: "jd-h2" }, "部署流水线"),
               cfg && cfg.hasToken ? h("span", { className: "jd-count" }, jd.pipelinesLoaded ? String(jd.pipelines.length) : "…") : null),
             jd.pipelinesLoaded && jd.fetchedAt
-              ? h("span", { className: "jd-updated", title: "状态更新于 " + jdFullTime(jd.fetchedAt) }, trText("更新于 " + jdClock(jd.fetchedAt)))
+              ? h("span", { className: "jd-updated", title: "状态更新于 " + jdFullTime(jd.fetchedAt) }, "更新于 " + jdClock(jd.fetchedAt))
               : null
           ),
           body
@@ -5530,8 +5426,8 @@ window.__ModuleLoader__.load({
       }
       function renderDeploy(container, headSlot) {
         mountPageReact(headSlot, h(PageHead, {
-          title: tr("page.deploy"),
-          desc: tr("page.deployDescription"),
+          title: "本地部署",
+          desc: "本机 Jenkins 与 OrbStack 环境",
           actions: [
             h(RButton, { text: state.bundle ? "返回项目" : "返回项目列表", cls: "dps-btn-sm", onClick: closeDeployView, icon: "back" }),
             h(RButton, {
@@ -5819,11 +5715,11 @@ window.__ModuleLoader__.load({
       const element = document.createElement(tag);
       const mapped = yxClass(className);
       if (mapped) element.className = mapped;
-      if (text !== undefined && text !== null) element.textContent = trText(String(text));
+      if (text !== undefined && text !== null) element.textContent = String(text);
       return element;
     }
     // yunxiao 的 yxButton(text, variant, handler)：variant 为 "" / "primary" / "danger" / "yx-btn-sm[ primary]"
-    // 云效页面的 React 通用件：与 yxNode/yxButton/statTile/empty 输出同构的 className 与文本（trText）。
+    // 云效页面的 React 通用件：与 yxNode/yxButton/statTile/empty 输出同构的 className 与文本。
     function YxButton({ text, cls, onClick, disabled, title, ariaLabel }) {
       return h("button", {
         type: "button",
@@ -5832,7 +5728,7 @@ window.__ModuleLoader__.load({
         disabled: Boolean(disabled),
         title: title || undefined,
         "aria-label": ariaLabel || undefined
-      }, h("span", null, trText(text)));
+      }, h("span", null, text));
     }
     function YxStatTile({ label, value, hint, tone, active, onClick }) {
       const clickable = typeof onClick === "function";
@@ -5842,15 +5738,15 @@ window.__ModuleLoader__.load({
       };
       if (clickable) { props.type = "button"; props.onClick = onClick; }
       return h(Tag, props,
-        h("b", { className: "dps-stat-num" }, trText(String(value === undefined || value === null ? 0 : value))),
-        h("span", { className: "dps-stat-label" }, trText(label || "")),
-        h("span", { className: "dps-stat-sub" }, trText(hint || ""))
+        h("b", { className: "dps-stat-num" }, String(value === undefined || value === null ? 0 : value)),
+        h("span", { className: "dps-stat-label" }, label || ""),
+        h("span", { className: "dps-stat-sub" }, hint || "")
       );
     }
     function YxEmpty({ title, detail }) {
       return h("div", { className: "dps-empty" },
-        h("strong", null, trText(title)),
-        h("div", null, trText(detail || ""))
+        h("strong", null, title),
+        h("div", null, detail || "")
       );
     }
     // 与 project 工作台 PageHead 输出同构（header.dps-page > .dps-page-copy + .dps-page-actions）；
@@ -5859,8 +5755,8 @@ window.__ModuleLoader__.load({
       const list = (actions || []).filter(Boolean);
       return h("header", { className: "dps-page" },
         h("div", { className: "dps-page-copy" },
-          h("h1", { className: "dps-page-title" }, trText(title)),
-          desc ? h("p", { className: "dps-page-desc" }, trText(desc)) : null
+          h("h1", { className: "dps-page-title" }, title),
+          desc ? h("p", { className: "dps-page-desc" }, desc) : null
         ),
         list.length ? h("div", { className: "dps-page-actions" }, list) : null
       );
@@ -5870,14 +5766,14 @@ window.__ModuleLoader__.load({
       const pages = Math.max(1, Math.ceil((pageData.total || 0) / (pageData.pageSize || YX_PAGE_SIZE)));
       return h("div", { className: "dps-pager" },
         h(YxButton, { text: "上一页", disabled: pageData.page <= 1, onClick: function () { onPage(Math.max(1, pageData.page - 1)); } }),
-        h("span", null, trText("第 " + pageData.page + " / " + pages + " 页 · 共 " + (pageData.total || 0) + " 条")),
+        h("span", null, "第 " + pageData.page + " / " + pages + " 页 · 共 " + (pageData.total || 0) + " 条"),
         h(YxButton, { text: "下一页", disabled: pageData.page >= pages, onClick: function () { onPage(Math.min(pages, pageData.page + 1)); } })
       );
     }
     // 与 yxField(label, control) / fieldEl 输出同构：div.dps-field > label + children。
     function YxField({ label, children }) {
       return h("div", { className: "dps-field" },
-        h("label", null, trText(label)),
+        h("label", null, label),
         children
       );
     }
@@ -6041,7 +5937,7 @@ window.__ModuleLoader__.load({
     // 负责人徽章：按姓名哈希取色，同一个人在各处颜色一致；未分配显示灰色占位。
     // React 侧与 defectChip()/personBadge() 同构的输出（缺陷卡片与后续 React 列表复用）。
     function DefectChip({ text, tone }) {
-      return h("span", { className: "yx-chip" + (tone ? " " + tone : "") }, trText(text));
+      return h("span", { className: "yx-chip" + (tone ? " " + tone : "") }, text);
     }
     function PersonBadge({ name }) {
       const text = String(name || "").trim();
@@ -6051,8 +5947,8 @@ window.__ModuleLoader__.load({
         h("span", {
           className: "yx-person-avatar",
           style: { background: text ? "hsl(" + hue + " 52% 50%)" : "#98a4b5" }
-        }, trText(text ? text.slice(0, 1) : "无")),
-        h("span", { className: "yx-person-name" }, trText(text || "未分配"))
+        }, text ? text.slice(0, 1) : "无"),
+        h("span", { className: "yx-person-name" }, text || "未分配")
       );
     }
 
@@ -6080,8 +5976,7 @@ window.__ModuleLoader__.load({
     let yxDialogSeq = 0;
     const yxDialogClosers = new WeakMap();
     // 云效弹窗外壳：overlay / .dps-dialog / 标题 / 关闭按钮 / 焦点与 aria 由 React 组件渲染；
-    // 调用方拿到的 body / foot 仍是同步创建的真实 DOM 节点（挂载后放进 React 树里的 display:contents 占位），
-    // 因此 dialog.body.append(...)、dialog.body.textContent=""、dialog.foot.append(...) 等既有写法保持可用。
+    // 正文 / 页脚容器是内部 DOM 节点（挂载后放进 React 树里的 display:contents 占位），只供 renderBody / renderFoot 挂 React root。
     function YxDialogShell({ title, wide, side, headingId, body, foot, onClose, onBox }) {
       const boxRef = React.useRef(null);
       const bodyHostRef = React.useRef(null);
@@ -6104,7 +5999,7 @@ window.__ModuleLoader__.load({
           type: "button", className: "dps-close dps-dialog-close", title: "关闭", "aria-label": "关闭", onClick: onClose
         }, "×"),
         h("div", { className: "dps-dialog-body" },
-          h("h3", { id: headingId }, trText(String(title == null ? "" : title))),
+          h("h3", { id: headingId }, String(title == null ? "" : title)),
           h("span", { ref: bodyHostRef, style: { display: "contents" } })
         ),
         h("span", { ref: footHostRef, style: { display: "contents" } })
@@ -6116,9 +6011,9 @@ window.__ModuleLoader__.load({
       if (!yxHost.root) throw new Error("云效工作台尚未挂载");
       const side = Boolean(opts && opts.side);
       const overlay = el("div", "dps-drawer" + (side ? " side" : "") + " yx-overlay");
-      // 标题与正文分开：调用方会用 body.textContent = "" 清空正文重填，标题不能跟着丢（× 按钮靠它的右内边距避让）
+      // 标题与正文分开：body 仅作为 renderBody 的挂载容器，标题不跟着正文重绘（× 按钮靠它的右内边距避让）
       const body = el("div", "yx-dialog-inner");
-      // 底部操作栏：调用方往 foot 里 append 按钮；先建好但不挂到 body 下（调用方会清空 body）
+      // 底部操作栏：foot 仅作为 renderFoot 的挂载容器，先建好但不挂到 body 下
       const foot = el("div", "dps-dialog-actions dps-dialog-foot yx-dialog-foot");
       const headingId = "yx-dialog-title-" + (++yxDialogSeq);
       let boxEl = null;
@@ -6155,10 +6050,10 @@ window.__ModuleLoader__.load({
       yxDialogClosers.set(overlay, closeDialog);
       document.addEventListener("keydown", onKeyDown, true);
       return {
-        overlay, body, foot, close: closeDialog,
+        overlay, close: closeDialog,
         // box 是 React 提交后才产生的 .dps-dialog 节点：调用方（如策略保存后的 isConnected 检查）在挂载后读取。
         get box() { return boxEl; },
-        // React 正文 / 页脚：在 body / foot 节点上各挂一个 root，随弹窗关闭统一卸载（延后一个宏任务，与原 dialogRoot 一致）。
+        // React 正文 / 页脚：在内部 body / foot 节点上各挂一个 root，随弹窗关闭统一卸载（延后一个宏任务，与原 dialogRoot 一致）。
         renderBody(element) {
           if (closed) return;
           if (bodyRoot) { try { bodyRoot.unmount(); } catch (error) { /* 已卸载 */ } }
@@ -6201,17 +6096,17 @@ window.__ModuleLoader__.load({
           .finally(function () { setBusy(false); });
       };
       return h(React.Fragment, null,
-        h("button", { type: "button", className: "dps-btn", onClick: onCancel }, h("span", null, trText("取消"))),
+        h("button", { type: "button", className: "dps-btn", onClick: onCancel }, h("span", null, "取消")),
         h("button", {
           type: "button", className: "dps-btn " + (danger ? "danger-solid" : "primary"), disabled: busy, onClick: confirm
-        }, h("span", null, trText(okLabel || "确认")))
+        }, h("span", null, okLabel || "确认"))
       );
     }
     // 确认弹窗（替代浏览器原生确认框）：正文与操作栏由 React 渲染
     function yxConfirm(message, onOk, opts) {
       opts = opts || {};
       const dialog = yxModal(opts.title || "请确认", false);
-      dialog.renderBody(h("p", { className: "yx-confirm-text" }, trText(String(message == null ? "" : message))));
+      dialog.renderBody(h("p", { className: "yx-confirm-text" }, String(message == null ? "" : message)));
       dialog.renderFoot(h(YxConfirmActions, { okLabel: opts.okLabel || "确认", danger: Boolean(opts.danger), onOk, onCancel: dialog.close }));
       return dialog;
     }
@@ -6630,8 +6525,8 @@ window.__ModuleLoader__.load({
         },
           h("div", { className: "yx-record-head" },
             h("div", { className: "yx-actions" },
-              h("span", { className: "dps-badge " + (account.hasToken ? "ok" : "fail") }, trText(account.hasToken ? "令牌已配置" : "缺少令牌")),
-              active ? h("span", { className: "dps-badge" }, trText("当前账号")) : null
+              h("span", { className: "dps-badge " + (account.hasToken ? "ok" : "fail") }, account.hasToken ? "令牌已配置" : "缺少令牌"),
+              active ? h("span", { className: "dps-badge" }, "当前账号") : null
             )
           ),
           h("div", { className: "yx-account-top" },
@@ -6645,7 +6540,7 @@ window.__ModuleLoader__.load({
             h("span", {
               className: "dps-muted",
               title: account.selectedProject ? account.selectedProject.name + " · " + account.selectedProject.id : ""
-            }, trText(account.selectedProject ? "项目 " + account.selectedProject.name : "未选择项目")),
+            }, account.selectedProject ? "项目 " + account.selectedProject.name : "未选择项目"),
             h("div", { className: "yx-actions" },
               !active ? h(YxButton, { text: "设为当前", cls: "yx-btn-sm", onClick: function () { chooseAccount(account.id); } }) : null,
               h(YxButton, { text: "编辑", cls: "yx-btn-sm", onClick: function () { openAccountForm(account); } }),
@@ -6663,7 +6558,7 @@ window.__ModuleLoader__.load({
         const selectRef = React.useRef(null);
         return h("div", { className: "dps-card" },
           h("div", { className: "dps-card-head" },
-            h("h3", null, trText("当前项目")),
+            h("h3", null, "当前项目"),
             h(YxButton, { text: "从云效刷新", onClick: loadProjects })
           ),
           !account
@@ -6671,7 +6566,7 @@ window.__ModuleLoader__.load({
             : h(React.Fragment, null,
                 h("div", { className: "yx-project-row" },
                   h("select", { className: "dps-select", ref: selectRef, defaultValue: project ? project.id : "" },
-                    h("option", { value: "" }, trText(state.projects.length ? "选择一个项目" : "点击右侧按钮读取项目")),
+                    h("option", { value: "" }, state.projects.length ? "选择一个项目" : "点击右侧按钮读取项目"),
                     state.projects.map(function (item) {
                       return h("option", { key: item.id, value: item.id }, item.name);
                     })
@@ -6694,11 +6589,11 @@ window.__ModuleLoader__.load({
                 h("div", { className: "yx-current" },
                   project
                     ? h(React.Fragment, null,
-                        h("span", null, trText("当前：")),
+                        h("span", null, "当前："),
                         h("strong", null, project.name),
                         h("span", null, "  ·  " + project.id)
                       )
-                    : trText("尚未选择项目。选择后，缺陷与流水线页面会自动使用该项目上下文。")
+                    : "尚未选择项目。选择后，缺陷与流水线页面会自动使用该项目上下文。"
                 )
               )
         );
@@ -6708,8 +6603,8 @@ window.__ModuleLoader__.load({
         const project = account && account.selectedProject || null;
         const workspace = account && account.workspace || null;
         const head = h("div", { className: "dps-card-head" },
-          h("h3", null, trText("DSH 工作区绑定")),
-          h("span", { className: "dps-badge " + (workspace ? "ok" : "") }, trText(workspace ? "已绑定" : "未绑定"))
+          h("h3", null, "DSH 工作区绑定"),
+          h("span", { className: "dps-badge " + (workspace ? "ok" : "") }, workspace ? "已绑定" : "未绑定")
         );
         if (!account || !project) {
           return h("div", { className: "dps-card" }, head,
@@ -6722,7 +6617,7 @@ window.__ModuleLoader__.load({
               className: "dps-select", ref: selectRef, "aria-label": "选择要绑定的 DSH 工作区",
               defaultValue: workspace ? workspace.id : ""
             },
-              h("option", { value: "" }, trText(state.workspaces.length ? (workspace ? "重新选择工作区" : "选择要绑定的 DSH 工作区") : "尚未读取工作区列表")),
+              h("option", { value: "" }, state.workspaces.length ? (workspace ? "重新选择工作区" : "选择要绑定的 DSH 工作区") : "尚未读取工作区列表"),
               state.workspaces.map(function (item) {
                 return h("option", { key: item.id, value: item.id }, item.title || item.id);
               })
@@ -6748,13 +6643,13 @@ window.__ModuleLoader__.load({
           h("div", { className: "yx-current" },
             workspace
               ? h(React.Fragment, null,
-                  h("span", null, trText("已绑定：")),
+                  h("span", null, "已绑定："),
                   h("strong", null, workspace.title || workspace.id),
                   h("span", null, workspace.path ? "  ·  " + workspace.path : "")
                 )
               : state.workspacesError
-                ? trText("工作区列表读取失败：") + state.workspacesError
-                : trText("未绑定。绑定后可在缺陷列表或详情点击“草稿”“处理”，把缺陷转为该工作区新会话的草稿，或直接发送。")
+                ? "工作区列表读取失败：" + state.workspacesError
+                : "未绑定。绑定后可在缺陷列表或详情点击“草稿”“处理”，把缺陷转为该工作区新会话的草稿，或直接发送。"
           )
         );
       }
@@ -6786,8 +6681,8 @@ window.__ModuleLoader__.load({
           ),
           h("div", { className: "dps-card" },
             h("div", { className: "dps-card-head" },
-              h("h3", null, trText("云效账号")),
-              h("small", null, accounts.length ? trText(accounts.length + " 个 · 点击卡片切换当前账号") : "0 个")
+              h("h3", null, "云效账号"),
+              h("small", null, accounts.length ? accounts.length + " 个 · 点击卡片切换当前账号" : "0 个")
             ),
             !accounts.length
               ? h(YxEmpty, { title: "还没有云效账号", detail: "新增账号后即可读取项目、缺陷和流水线。" })
@@ -6865,10 +6760,10 @@ window.__ModuleLoader__.load({
         }, "↻");
         const head = h("div", { className: "dps-card-head" },
           h("div", { className: "yx-card-title" },
-            h("h3", null, trText("缺陷通知")),
+            h("h3", null, "缺陷通知"),
             refreshCheck
           ),
-          h("span", { className: "dps-badge" + (settings.enabled ? " ok" : "") }, trText(settings.enabled ? "已开启" : "未开启"))
+          h("span", { className: "dps-badge" + (settings.enabled ? " ok" : "") }, settings.enabled ? "已开启" : "未开启")
         );
         if (!account || !project) {
           return h("div", { className: "dps-card" + (busy ? " dps-loading" : "") }, head,
@@ -6891,8 +6786,8 @@ window.__ModuleLoader__.load({
 
         const toggleWrap = h("label", { className: "yx-notify-toggle" },
           h("span", null,
-            h("strong", null, trText("系统原生通知")),
-            h("div", { className: "dps-muted" }, trText("有新增缺陷时显示系统提醒（Windows Toast / macOS 通知中心）"))
+            h("strong", null, "系统原生通知"),
+            h("div", { className: "dps-muted" }, "有新增缺陷时显示系统提醒（Windows Toast / macOS 通知中心）")
           ),
           h("input", {
             type: "checkbox", checked: enabled, "aria-label": "开启缺陷通知",
@@ -6908,13 +6803,13 @@ window.__ModuleLoader__.load({
         if (settings.assignedToId && !assignees.some(function (item) { return item.id === settings.assignedToId; })) {
           assignees = [{ id: settings.assignedToId, name: settings.assignedToName || settings.assignedToId }].concat(assignees);
         }
-        const assigneeOptions = [h("option", { key: "", value: "" }, trText("不选择负责人"))]
-          .concat(assignees.map(function (item) { return h("option", { key: item.id, value: item.id }, trText(item.name)); }));
+        const assigneeOptions = [h("option", { key: "", value: "" }, "不选择负责人")]
+          .concat(assignees.map(function (item) { return h("option", { key: item.id, value: item.id }, item.name); }));
         const intervalOptions = [1, 5, 10, 15, 30, 60].map(function (minutes) {
-          return h("option", { key: String(minutes), value: String(minutes) }, trText(minutes + " 分钟"));
+          return h("option", { key: String(minutes), value: String(minutes) }, minutes + " 分钟");
         });
         if (![1, 5, 10, 15, 30, 60].some(function (minutes) { return String(minutes) === String(settings.intervalMinutes); })) {
-          intervalOptions.push(h("option", { key: "custom", value: String(settings.intervalMinutes) }, trText(settings.intervalMinutes + " 分钟")));
+          intervalOptions.push(h("option", { key: "custom", value: String(settings.intervalMinutes) }, settings.intervalMinutes + " 分钟"));
         }
         const grid = h("div", { className: "yx-notify-grid" },
           h(YxField, { label: "负责人（不选择则不限制）" },
@@ -6940,7 +6835,7 @@ window.__ModuleLoader__.load({
         );
         return h("div", { className: "dps-card" + (busy ? " dps-loading" : "") },
           head,
-          statsText !== null ? h("div", { className: "yx-notify-stats" }, trText(statsText)) : null,
+          statsText !== null ? h("div", { className: "yx-notify-stats" }, statsText) : null,
           toggleWrap,
           grid
         );
@@ -6958,13 +6853,13 @@ window.__ModuleLoader__.load({
         };
         return h("div", { className: "dps-form" },
           h(YxField, { label: "账号名称 *" },
-            h("input", { className: "dps-input", type: "text", placeholder: trText("例如：研发账号"), value: values.name, onChange: bind("name") })),
+            h("input", { className: "dps-input", type: "text", placeholder: "例如：研发账号", value: values.name, onChange: bind("name") })),
           h(YxField, { label: "组织 ID *" },
-            h("input", { className: "dps-input", type: "text", placeholder: trText("云效组织 ID"), value: values.organizationId, onChange: bind("organizationId") })),
+            h("input", { className: "dps-input", type: "text", placeholder: "云效组织 ID", value: values.organizationId, onChange: bind("organizationId") })),
           h(YxField, { label: editing ? "个人访问令牌（留空不修改）" : "个人访问令牌 *" },
-            h("input", { className: "dps-input", type: "password", placeholder: trText(editing ? "留空表示不修改" : "个人访问令牌"), value: values.token, onChange: bind("token") })),
+            h("input", { className: "dps-input", type: "password", placeholder: (editing ? "留空表示不修改" : "个人访问令牌"), value: values.token, onChange: bind("token") })),
           h(YxField, { label: "备注" },
-            h("textarea", { className: "dps-textarea yx-textarea", placeholder: trText("用途或备注"), value: values.remark, onChange: bind("remark") }))
+            h("textarea", { className: "dps-textarea yx-textarea", placeholder: "用途或备注", value: values.remark, onChange: bind("remark") }))
         );
       }
       // 账号表单页脚（React）：保存期间禁用按钮；失败由调用方回调 reject，此处 toast 并恢复可点。
@@ -7103,11 +6998,11 @@ window.__ModuleLoader__.load({
           loadDefects();
         }
         var specialCount = kindCount("pending") + kindCount("processing") + kindCount("reopened");
-        var statusOptions = [h("option", { key: "", value: "" }, trText("请选择状态"))];
-        statusNames.forEach(function (name) { statusOptions.push(h("option", { key: name, value: name }, trText(name))); });
-        var assigneeOptions = [h("option", { key: "", value: "" }, trText("请选择负责人"))];
+        var statusOptions = [h("option", { key: "", value: "" }, "请选择状态")];
+        statusNames.forEach(function (name) { statusOptions.push(h("option", { key: name, value: name }, name)); });
+        var assigneeOptions = [h("option", { key: "", value: "" }, "请选择负责人")];
         state.defectAssigneeOptions.forEach(function (item) {
-          assigneeOptions.push(h("option", { key: item.id, value: item.id }, trText(item.name)));
+          assigneeOptions.push(h("option", { key: item.id, value: item.id }, item.name));
         });
         return h("section", { className: "yx-section" },
           h("div", { className: "yx-defects-layout" },
@@ -7152,7 +7047,7 @@ window.__ModuleLoader__.load({
                   ),
                   h(YxPager, { pageData: state.defects, onPage: onDefectPage })
                 ),
-                state.defects.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.defects.cachedAt) + " 的缓存。")) : null,
+                state.defects.stale ? h("div", { className: "dps-callout warn" }, "云效暂时不可用，当前为 " + formatDate(state.defects.cachedAt) + " 的缓存。") : null,
                 items.length
                   ? h(YxDefectTable, { items: items })
                   : h(YxEmpty, { title: "暂无缺陷", detail: "可调整筛选条件后重新查询。" }),
@@ -7234,8 +7129,8 @@ window.__ModuleLoader__.load({
         let statuses = state.defectStatuses[item.id] || [];
         if (!statuses.length && item.statusId) statuses = [{ id: item.statusId, name: item.statusName || "当前状态" }];
         const options = statuses.length
-          ? statuses.map(function (status) { return h("option", { key: status.id, value: status.id }, trText(status.name)); })
-          : [h("option", { key: "current", value: item.statusId || "" }, trText(item.statusName || "未知状态"))];
+          ? statuses.map(function (status) { return h("option", { key: status.id, value: status.id }, status.name); })
+          : [h("option", { key: "current", value: item.statusId || "" }, item.statusName || "未知状态")];
         const titleText = (item.serialNumber ? item.serialNumber + " " : "") + (item.subject || "未命名缺陷");
         const priority = String(item.priority || "").trim();
         const severity = String(item.severity || "").trim();
@@ -7248,8 +7143,8 @@ window.__ModuleLoader__.load({
             type: "button", className: "yx-link yx-defect-row-title", title: titleText,
             onClick: function () { openDefect(item); }
           },
-            h("span", { className: "yx-defect-row-serial" }, trText(item.serialNumber || "缺陷")),
-            h("span", { className: "yx-defect-row-subject" }, trText(item.subject || "未命名缺陷"))
+            h("span", { className: "yx-defect-row-serial" }, item.serialNumber || "缺陷"),
+            h("span", { className: "yx-defect-row-subject" }, item.subject || "未命名缺陷")
           ),
           h("div", { className: "yx-defect-row-meta" },
             h(PersonBadge, { name: item.assignedToName }),
@@ -7267,7 +7162,7 @@ window.__ModuleLoader__.load({
             h("span", {
               className: "yx-defect-row-time",
               title: "创建 " + formatDate(item.gmtCreate || item.gmtModified)
-            }, trText(shortDateTime(item.gmtCreate || item.gmtModified))),
+            }, shortDateTime(item.gmtCreate || item.gmtModified)),
             h("div", { className: "yx-actions" },
               canHandle ? h(YxButton, { key: "draft", text: "草稿", cls: "dps-btn-sm ai", onClick: function () { runHandleDefect(item, "draft"); } }) : null,
               canHandle ? h(YxButton, { key: "handle", text: "处理", cls: "dps-btn-sm ai", onClick: function () { runHandleDefect(item, "immediate"); } }) : null,
@@ -7613,7 +7508,7 @@ window.__ModuleLoader__.load({
           const statusId = event.target.value;
           if (!statusId || statusId === item.statusId) return;
           const chosen = statusOptions.find(function (option) { return option.value === statusId; });
-          setStatusTone(chosen ? trText(chosen.label) : "");
+          setStatusTone(chosen ? chosen.label : "");
           setStatusBusy(true);
           yxRpc("defect.status.update", rpcArgs({ defectId: item.id, statusId: statusId })).then(function (updated) {
             setDetailState(function (prev) { return Object.assign({}, prev, { defect: updated }); });
@@ -7683,22 +7578,22 @@ window.__ModuleLoader__.load({
         const commentCount = detailState.comments && detailState.comments.length || 0;
         return h(React.Fragment, null,
           h("div", { className: "yx-detail-title" },
-            h("span", { className: "dps-badge" }, trText(item.serialNumber || "缺陷")),
-            h("h2", null, trText(item.subject || "未命名缺陷"))
+            h("span", { className: "dps-badge" }, item.serialNumber || "缺陷"),
+            h("h2", null, item.subject || "未命名缺陷")
           ),
           h("div", { className: "yx-status-row" },
             h(YxField, { label: "状态" },
               h("select", {
                 className: "dps-select" + (statusKind ? " yx-status-" + statusKind : ""),
                 value: statusValue, disabled: statusBusy || !statuses.length, onChange: changeStatus
-              }, statusOptions.map(function (option, index) { return h("option", { key: index, value: option.value }, trText(option.label)); }))
+              }, statusOptions.map(function (option, index) { return h("option", { key: index, value: option.value }, option.label); }))
             ),
             h(YxField, { label: "负责人" },
               h("select", {
-                className: "dps-select", "aria-label": trText("修改 " + (item.serialNumber || "缺陷") + " 负责人"),
+                className: "dps-select", "aria-label": "修改 " + (item.serialNumber || "缺陷") + " 负责人",
                 value: item.assignedToId || "", disabled: assigneeBusy,
                 onPointerDown: loadDetailMembers, onFocus: loadDetailMembers, onChange: changeAssignee
-              }, assigneeOptions.map(function (option, index) { return h("option", { key: index, value: option.value }, trText(option.label)); }))
+              }, assigneeOptions.map(function (option, index) { return h("option", { key: index, value: option.value }, option.label); }))
             ),
             h("div", { className: "yx-actions yx-status-row-actions" },
               h(YxButton, { text: "草稿", cls: "ai" + (allowed ? "" : " dps-hidden"), onClick: function () { dialog.close(); runHandleDefect(item, "draft"); } }),
@@ -7706,13 +7601,13 @@ window.__ModuleLoader__.load({
             )
           ),
           h("div", { className: "yx-meta" }, metaPairs.map(function (pair, index) {
-            return h("div", { key: index }, h("small", null, trText(pair[0])), h("span", null, trText(pair[1] || "-")));
+            return h("div", { key: index }, h("small", null, pair[0]), h("span", null, pair[1] || "-"));
           })),
-          detailState.warning ? h("div", { className: "dps-callout" }, trText(detailState.warning)) : null,
-          h("h3", null, trText("描述")),
+          detailState.warning ? h("div", { className: "dps-callout" }, detailState.warning) : null,
+          h("h3", null, "描述"),
           h(YxRich, { content: detailState.description || "", format: detailState.descriptionFormat || "RICHTEXT", attachments: attachments, defectId: item.id }),
           attachments.length ? h(React.Fragment, null,
-            h("h3", null, trText("附件")),
+            h("h3", null, "附件"),
             imageFiles.length ? h("div", { className: "yx-attachment-strip" }, imageFiles.map(function (file, index) {
               return h(YxAttachmentThumb, { key: (file.fileId || file.fileName || "img") + ":" + index, defect: item, file: file });
             })) : null,
@@ -7720,10 +7615,10 @@ window.__ModuleLoader__.load({
               return h(YxAttachmentRow, { key: (file.fileId || file.fileName || "file") + ":" + index, defect: item, file: file });
             })) : null
           ) : null,
-          h("h3", null, trText("评论（" + commentCount + "）")),
+          h("h3", null, "评论（" + commentCount + "）"),
           h("div", { className: "yx-comment-compose" },
             h("textarea", {
-              className: "dps-textarea yx-textarea", placeholder: trText("输入评论内容，Ctrl/Command + Enter 快速提交"), maxLength: 10000,
+              className: "dps-textarea yx-textarea", placeholder: "输入评论内容，Ctrl/Command + Enter 快速提交", maxLength: 10000,
               disabled: publishBusy, value: commentText,
               onChange: function (event) { setCommentText(event.target.value); },
               onKeyDown: function (event) {
@@ -7731,15 +7626,15 @@ window.__ModuleLoader__.load({
               }
             }),
             h("div", { className: "yx-comment-compose-actions" },
-              h("span", null, trText("将以当前云效账号身份发布 · 最多 10000 字")),
+              h("span", null, "将以当前云效账号身份发布 · 最多 10000 字"),
               h(YxButton, { text: publishBusy ? "发布中…" : "发布评论", cls: "primary", disabled: publishBusy, onClick: submitComment })
             )
           ),
           commentCount ? h("div", { className: "yx-comments" }, detailState.comments.map(function (comment, index) {
             return h("div", { key: index, className: "yx-comment" },
               h("div", { className: "yx-comment-head" },
-                h("strong", null, trText(comment.userName || "匿名")),
-                h("span", null, trText(formatDate(comment.gmtCreate)))
+                h("strong", null, comment.userName || "匿名"),
+                h("span", null, formatDate(comment.gmtCreate))
               ),
               h(YxRich, { content: comment.content || "", format: comment.contentFormat || "RICHTEXT", attachments: attachments, defectId: item.id })
             );
@@ -7768,7 +7663,7 @@ window.__ModuleLoader__.load({
               }).catch(function () {});
             }
           }),
-          h("span", { className: "yx-attachment-thumb-name", title: name + (size ? "（" + size + "）" : "") }, trText(name))
+          h("span", { className: "yx-attachment-thumb-name", title: name + (size ? "（" + size + "）" : "") }, name)
         );
       }
 
@@ -7778,8 +7673,8 @@ window.__ModuleLoader__.load({
         const size = formatBytes(file.size);
         const name = file.fileName || "附件";
         return h("div", { className: "yx-attachment" },
-          h("span", { className: "yx-attachment-name", title: name + (size ? "（" + size + "）" : "") }, trText(name)),
-          size ? h("span", { className: "yx-attachment-size" }, trText(size)) : null,
+          h("span", { className: "yx-attachment-name", title: name + (size ? "（" + size + "）" : "") }, name),
+          size ? h("span", { className: "yx-attachment-size" }, size) : null,
           fileImageMediaType(file) ? h(YxButton, { text: "预览", cls: "yx-btn-sm", onClick: function () { previewDefectAttachment(defect, file); } }) : null,
           h(YxButton, { text: "打开", cls: "yx-btn-sm", onClick: function () { openAttachment(defect, file, "open"); } }),
           h(YxButton, { text: "下载", cls: "yx-btn-sm", onClick: function () { openAttachment(defect, file, "download"); } })
@@ -7839,15 +7734,15 @@ window.__ModuleLoader__.load({
           }
         },
           h("div", { className: "yx-record-head" },
-            h("span", { className: "dps-badge" }, trText("#" + item.id)),
-            h("span", { className: "dps-badge" + (kind ? " " + kind : "") }, trText(item.status || "暂无运行"))
+            h("span", { className: "dps-badge" }, "#" + item.id),
+            h("span", { className: "dps-badge" + (kind ? " " + kind : "") }, item.status || "暂无运行")
           ),
           h("button", {
             type: "button", className: "yx-link yx-record-title", title: item.name || "未命名流水线",
             onClick: function () { openPipeline(item); }
-          }, trText(item.name || "未命名流水线")),
+          }, item.name || "未命名流水线"),
           h("div", { className: "yx-record-foot" },
-            h("span", { className: "dps-muted", title: "更新 " + formatDate(item.updateTime) }, trText("更新 " + shortDateTime(item.updateTime))),
+            h("span", { className: "dps-muted", title: "更新 " + formatDate(item.updateTime) }, "更新 " + shortDateTime(item.updateTime)),
             h("div", { className: "yx-actions" },
               h(YxButton, { text: "详情", onClick: function () { openPipeline(item); } }),
               h(YxButton, { text: "运行", cls: "primary", onClick: function () { openRunPipeline(item); } })
@@ -7913,7 +7808,7 @@ window.__ModuleLoader__.load({
               filters,
               h(YxPager, { pageData: state.pipelines, onPage: onPage })
             ),
-            state.pipelines.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.pipelines.cachedAt) + " 的缓存。")) : null,
+            state.pipelines.stale ? h("div", { className: "dps-callout warn" }, "云效暂时不可用，当前为 " + formatDate(state.pipelines.cachedAt) + " 的缓存。") : null,
             !items.length
               ? h(YxEmpty, { title: "暂无流水线", detail: "当前账号在该组织中可能没有流水线权限。" })
               : h(YxPipelineGrid, { items: items }),
@@ -7965,34 +7860,34 @@ window.__ModuleLoader__.load({
         return h(React.Fragment, null,
           h("div", { className: "yx-title" },
             h("div", null,
-              h("h2", null, trText(p.name)),
-              h("p", null, trText("ID " + p.id + (detail.envName ? " · " + detail.envName : "")))
+              h("h2", null, p.name),
+              h("p", null, "ID " + p.id + (detail.envName ? " · " + detail.envName : ""))
             ),
             h(YxButton, { text: "运行流水线", cls: "primary", onClick: function () { openRunPipeline(p); } })
           ),
           detail.sources && detail.sources.length ? h(React.Fragment, null,
-            h("h3", null, trText("代码源")),
+            h("h3", null, "代码源"),
             h("div", { className: "yx-meta" }, detail.sources.map(function (source, index) {
               return h("div", { key: index },
-                h("small", null, trText(source.type || "代码源")),
-                h("strong", null, trText(source.name)),
-                h("div", { className: "dps-muted" }, trText(source.defaultBranch || source.repo || "-"))
+                h("small", null, source.type || "代码源"),
+                h("strong", null, source.name),
+                h("div", { className: "dps-muted" }, source.defaultBranch || source.repo || "-")
               );
             }))
           ) : null,
-          h("h3", null, trText("最近运行")),
+          h("h3", null, "最近运行"),
           items.length ? h("div", { className: "yx-record-list" }, items.map(function (run, index) {
             return h("article", { key: index, className: "yx-record" },
               h("div", { className: "yx-record-head" },
-                h("strong", null, trText("运行 #" + run.pipelineRunId)),
-                h("span", { className: "dps-badge " + statusClass(run.status) }, trText(run.status || "-"))
+                h("strong", null, "运行 #" + run.pipelineRunId),
+                h("span", { className: "dps-badge " + statusClass(run.status) }, run.status || "-")
               ),
               h("div", { className: "yx-record-meta" },
-                h("span", null, trText("开始 " + formatDate(run.startTime))),
-                h("span", null, trText("结束 " + formatDate(run.endTime)))
+                h("span", null, "开始 " + formatDate(run.startTime)),
+                h("span", null, "结束 " + formatDate(run.endTime))
               ),
               h("div", { className: "yx-record-foot" },
-                h("span", { className: "dps-muted" }, trText(triggerLabel(run.triggerMode))),
+                h("span", { className: "dps-muted" }, triggerLabel(run.triggerMode)),
                 h(YxButton, { text: "查看运行", onClick: function () { openPipelineRun(p, run); } })
               )
             );
@@ -8059,14 +7954,14 @@ window.__ModuleLoader__.load({
             fields.push(h(YxField, { key: "src-" + index, label: source.name + " · 运行分支（可多选）" },
               h("select", {
                 className: "dps-select", multiple: true, size: Math.min(5, Math.max(3, entry.options.length)),
-                "aria-label": trText(source.name + "运行分支"), value: entry.selected,
+                "aria-label": source.name + "运行分支", value: entry.selected,
                 onChange: function (event) { patchEntry(index, { selected: Array.from(event.target.selectedOptions).map(function (o) { return o.value; }) }); }
               }, entry.options.map(function (branch) { return h("option", { key: branch, value: branch }, branch); }))
             ));
             fields.push(h("div", { key: "custom-" + index, className: "yx-status-row" },
               h(YxField, { label: "手动添加分支" },
                 h("input", {
-                  className: "dps-input", type: "text", placeholder: trText("列表里没有？手动输入分支名称"), list: entry.listId,
+                  className: "dps-input", type: "text", placeholder: "列表里没有？手动输入分支名称", list: entry.listId,
                   value: entry.custom, onChange: function (event) { patchEntry(index, { custom: event.target.value }); }
                 })
               ),
@@ -8075,29 +7970,29 @@ window.__ModuleLoader__.load({
           } else {
             fields.push(h(YxField, { key: "src-" + index, label: source.name + (source.isBranchMode ? " · 运行分支（手动输入）" : " · 运行分支") },
               h("input", {
-                className: "dps-input", type: "text", placeholder: trText("留空使用流水线默认分支"), list: entry.listId,
-                "aria-label": trText(source.name + "运行分支"),
+                className: "dps-input", type: "text", placeholder: "留空使用流水线默认分支", list: entry.listId,
+                "aria-label": source.name + "运行分支",
                 value: entry.text, onChange: function (event) { patchEntry(index, { text: event.target.value }); }
               })
             ));
           }
-          if (source.warning) fields.push(h("div", { key: "warn-" + index, className: "dps-callout" }, trText(source.warning)));
+          if (source.warning) fields.push(h("div", { key: "warn-" + index, className: "dps-callout" }, source.warning));
         });
         return h(React.Fragment, null,
           error
-            ? h("div", { className: "dps-callout" }, trText("代码源与分支读取失败：" + error + "。可直接用流水线默认配置运行，或在下方手动填写分支。"))
-            : (entries === null ? h("div", { className: "dps-callout" }, trText("正在读取代码源与分支…")) : null),
+            ? h("div", { className: "dps-callout" }, "代码源与分支读取失败：" + error + "。可直接用流水线默认配置运行，或在下方手动填写分支。")
+            : (entries === null ? h("div", { className: "dps-callout" }, "正在读取代码源与分支…") : null),
           h("div", { className: "dps-form" },
             fields,
             entries && entries.length === 0 ? h(YxEmpty, { title: "没有可配置的代码源", detail: "将使用流水线默认配置运行。" }) : null,
             error ? h(YxField, { label: "运行分支（手动输入，可选）" },
               h("input", {
-                className: "dps-input", type: "text", placeholder: trText("留空使用流水线默认分支"),
+                className: "dps-input", type: "text", placeholder: "留空使用流水线默认分支",
                 value: manualBranch, onChange: function (event) { const value = event.target.value; setManualBranch(value); model.manualBranch = value; }
               })) : null,
             h(YxField, { label: "运行备注" },
               h("textarea", {
-                className: "dps-textarea yx-textarea", placeholder: trText("可选，填写本次运行备注"),
+                className: "dps-textarea yx-textarea", placeholder: "可选，填写本次运行备注",
                 value: comment, onChange: function (event) { const value = event.target.value; setComment(value); model.comment = value; }
               }))
           )
@@ -8172,31 +8067,31 @@ window.__ModuleLoader__.load({
         const stages = flattenStages(detail.stages || []);
         return h(React.Fragment, null,
           h("div", { className: "yx-detail-title" },
-            h("span", { className: "dps-badge " + statusClass(detail.status) }, trText(detail.status || "未知")),
-            h("h2", null, trText(pipelineName + " · #" + detail.pipelineRunId))
+            h("span", { className: "dps-badge " + statusClass(detail.status) }, detail.status || "未知"),
+            h("h2", null, pipelineName + " · #" + detail.pipelineRunId)
           ),
           h("div", { className: "yx-meta" },
             [["开始", formatDate(detail.startTime)], ["结束", formatDate(detail.endTime)], ["触发方式", triggerLabel(detail.triggerMode)]].map(function (pair, index) {
               return h("div", { key: index },
-                h("small", null, trText(pair[0])),
-                h("span", null, trText(pair[1]))
+                h("small", null, pair[0]),
+                h("span", null, pair[1])
               );
             })
           ),
-          h("h3", null, trText("阶段与任务")),
+          h("h3", null, "阶段与任务"),
           stages.length ? stages.map(function (stage, index) {
             return h("div", { key: index, className: "yx-stage" },
               h("span", { className: "yx-dot " + String(stage.status || "").toUpperCase() },
-                trText((stage.level ? "  ".repeat(stage.level) : "") + (stage.name || "未命名任务"))),
+                (stage.level ? "  ".repeat(stage.level) : "") + (stage.name || "未命名任务")),
               h("div", { className: "yx-actions" },
-                h("span", { className: "dps-badge " + statusClass(stage.status) }, trText(stage.status || "-")),
+                h("span", { className: "dps-badge " + statusClass(stage.status) }, stage.status || "-"),
                 stage.jobId ? h(YxButton, { text: "日志", onClick: function () { openJobLog(pipelineId, detail.pipelineRunId, stage.jobId, stage.name); } }) : null
               )
             );
           }) : h(YxEmpty, { title: "未返回阶段信息", detail: "" }),
           detail.globalParams && detail.globalParams.length ? h(React.Fragment, null,
-            h("h3", null, trText("运行参数")),
-            h("pre", { className: "yx-log" }, trText(JSON.stringify(detail.globalParams, null, 2)))
+            h("h3", null, "运行参数"),
+            h("pre", { className: "yx-log" }, JSON.stringify(detail.globalParams, null, 2))
           ) : null
         );
       }
@@ -8219,7 +8114,7 @@ window.__ModuleLoader__.load({
           });
           return function () { alive = false; };
         }, [pipelineId, runId, jobId]);
-        return h("pre", { className: "yx-log" }, state ? state.text : trText("正在读取…"));
+        return h("pre", { className: "yx-log" }, state ? state.text : "正在读取…");
       }
       function openJobLog(pipelineId, runId, jobId, title) {
         const dialog = yxModal((title || "任务") + " · 日志", true);
@@ -8278,20 +8173,20 @@ window.__ModuleLoader__.load({
           onClick: function (event) { if (event.target.closest("button")) return; openFlow(); }
         },
           h("div", { className: "yx-record-head" },
-            h("span", { className: "dps-badge" + (flow.on ? " ok" : "") }, trText(flow.on ? "已启用" : "未启用")),
-            h("span", { className: "dps-badge" + (runKind ? " " + runKind : "") }, trText(lastRun ? lastRun.status : "未运行过"))
+            h("span", { className: "dps-badge" + (flow.on ? " ok" : "") }, flow.on ? "已启用" : "未启用"),
+            h("span", { className: "dps-badge" + (runKind ? " " + runKind : "") }, lastRun ? lastRun.status : "未运行过")
           ),
           h("button", {
             type: "button", className: "yx-link yx-record-title", title: flow.name || "未命名编排", onClick: openFlow
-          }, trText(flow.name || "未命名编排")),
+          }, flow.name || "未命名编排"),
           h("div", { className: "yx-record-meta" },
-            h("span", null, trText((flow.nodes || []).length + " 个节点")),
-            flow.trg ? h("span", null, trText("触发：" + flow.trg)) : null,
-            flow.autoRun ? h("span", null, trText("缺陷自动触发")) : null
+            h("span", null, (flow.nodes || []).length + " 个节点"),
+            flow.trg ? h("span", null, "触发：" + flow.trg) : null,
+            flow.autoRun ? h("span", null, "缺陷自动触发") : null
           ),
           h("div", { className: "yx-record-foot" },
             h("span", { className: "dps-muted", title: lastRun ? formatDate(lastRun.startedAt) : undefined },
-              trText(lastRun ? "最近运行 " + shortDateTime(lastRun.startedAt) : "尚未运行")),
+              lastRun ? "最近运行 " + shortDateTime(lastRun.startedAt) : "尚未运行"),
             h("div", { className: "yx-actions" },
               h(YxButton, { text: "打开", onClick: openFlow })
             )
@@ -8351,8 +8246,8 @@ window.__ModuleLoader__.load({
           pending.length ? h("div", { className: "dps-card" },
             h("div", { className: "dps-card-head" },
               h("div", { className: "dps-card-title" },
-                h("h3", null, trText("待处理缺陷")),
-                h("small", null, trText("来自缺陷通知的最新检查 · 共 " + pending.length + " 条"))
+                h("h3", null, "待处理缺陷"),
+                h("small", null, "来自缺陷通知的最新检查 · 共 " + pending.length + " 条")
               ),
               h(YxButton, { text: "查看全部", onClick: function () { setTab("defects"); } })
             ),
@@ -8361,10 +8256,10 @@ window.__ModuleLoader__.load({
           h("div", { className: "dps-card" },
             h("div", { className: "dps-card-head" },
               h("div", { className: "dps-card-title" },
-                h("h3", null, trText("流程编排")),
-                h("small", null, trText(state.flows.items.length
+                h("h3", null, "流程编排"),
+                h("small", null, state.flows.items.length
                   ? "旧版画布 " + state.flows.items.length + " 条（只读） · 规则 " + policiesEnabled + " 条已启用"
-                  : "在编排页配置处理规则"))
+                  : "在编排页配置处理规则")
               ),
               h(YxButton, { text: "管理规则", cls: "primary", onClick: function () { setTab("flows"); } })
             ),
@@ -8419,18 +8314,18 @@ window.__ModuleLoader__.load({
           }
         },
           h("div", { className: "yx-record-head" },
-            h("span", { className: "dps-badge" }, trText(repo.defaultBranch || "默认分支 -"))
+            h("span", { className: "dps-badge" }, repo.defaultBranch || "默认分支 -")
           ),
           h("button", {
             type: "button", className: "yx-link yx-record-title", title: repo.name || repo.path,
             onClick: function () { openRepoDetail(repo); }
-          }, trText(repo.name || repo.path)),
+          }, repo.name || repo.path),
           h("div", { className: "yx-record-meta" },
             h("span", null, repo.path || repo.id),
-            repo.description ? h("span", null, trText(repo.description)) : null
+            repo.description ? h("span", null, repo.description) : null
           ),
           h("div", { className: "yx-record-foot" },
-            h("span", { className: "dps-muted", title: "活跃 " + formatDate(repo.lastActivityAt) }, trText("活跃 " + shortDateTime(repo.lastActivityAt))),
+            h("span", { className: "dps-muted", title: "活跃 " + formatDate(repo.lastActivityAt) }, "活跃 " + shortDateTime(repo.lastActivityAt)),
             h("div", { className: "yx-actions" },
               h(YxButton, { text: "打开", onClick: function () { openRepoDetail(repo); } })
             )
@@ -8491,7 +8386,7 @@ window.__ModuleLoader__.load({
             filters,
             h(YxPager, { pageData: state.code, onPage: onRepoPage })
           ),
-          state.code.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.code.cachedAt) + " 的缓存。")) : null,
+          state.code.stale ? h("div", { className: "dps-callout warn" }, "云效暂时不可用，当前为 " + formatDate(state.code.cachedAt) + " 的缓存。") : null,
           !items.length
             ? h(YxEmpty, { title: "暂无代码库", detail: "当前令牌可见的组织内 Codeup 仓库会显示在这里。" })
             : h(YxRepoGrid, { items: items }),
@@ -8526,7 +8421,7 @@ window.__ModuleLoader__.load({
               key: item[0], type: "button", "data-tab": item[0],
               className: "dps-st-tab" + (tab === item[0] ? " active" : ""),
               onClick: function () { setTab(item[0]); }
-            }, trText(item[1]));
+            }, item[1]);
           })),
           h("div", null, tab === "branches"
             ? h(YxRepoBranches, { key: "branches", repo: repo })
@@ -8549,12 +8444,12 @@ window.__ModuleLoader__.load({
         if (!result) return h(YxEmpty, { title: "正在读取分支", detail: "" });
         const branches = (result.items || []).slice(0, 100);
         return h(React.Fragment, null,
-          result.warning ? h("div", { className: "dps-callout" }, trText(result.warning)) : null,
+          result.warning ? h("div", { className: "dps-callout" }, result.warning) : null,
           branches.length ? h("div", { className: "yx-record-list" }, branches.map(function (name, index) {
             return h("article", { key: index, className: "yx-record" },
               h("div", { className: "yx-record-head" },
-                h("strong", null, trText(name)),
-                name === repo.defaultBranch ? h("span", { className: "dps-badge ok" }, trText("默认")) : null
+                h("strong", null, name),
+                name === repo.defaultBranch ? h("span", { className: "dps-badge ok" }, "默认") : null
               )
             );
           })) : h(YxEmpty, { title: "暂无分支", detail: "" })
@@ -8563,6 +8458,12 @@ window.__ModuleLoader__.load({
       function YxRepoMrs({ repo, dialog }) {
         const [result, setResult] = React.useState(null);
         const [error, setError] = React.useState("");
+        const [merging, setMerging] = React.useState(false);
+        const aliveRef = React.useRef(true);
+        React.useEffect(function () {
+          aliveRef.current = true;
+          return function () { aliveRef.current = false; };
+        }, []);
         React.useEffect(function () {
           let alive = true;
           yxRpc("code.mrs.list", rpcArgs({ repositoryId: repo.path || repo.id, state: "opened" })).then(function (value) {
@@ -8576,32 +8477,32 @@ window.__ModuleLoader__.load({
         if (!result) return h(YxEmpty, { title: "正在读取合并请求", detail: "" });
         const items = result.items || [];
         return h(React.Fragment, null,
-          result.stale ? h("div", { className: "dps-callout warn" }, trText("合并请求读取失败，展示 " + formatDate(result.cachedAt) + " 的缓存。")) : null,
+          result.stale ? h("div", { className: "dps-callout warn" }, "合并请求读取失败，展示 " + formatDate(result.cachedAt) + " 的缓存。") : null,
           items.length ? h("div", { className: "yx-record-list" }, items.map(function (mr, index) {
             return h("article", { key: index, className: "yx-record" },
               h("div", { className: "yx-record-head" },
-                h("strong", null, trText("!" + mr.id + " " + mr.title)),
-                h("span", { className: "dps-badge" + (mr.state === "opened" ? " run" : "") }, trText(mr.state || "-"))
+                h("strong", null, "!" + mr.id + " " + mr.title),
+                h("span", { className: "dps-badge" + (mr.state === "opened" ? " run" : "") }, mr.state || "-")
               ),
               h("div", { className: "yx-record-meta" },
-                h("span", null, trText((mr.sourceBranch || "?") + " → " + (mr.targetBranch || "?"))),
-                mr.authorName ? h("span", null, trText(mr.authorName)) : null
+                h("span", null, (mr.sourceBranch || "?") + " → " + (mr.targetBranch || "?")),
+                mr.authorName ? h("span", null, mr.authorName) : null
               ),
               h("div", { className: "yx-record-foot" },
-                h("span", { className: "dps-muted" }, trText(formatDate(mr.createdAt || mr.updatedAt))),
+                h("span", { className: "dps-muted" }, formatDate(mr.createdAt || mr.updatedAt)),
                 h("div", { className: "yx-actions" },
-                  h(YxButton, { text: "在云效中打开", cls: "yx-btn-sm", onClick: function () { yxToast("请在云效代码库页面处理该合并请求"); } }),
+                  h(YxButton, { text: "在云效中打开", cls: "yx-btn-sm", disabled: merging, onClick: function () { yxToast("请在云效代码库页面处理该合并请求"); } }),
                   mr.state === "opened" ? h(YxButton, {
-                    text: "合入 " + (mr.targetBranch || ""), cls: "yx-btn-sm primary",
+                    text: "合入 " + (mr.targetBranch || ""), cls: "yx-btn-sm primary" + (merging ? " dps-loading" : ""), disabled: merging,
                     onClick: function () {
                       yxConfirm("确认将 \"" + mr.title + "\" 合入 " + (mr.targetBranch || "目标分支") + "？", function () {
-                        setBusy(dialog.body, true);
+                        setMerging(true);
                         return yxRpc("code.mr.merge", rpcArgs({ repositoryId: repo.path || repo.id, mergeRequestId: mr.id })).then(function () {
                           yxToast("合并请求 !" + mr.id + " 已合入");
                           dialog.close();
                         }).catch(function (mergeError) {
                           throw new Error(mergeError.message + "。可到云效页面手动合入。");
-                        }).finally(function () { setBusy(dialog.body, false); });
+                        }).finally(function () { if (aliveRef.current) setMerging(false); });
                       }, { title: "合入合并请求", danger: true, okLabel: "合入" });
                     }
                   }) : null
@@ -8655,13 +8556,13 @@ window.__ModuleLoader__.load({
         var rate = total ? Math.round((passed / total) * 100) : null;
         return h("article", { className: "yx-record yx-tile-card tone-" + kind },
           h("div", { className: "yx-record-head" },
-            h("span", { className: "dps-badge" }, trText(plan.id ? "#" + plan.id : "测试计划")),
-            h("span", { className: "dps-badge " + kind }, trText(plan.status || "-"))
+            h("span", { className: "dps-badge" }, plan.id ? "#" + plan.id : "测试计划"),
+            h("span", { className: "dps-badge " + kind }, plan.status || "-")
           ),
-          h("div", { className: "yx-record-title", title: plan.name || "未命名测试计划" }, trText(plan.name || "未命名测试计划")),
+          h("div", { className: "yx-record-title", title: plan.name || "未命名测试计划" }, plan.name || "未命名测试计划"),
           h("div", { className: "yx-record-meta" },
-            h("span", null, trText(total ? passed + "/" + total + " 用例通过" : "用例数未知")),
-            plan.caseFailed ? h("span", null, trText("失败 " + plan.caseFailed)) : null,
+            h("span", null, total ? passed + "/" + total + " 用例通过" : "用例数未知"),
+            plan.caseFailed ? h("span", null, "失败 " + plan.caseFailed) : null,
             plan.ownerName ? h("span", null, plan.ownerName) : null
           ),
           h("div", { className: "yx-record-foot" },
@@ -8673,7 +8574,7 @@ window.__ModuleLoader__.load({
                 }
               })
             ),
-            h("span", { className: "dps-muted" }, trText(rate === null ? "通过率 -" : "通过率 " + rate + "% · 卡点 90%"))
+            h("span", { className: "dps-muted" }, rate === null ? "通过率 -" : "通过率 " + rate + "% · 卡点 90%")
           )
         );
       }
@@ -8703,7 +8604,7 @@ window.__ModuleLoader__.load({
             h("div", null),
             h(YxPager, { pageData: state.tests, onPage: onPlanPage })
           ),
-          state.tests.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.tests.cachedAt) + " 的缓存。")) : null,
+          state.tests.stale ? h("div", { className: "dps-callout warn" }, "云效暂时不可用，当前为 " + formatDate(state.tests.cachedAt) + " 的缓存。") : null,
           !items.length ? h(YxEmpty, { title: "暂无测试计划", detail: "" }) : h(YxPlanGrid, { items: items }),
           h(YxPager, { pageData: state.tests, onPage: onPlanPage })
         );
@@ -8760,14 +8661,14 @@ window.__ModuleLoader__.load({
         var tone = kind === "lang" ? " tone-ok" : kind === "image" ? " tone-run" : "";
         return h("article", { className: "yx-record yx-tile-card" + tone },
           h("div", { className: "yx-record-head" },
-            h("span", { className: "dps-badge" }, trText(repo.type || "制品库"))
+            h("span", { className: "dps-badge" }, repo.type || "制品库")
           ),
-          h("div", { className: "yx-record-title", title: repo.name || "未命名制品库" }, trText(repo.name || "未命名制品库")),
+          h("div", { className: "yx-record-title", title: repo.name || "未命名制品库" }, repo.name || "未命名制品库"),
           h("div", { className: "yx-record-meta" },
-            repo.description ? h("span", null, trText(repo.description)) : null
+            repo.description ? h("span", null, repo.description) : null
           ),
           h("div", { className: "yx-record-foot" },
-            h("span", { className: "dps-muted" }, trText(repo.createdAt ? "创建于 " + formatDate(repo.createdAt) : ""))
+            h("span", { className: "dps-muted" }, repo.createdAt ? "创建于 " + formatDate(repo.createdAt) : "")
           )
         );
       }
@@ -8797,7 +8698,7 @@ window.__ModuleLoader__.load({
             h("div", null),
             h(YxPager, { pageData: state.packages, onPage: onPackagePage })
           ),
-          state.packages.stale ? h("div", { className: "dps-callout warn" }, trText("云效暂时不可用，当前为 " + formatDate(state.packages.cachedAt) + " 的缓存。")) : null,
+          state.packages.stale ? h("div", { className: "dps-callout warn" }, "云效暂时不可用，当前为 " + formatDate(state.packages.cachedAt) + " 的缓存。") : null,
           !items.length ? h(YxEmpty, { title: "暂无制品仓库", detail: "" }) : h(YxPackageGrid, { items: items }),
           h(YxPager, { pageData: state.packages, onPage: onPackagePage })
         );
@@ -9014,7 +8915,7 @@ window.__ModuleLoader__.load({
                 key: item[0], type: "button",
                 className: item[0] === sub ? "active" : undefined,
                 onClick: function () { setFlowsSub(item[0]); }
-              }, h("span", null, trText(item[1])));
+              }, h("span", null, item[1]));
             })
           ),
           sub === "rules" ? h(YxPoliciesPage) : null,
@@ -9046,25 +8947,25 @@ window.__ModuleLoader__.load({
           className: "yx-record yx-record-clickable yx-tile-card" + (policy.enabled ? " tone-ok" : "")
         },
           h("div", { className: "yx-record-head" },
-            h("span", { className: "dps-badge " + (mode.tone || "") }, trText(mode.label)),
-            h("span", { className: "dps-badge" }, trText(policy.enabled ? "已启用" : "已停用"))
+            h("span", { className: "dps-badge " + (mode.tone || "") }, mode.label),
+            h("span", { className: "dps-badge" }, policy.enabled ? "已启用" : "已停用")
           ),
           h("button", {
             type: "button", className: "yx-link yx-record-title", title: policy.name,
             onClick: function () { openPolicyDrawer(policy, null); }
-          }, trText(policy.name)),
+          }, policy.name),
           h("div", { className: "yx-record-meta" },
-            h("span", null, trText(policyScopeLabel(policy) + " · 每 " + policy.trigger.pollMinutes + " 分钟" + policyAssigneeLabel(policy))),
-            matchText ? h("span", null, trText(matchText)) : null,
-            instructions ? h("span", null, trText(instructions.slice(0, 60) + (instructions.length > 60 ? "…" : ""))) : null
+            h("span", null, policyScopeLabel(policy) + " · 每 " + policy.trigger.pollMinutes + " 分钟" + policyAssigneeLabel(policy)),
+            matchText ? h("span", null, matchText) : null,
+            instructions ? h("span", null, instructions.slice(0, 60) + (instructions.length > 60 ? "…" : "")) : null
           ),
           h("div", { className: "yx-record-foot" },
-            h("span", { className: "dps-muted" }, trText(lastRun
+            h("span", { className: "dps-muted" }, lastRun
               ? "最近 " + lastRunLabel + " · " + shortDateTime(lastRun.startedAt) + " · " + (lastRun.serial || "")
-              : "暂无运行")),
+              : "暂无运行"),
             h("div", { className: "yx-actions" },
               h("label", { className: "yx-notify-toggle" },
-                h("span", null, trText("启用")),
+                h("span", null, "启用"),
                 h("input", {
                   type: "checkbox", defaultChecked: Boolean(policy.enabled), "aria-label": "启用规则",
                   onChange: function (event) {
@@ -9138,7 +9039,7 @@ window.__ModuleLoader__.load({
       // 规则编辑抽屉的字段组件（React）：文本/数字/多值文本在失焦时提交并按原规则 trim/夹取/切分；选择框、勾选、radio 受控即时提交。
       function YxPolicyGroup({ title, children }) {
         return h("div", { className: "yx-policy-group" },
-          h("h4", { className: "yx-policy-group-title" }, trText(title)),
+          h("h4", { className: "yx-policy-group-title" }, title),
           children
         );
       }
@@ -9176,7 +9077,7 @@ window.__ModuleLoader__.load({
       }
       function YxPolicyCheck({ label, checked, onChange }) {
         return h("label", { className: "yx-notify-toggle" },
-          h("span", null, trText(label)),
+          h("span", null, label),
           h("input", {
             className: "dps-input", type: "checkbox", checked: Boolean(checked),
             onChange: function (event) { onChange(event.target.checked); }
@@ -9206,7 +9107,7 @@ window.__ModuleLoader__.load({
             className: "dps-select", value: current,
             onChange: function (event) { onChange(event.target.value); }
           }, list.map(function (option, index) {
-            return h("option", { key: index, value: option.value }, trText(option.label));
+            return h("option", { key: index, value: option.value }, option.label);
           }))
         );
       }
@@ -9251,7 +9152,7 @@ window.__ModuleLoader__.load({
           refresh();
         };
         return h(React.Fragment, null,
-          h("div", { className: "dps-callout" }, trText("匹配顺序 = 规则列表顺序，首个命中的规则生效；保存时宿主会校验 MR 仓库 ID 与回写状态名。")),
+          h("div", { className: "dps-callout" }, "匹配顺序 = 规则列表顺序，首个命中的规则生效；保存时宿主会校验 MR 仓库 ID 与回写状态名。"),
           h("div", { className: "yx-policy-form" },
             h(YxPolicyText, { label: "规则名称", value: base.name, placeholder: "规则名称", onCommit: function (value) { base.name = value; } }),
             h(YxPolicyGroup, { title: "触发范围" },
@@ -9261,7 +9162,7 @@ window.__ModuleLoader__.load({
                 h(YxPolicyText, { label: "项目 ID（留空取该账号当前项目）", value: base.scope.projectId, onCommit: function (value) { base.scope.projectId = value; } })
               ),
               h("div", { className: "dps-field" },
-                h("label", null, trText("触发状态")),
+                h("label", null, "触发状态"),
                 h("div", { className: "yx-actions" },
                   h(YxPolicyCheck, { label: "待确认", checked: (base.trigger.statusKinds || []).indexOf("pending") >= 0, onChange: function (checked) { toggleKind("pending", checked); } }),
                   h(YxPolicyCheck, { label: "再次打开", checked: (base.trigger.statusKinds || []).indexOf("reopened") >= 0, onChange: function (checked) { toggleKind("reopened", checked); } })
@@ -9283,11 +9184,11 @@ window.__ModuleLoader__.load({
             ),
             h(YxPolicyGroup, { title: "处理方式" },
               h("div", { className: "dps-field" },
-                h("label", null, trText("模式")),
+                h("label", null, "模式"),
                 h("div", { className: "yx-actions yx-policy-modes" },
                   Object.keys(POLICY_MODE_META).map(function (mode) {
                     return h("label", { key: mode, className: "yx-notify-toggle yx-policy-mode-toggle" },
-                      h("span", null, trText(POLICY_MODE_META[mode].label)),
+                      h("span", null, POLICY_MODE_META[mode].label),
                       h("input", {
                         className: "dps-input", type: "radio", name: "yx-policy-mode", value: mode,
                         checked: base.mode === mode,
@@ -9297,7 +9198,7 @@ window.__ModuleLoader__.load({
                   })
                 )
               ),
-              h("div", { className: "dps-callout" }, trText(POLICY_MODE_META[base.mode] ? POLICY_MODE_META[base.mode].hint : "")),
+              h("div", { className: "dps-callout" }, POLICY_MODE_META[base.mode] ? POLICY_MODE_META[base.mode].hint : ""),
               h(YxPolicyTextarea, { label: "处理规则（注入智能体提示词）", value: base.instructions, rows: 4, placeholder: "写给智能体的自由文本规则，会原样注入并最高优先级遵守", onCommit: function (value) { base.instructions = value; } }),
               h(YxPolicyNumber, { label: "智能体超时（分钟）", value: base.agent.maxMinutes, min: 1, max: 720, onCommit: function (value) { base.agent.maxMinutes = value; } }),
               h(YxPolicyText, { label: "权限预设（留空自动选择无审批写入预设）", value: base.agent.permissionPreset, placeholder: "auto-fix", onCommit: function (value) { base.agent.permissionPreset = value; } })
@@ -9321,6 +9222,29 @@ window.__ModuleLoader__.load({
         );
       }
 
+      // 规则抽屉页脚（React）：保存期间禁用操作按钮，完成后恢复可点。
+      function YxPolicyDrawerActions({ onTest, onCancel, onSave }) {
+        const [busy, setBusy] = React.useState(false);
+        const aliveRef = React.useRef(true);
+        React.useEffect(function () {
+          aliveRef.current = true;
+          return function () { aliveRef.current = false; };
+        }, []);
+        const save = function () {
+          if (busy) return;
+          const pending = onSave();
+          if (!pending) return;
+          setBusy(true);
+          const done = function () { if (aliveRef.current) setBusy(false); };
+          pending.then(done, done);
+        };
+        return h(React.Fragment, null,
+          h(YxButton, { text: "试运行匹配", disabled: busy, onClick: onTest }),
+          h(YxButton, { text: "取消", disabled: busy, onClick: onCancel }),
+          h(YxButton, { text: "保存规则", cls: "primary" + (busy ? " dps-loading" : ""), disabled: busy, onClick: save })
+        );
+      }
+
       function openPolicyDrawer(policy, template) {
         const isDraft = !policy;
         const base = policy ? JSON.parse(JSON.stringify(policy)) : JSON.parse(JSON.stringify(Object.assign({
@@ -9340,24 +9264,23 @@ window.__ModuleLoader__.load({
         const dialog = yxModal(isDraft ? "新建处理规则" : "编辑规则：" + policy.name, true);
         const model = { followScope: !base.scope.accountId && !base.scope.projectId };
         const save = function () {
-          if (!base.name) { yxToast("请填写规则名称", true); return; }
+          if (!base.name) { yxToast("请填写规则名称", true); return null; }
           if (model.followScope) { base.scope = { accountId: "", projectId: "" }; }
-          if (!(base.trigger.statusKinds || []).length) { yxToast("至少选择一个触发状态", true); return; }
-          setBusy(dialog.foot, true);
-          yxRpc("policies.save", { policy: base }).then(function () {
+          if (!(base.trigger.statusKinds || []).length) { yxToast("至少选择一个触发状态", true); return null; }
+          return yxRpc("policies.save", { policy: base }).then(function () {
             dialog.close();
             yxToast("规则已保存");
             loadPolicies();
           }).catch(function (error) {
             yxToast("保存失败：" + error.message, true);
-          }).then(function () { setBusy(dialog.foot, false); });
+          });
         };
         dialog.renderBody(h(YxPolicyDrawerBody, { base: base, model: model }));
-        dialog.renderFoot(h(React.Fragment, null,
-          h(YxButton, { text: "试运行匹配", onClick: function () { testPolicyMatches(base); } }),
-          h(YxButton, { text: "取消", onClick: dialog.close }),
-          h(YxButton, { text: "保存规则", cls: "primary", onClick: save })
-        ));
+        dialog.renderFoot(h(YxPolicyDrawerActions, {
+          onTest: function () { testPolicyMatches(base); },
+          onCancel: dialog.close,
+          onSave: save
+        }));
         return dialog;
       }
 
@@ -9384,16 +9307,16 @@ window.__ModuleLoader__.load({
         if (!result) return h(YxEmpty, { title: "正在匹配", detail: "读取最近缺陷并按规则匹配（不创建运行）" });
         const items = result.items || [];
         return h(React.Fragment, null,
-          h("div", { className: "dps-callout" }, trText("最近 " + result.total + " 条缺陷，命中 " + result.matched + " 条。命中缺陷将按「" + (POLICY_MODE_META[policyLike.mode] || {}).label + "」处理。")),
+          h("div", { className: "dps-callout" }, "最近 " + result.total + " 条缺陷，命中 " + result.matched + " 条。命中缺陷将按「" + (POLICY_MODE_META[policyLike.mode] || {}).label + "」处理。"),
           items.length ? h("div", { className: "yx-record-list" }, items.map(function (item, index) {
             return h("article", { key: index, className: "yx-record" },
               h("div", { className: "yx-record-head" },
-                h("span", { className: "dps-badge" + (item.matched ? " ok" : "") }, trText(item.matched ? "命中" : "不命中")),
-                h("strong", null, trText((item.serialNumber || item.id) + " " + item.subject))
+                h("span", { className: "dps-badge" + (item.matched ? " ok" : "") }, item.matched ? "命中" : "不命中"),
+                h("strong", null, (item.serialNumber || item.id) + " " + item.subject)
               ),
               h("div", { className: "yx-record-meta" },
-                h("span", null, trText(item.reason)),
-                h("span", null, trText([item.statusName, item.priority, item.assignedToName].filter(Boolean).join(" · ")))
+                h("span", null, item.reason),
+                h("span", null, [item.statusName, item.priority, item.assignedToName].filter(Boolean).join(" · "))
               )
             );
           })) : h(YxEmpty, { title: "没有可匹配的缺陷", detail: "触发状态下暂无缺陷" })
@@ -9419,19 +9342,19 @@ window.__ModuleLoader__.load({
           }
         },
           h("div", { className: "yx-record-head" },
-            h("span", { className: "dps-badge " + statusMeta[1] }, trText(statusMeta[0])),
-            h("strong", null, trText((run.serial || run.defectId) + " " + (run.subject || "")))
+            h("span", { className: "dps-badge " + statusMeta[1] }, statusMeta[0]),
+            h("strong", null, (run.serial || run.defectId) + " " + (run.subject || ""))
           ),
           h("div", { className: "yx-record-meta" },
-            h("span", null, trText("规则：" + (run.policyName || run.policyId))),
-            h("span", null, modeText ? trText(modeText) : ""),
-            run.result && run.result.outcome ? h("span", null, trText("结论：" + (OUTCOME_META[run.result.outcome] || run.result.outcome))) : null,
+            h("span", null, "规则：" + (run.policyName || run.policyId)),
+            h("span", null, modeText ? modeText : ""),
+            run.result && run.result.outcome ? h("span", null, "结论：" + (OUTCOME_META[run.result.outcome] || run.result.outcome)) : null,
             run.result && run.result.mrUrl ? h("a", {
               className: "yx-link", href: run.result.mrUrl, target: "_blank", rel: "noreferrer"
-            }, trText("MR " + (run.result.mrId || ""))) : null
+            }, "MR " + (run.result.mrId || "")) : null
           ),
           h("div", { className: "yx-record-foot" },
-            h("span", { className: "dps-muted" }, trText(shortDateTime(run.startedAt) + (run.durationMs ? " · " + Math.round(run.durationMs / 1000) + " 秒" : ""))),
+            h("span", { className: "dps-muted" }, shortDateTime(run.startedAt) + (run.durationMs ? " · " + Math.round(run.durationMs / 1000) + " 秒" : "")),
             h("div", { className: "yx-actions" },
               h(YxButton, { text: "详情", onClick: function () { openRunDetail(run.id); } }),
               run.status === "awaiting-confirm" ? h(YxButton, { text: "批准", cls: "primary", onClick: function () { confirmRun(run, "approve"); } }) : null
@@ -9460,14 +9383,14 @@ window.__ModuleLoader__.load({
               h("span", {
                 className: "dps-badge " + (engineStatus && engineStatus.available ? "ok" : "fail"),
                 title: engineStatus && engineStatus.lastScanAt ? "上轮扫描 " + shortDateTime(engineStatus.lastScanAt) : ""
-              }, trText(engineStatus ? (engineStatus.available ? "引擎已启用" : "引擎不可用") : "引擎状态未知")),
-              engineStatus && engineStatus.lastScanError ? h("span", { className: "dps-muted" }, trText("扫描异常：" + engineStatus.lastScanError)) : null,
+              }, engineStatus ? (engineStatus.available ? "引擎已启用" : "引擎不可用") : "引擎状态未知"),
+              engineStatus && engineStatus.lastScanError ? h("span", { className: "dps-muted" }, "扫描异常：" + engineStatus.lastScanError) : null,
               h("select", {
                 className: "dps-select", "aria-label": "按状态筛选运行记录", defaultValue: state.runs.status || "",
                 onChange: function (event) { state.runs.status = event.target.value; loadRuns(); }
               },
                 [["", "全部状态"]].concat(Object.keys(RUN_STATUS_META).map(function (key) { return [key, RUN_STATUS_META[key][0]]; })).map(function (item) {
-                  return h("option", { key: item[0], value: item[0] }, trText(item[1]));
+                  return h("option", { key: item[0], value: item[0] }, item[1]);
                 })
               ),
               h(YxButton, { text: "刷新", onClick: function () { loadRuns(); loadEngineStatus(); } }),
@@ -9506,55 +9429,55 @@ window.__ModuleLoader__.load({
         const logs = run.log || [];
         return h(React.Fragment, null,
           h("div", { className: "yx-record-head" },
-            h("span", { className: "dps-badge" + (statusMeta[1] ? " " + statusMeta[1] : "") }, trText(statusMeta[0])),
-            h("strong", null, trText((run.serial || run.defectId) + " " + (run.subject || "")))
+            h("span", { className: "dps-badge" + (statusMeta[1] ? " " + statusMeta[1] : "") }, statusMeta[0]),
+            h("strong", null, (run.serial || run.defectId) + " " + (run.subject || ""))
           ),
           h("div", { className: "yx-record-meta" },
-            h("span", null, trText("规则：" + (run.policyName || run.policyId))),
-            h("span", null, trText((POLICY_MODE_META[run.mode] || {}).label || run.mode)),
-            h("span", null, trText(shortDateTime(run.startedAt) + (run.endedAt ? " → " + shortDateTime(run.endedAt) : "") + (run.durationMs ? " · " + Math.round(run.durationMs / 1000) + " 秒" : "")))
+            h("span", null, "规则：" + (run.policyName || run.policyId)),
+            h("span", null, (POLICY_MODE_META[run.mode] || {}).label || run.mode),
+            h("span", null, shortDateTime(run.startedAt) + (run.endedAt ? " → " + shortDateTime(run.endedAt) : "") + (run.durationMs ? " · " + Math.round(run.durationMs / 1000) + " 秒" : ""))
           ),
-          run.error ? h("div", { className: "dps-callout" }, trText("失败原因：" + run.error)) : null,
+          run.error ? h("div", { className: "dps-callout" }, "失败原因：" + run.error) : null,
           steps.length ? h(React.Fragment, null,
-            h("h4", null, trText("步骤")),
+            h("h4", null, "步骤"),
             h("div", { className: "yx-record-list" }, steps.map(function (step, index) {
               return h("article", { key: index, className: "yx-record" },
                 h("div", { className: "yx-record-head" },
                   h("span", { className: "dps-badge ok" }, "✓"),
-                  h("strong", null, trText(RUN_STATUS_META[step.name] ? RUN_STATUS_META[step.name][0] : step.name))
+                  h("strong", null, RUN_STATUS_META[step.name] ? RUN_STATUS_META[step.name][0] : step.name)
                 ),
-                step.detail ? h("div", { className: "yx-record-meta" }, h("span", null, trText(step.detail))) : null,
-                step.at ? h("div", { className: "yx-record-foot" }, h("span", { className: "dps-muted" }, trText(shortDateTime(step.at)))) : null
+                step.detail ? h("div", { className: "yx-record-meta" }, h("span", null, step.detail)) : null,
+                step.at ? h("div", { className: "yx-record-foot" }, h("span", { className: "dps-muted" }, shortDateTime(step.at))) : null
               );
             }))
           ) : null,
           (result.summary || result.rootCause || result.plan) ? h(React.Fragment, null,
-            h("h4", null, trText("结果")),
+            h("h4", null, "结果"),
             h("div", { className: "dps-card" },
-              result.outcome ? h("p", null, trText("结论：" + (OUTCOME_META[result.outcome] || result.outcome))) : null,
-              result.summary ? h("p", null, trText("摘要：" + result.summary)) : null,
-              result.rootCause ? h("p", null, trText("根因：" + result.rootCause)) : null,
-              result.plan ? h("p", null, trText("方案：" + result.plan)) : null,
-              result.risk ? h("p", null, trText("风险：" + result.risk)) : null,
-              result.branch ? h("p", null, trText("分支：" + result.branch)) : null,
-              (result.commits || []).length ? h("p", null, trText("提交：" + result.commits.join(" "))) : null,
+              result.outcome ? h("p", null, "结论：" + (OUTCOME_META[result.outcome] || result.outcome)) : null,
+              result.summary ? h("p", null, "摘要：" + result.summary) : null,
+              result.rootCause ? h("p", null, "根因：" + result.rootCause) : null,
+              result.plan ? h("p", null, "方案：" + result.plan) : null,
+              result.risk ? h("p", null, "风险：" + result.risk) : null,
+              result.branch ? h("p", null, "分支：" + result.branch) : null,
+              (result.commits || []).length ? h("p", null, "提交：" + result.commits.join(" ")) : null,
               (result.changedFiles || []).length ? h(React.Fragment, null,
-                h("p", null, trText("改动文件（" + result.changedFiles.length + "）：")),
-                h("ul", null, result.changedFiles.map(function (file, index) { return h("li", { key: index }, trText(file)); }))
+                h("p", null, "改动文件（" + result.changedFiles.length + "）："),
+                h("ul", null, result.changedFiles.map(function (file, index) { return h("li", { key: index }, file); }))
               ) : null,
               (result.verify || []).map(function (item, index) {
-                return h("p", { key: "verify-" + index }, trText((item.ok ? "✅" : "❌") + " " + item.command));
+                return h("p", { key: "verify-" + index }, (item.ok ? "✅" : "❌") + " " + item.command);
               }),
-              result.mrUrl ? h("p", null, trText("合并请求："),
-                h("a", { className: "yx-link", href: result.mrUrl, target: "_blank", rel: "noreferrer" }, trText(result.mrUrl))) : null
+              result.mrUrl ? h("p", null, "合并请求：",
+                h("a", { className: "yx-link", href: result.mrUrl, target: "_blank", rel: "noreferrer" }, result.mrUrl)) : null
             )
           ) : null,
           logs.length ? h(React.Fragment, null,
-            h("h4", null, trText("日志（最近 " + Math.min(30, logs.length) + " 条）")),
+            h("h4", null, "日志（最近 " + Math.min(30, logs.length) + " 条）"),
             h("div", { className: "yx-record-list" }, logs.slice(-30).map(function (entry, index) {
               return h("article", { key: index, className: "yx-record" },
                 h("div", { className: "yx-record-meta" },
-                  h("span", null, trText((entry.t ? entry.t + " " : "") + (entry.m || "")))
+                  h("span", null, (entry.t ? entry.t + " " : "") + (entry.m || ""))
                 )
               );
             }))
@@ -9640,18 +9563,18 @@ window.__ModuleLoader__.load({
               var statusMeta = RUN_STATUS_META[run.status] || [run.status || "未知", ""];
               return h("article", { key: run.id || run.defectId || run.serial, className: "yx-record yx-tile-card tone-run" },
                 h("div", { className: "yx-record-head" },
-                  h("span", { className: "dps-badge " + statusMeta[1] }, trText(statusMeta[0])),
-                  h("strong", null, trText((run.serial || run.defectId) + " " + (run.subject || "")))
+                  h("span", { className: "dps-badge " + statusMeta[1] }, statusMeta[0]),
+                  h("strong", null, (run.serial || run.defectId) + " " + (run.subject || ""))
                 ),
                 h("div", { className: "yx-record-meta" },
-                  h("span", null, trText("规则：" + (run.policyName || run.policyId))),
-                  result.rootCause ? h("span", null, trText("根因：" + result.rootCause)) : null,
-                  result.plan ? h("span", null, trText("方案：" + result.plan)) : null,
-                  result.risk ? h("span", null, trText("风险：" + result.risk)) : null,
-                  changed.length ? h("span", null, trText("涉及：" + changed.slice(0, 6).join("、") + (changed.length > 6 ? " 等" : ""))) : null
+                  h("span", null, "规则：" + (run.policyName || run.policyId)),
+                  result.rootCause ? h("span", null, "根因：" + result.rootCause) : null,
+                  result.plan ? h("span", null, "方案：" + result.plan) : null,
+                  result.risk ? h("span", null, "风险：" + result.risk) : null,
+                  changed.length ? h("span", null, "涉及：" + changed.slice(0, 6).join("、") + (changed.length > 6 ? " 等" : "")) : null
                 ),
                 h("div", { className: "yx-record-foot" },
-                  h("span", { className: "dps-muted" }, trText(shortDateTime(run.startedAt))),
+                  h("span", { className: "dps-muted" }, shortDateTime(run.startedAt)),
                   h("div", { className: "yx-actions" },
                     run.sessionId ? h(YxButton, { text: "打开会话", cls: "ai", onClick: function () { openRunSession(run); } }) : null,
                     h(YxButton, { text: "✓ 批准并修复", cls: "primary", onClick: function () { confirmRun(run, "approve"); } }),
@@ -9673,10 +9596,10 @@ window.__ModuleLoader__.load({
           className: "yx-flow-node", "data-nid": node.id,
           style: { left: node.x + "px", top: node.y + "px" }
         },
-          h("span", { className: "yx-flow-node-glyph", style: { background: type.color } }, trText(type.glyph)),
+          h("span", { className: "yx-flow-node-glyph", style: { background: type.color } }, type.glyph),
           h("div", { className: "yx-flow-node-text" },
-            h("b", null, trText(node.name)),
-            h("span", null, trText(flowNodeSub(node)))
+            h("b", null, node.name),
+            h("span", null, flowNodeSub(node))
           ),
           h("span", { className: "yx-flow-node-state" }),
           h("button", {
@@ -9691,7 +9614,7 @@ window.__ModuleLoader__.load({
       }
       function YxFlowCanvas({ flow }) {
         return h("div", { className: "yx-flow-shell" },
-          h("div", { className: "dps-callout yx-flow-readonly-note" }, trText("旧版画布（只读）：仅展示历史流程定义，节点与连线不可编辑；执行已由规则引擎接管。")),
+          h("div", { className: "dps-callout yx-flow-readonly-note" }, "旧版画布（只读）：仅展示历史流程定义，节点与连线不可编辑；执行已由规则引擎接管。"),
           h("div", { className: "yx-flow-canvas", "aria-label": "旧版编排画布（只读）" },
             h("div", { className: "yx-flow-stage" },
               h("svg", { className: "yx-flow-edges" }),
@@ -9708,12 +9631,12 @@ window.__ModuleLoader__.load({
           onChange: function (event) { state.flows.active = Number(event.target.value) || 0; render(); }
         },
           items.length
-            ? items.map(function (item, index) { return h("option", { key: item.id || index, value: String(index) }, trText(item.name)); })
-            : h("option", { value: "" }, trText("暂无旧编排"))
+            ? items.map(function (item, index) { return h("option", { key: item.id || index, value: String(index) }, item.name); })
+            : h("option", { value: "" }, "暂无旧编排")
         );
         var actions = h("div", { className: "yx-actions" },
           select,
-          h("span", { className: "dps-muted" }, trText("只读展示；这些流程的执行已由规则引擎接管，可在 Phase 2 归档删除。"))
+          h("span", { className: "dps-muted" }, "只读展示；这些流程的执行已由规则引擎接管，可在 Phase 2 归档删除。")
         );
         if (!flow) {
           return h(React.Fragment, null, actions,
@@ -10475,7 +10398,7 @@ window.__ModuleLoader__.load({
             name: "sidebar.panellist",
             id: "dsh-project-sync",
             order: 6,
-            label: () => tr("app.name")
+            label: () => "项目工作台"
           }, PanelIcon));
         };
         install();
@@ -10488,8 +10411,8 @@ window.__ModuleLoader__.load({
         if (typeof bs?.registerTab !== "function") return;
         bsCtx.effect(() => bs.registerTab({
           id: "dsh-project-sync:workbench",
-          title: () => tr("app.name"),
-          description: () => tr("app.betterDescription"),
+          title: () => "项目工作台",
+          description: () => "跨设备项目管理工作台",
           icon: (size) => tabIcon(size),
           order: 60,
           single: true,

@@ -40,7 +40,7 @@
 | 文档历史版本 | `DocHistoryBody` / `DocRevisionItem` | `renderDocHistory` 取数后 `mountPageReact(right, ...)` |
 | 会话 | `SessionsPage` | `renderSessions` → `mountPageReact`；选择集/全选/半选/批量按钮/更多菜单/引用（`openXrefCode`） |
 | 审核 | `ReviewsPage` / `ReviewDetailCard` / `FindingRow` | 左侧审核记录列表；右侧卡头、meta、变更集、摘要、五维结果、要求核对表、规范建议、裁决记录、动作栏（`ReviewPickerButton` 为 React 组件） |
-| 云效弹窗外壳 | `YxDialogShell` | `yxModal` 保留同步 API（overlay/body/foot/close/box）；overlay 作为 React root 容器，box 由 React 渲染，body/foot 同步节点经 layoutEffect 嵌入；Escape 仅关栈顶、遮罩点击、yxConfirm 沿用 |
+| 云效弹窗外壳 | `YxDialogShell` | `yxModal` 返回 overlay/close/box 与 `renderBody`/`renderFoot`；overlay 作为 React root 容器，box 由 React 渲染，内部 body/foot 节点经 layoutEffect 嵌入（不再对外暴露 `dialog.body`/`dialog.foot`）；Escape 仅关栈顶、遮罩点击、yxConfirm 沿用 |
 | 云效编排 · 旧版画布子页 | `YxLegacyCanvasPage` / `YxFlowCanvas` / `YxFlowNode` | 流程下拉（defaultValue 当前项、切换 render）、只读说明、节点定位/图标/副标题/端口（`data-nid`、`data-side`、aria-label）、空态「没有旧版画布编排」；连线由 `YxFlowsPage` 的 useEffect 调用 `drawFlowEdges()` 在挂载后绘制 |
 | 云效编排 · 运行记录子页 | `YxRunsPage` / `YxRunCard` | `YxFlowsPage` 按 `sub === "runs"` 直接渲染；引擎状态卡（徽标/title、扫描异常、状态下拉、刷新、立即扫描）、空态、运行卡（状态徽标、serial+subject、规则/模式/结论/MR 链接、时间与耗时、详情、批准），详情/裁决仍走 `openRunDetail`/`confirmRun` |
 | 云效编排 · 规则/待确认子页 | `YxPoliciesPage` / `YxPolicyCard`、`YxInboxPage` | `YxFlowsPage` 按 `sub` 直接渲染；规则编辑抽屉/模板/试运行/删除确认仍走 `openPolicyDrawer`/`testPolicyMatches`/`yxConfirm`，裁决走 `confirmRun` |
@@ -62,7 +62,7 @@
 | 项目页面页头 | `PageHead` | 项目工作台 8 个页面（项目列表 / 概览 / 任务 / 文档 / 审核 / 会话 / 动态 / 本地部署）统一走 `mountPageReact(headSlot, h(PageHead, { title, desc, actions }))`，输出与 `YxPageHead` 同构；actions 使用 `RButton` / `RowMenuButton` / `ExpandButton` / `CloseButton`（`RButton` 支持 `title`、`ariaLabel`、`disabled`） |
 | 行尾折叠菜单 | `RowMenuButton` | 替代旧 `rowMenuBtn`；用于项目列表页头、会话页头、项目侧栏「项目操作」。点击时用 `event.currentTarget` 作浮层锚点 |
 | 项目侧栏 | `ProjectSide` / `Brand` / `ModeButton` | 品牌行 +「项目 / 云效」模式切换、项目切换菜单、6 个页签（含计数 / 告警点）、设备与工作区、底部「项目操作」/ 大屏 / 关闭；旧 `buildSide` / `buildBrand` / `modeBtn` 已删除 |
-| 云效侧栏 | `YxSide` | 复用 `Brand` / `ModeButton`；账号 / 项目切换菜单 + 8 个页签（纯字符串 label，经 `trText` 中文直通占位）+ 引擎状态；旧 `buildYxSide` 已删除 |
+| 云效侧栏 | `YxSide` | 复用 `Brand` / `ModeButton`；账号 / 项目切换菜单 + 8 个页签（纯字符串 label 直接渲染）+ 引擎状态；旧 `buildYxSide` 已删除 |
 
 侧栏由 `mountSideReact(h(ProjectSide))` / `mountSideReact(h(YxSide))` 挂到 `headEl`，root 同样登记在 `pageReactRoots`；
 `syncYxSide()`（未读角标 / 页签 / 账号名变化）单独重挂云效侧栏时先 `pageReactRoots.delete` 再 unmount 旧 root。`renderAll` 开头会把 `sideRoot` 置空。
@@ -70,20 +70,20 @@
 
 ### 云效弹窗（yxModal）正文
 
-- `yxModal` 保留既有同步 `dialog.body` / `dialog.foot` 命令式 API，同时新增 `dialog.renderBody(element)` / `dialog.renderFoot(element)`：
-  在 `body` / `foot` 节点上各挂一个 React root，随弹窗 `close()`（含 × / Esc / 遮罩 / `yxCloseAll`）延后一个宏任务统一卸载。
+- `yxModal` 正文 / 页脚统一使用 `dialog.renderBody(element)` / `dialog.renderFoot(element)`：
+  在内部 `body` / `foot` 节点上各挂一个 React root，随弹窗 `close()`（含 × / Esc / 遮罩 / `yxCloseAll`）延后一个宏任务统一卸载；旧的 `dialog.body` / `dialog.foot` 命令式兼容 API 已删除（2026-12-28）。
 - 已改为 React 正文 / 页脚：`yxConfirm`（`YxConfirmActions`；正文 `<p class="yx-confirm-text">`，操作栏 busy 时禁用确认按钮）、`openPipeline`（`YxPipelineDetailBody`：pipeline.get + pipeline.runs，三态、代码源、最近运行卡片、「运行流水线」/「查看运行」按钮）、`openPipelineRun`（`YxPipelineRunBody`：pipeline.run.get，三态、状态徽标 + 元信息 + 阶段与任务（日志按钮）+ 运行参数）、`openJobLog`（`YxJobLogBody`：pipeline.log，三态）。
-- 第二批：`openAccountForm`（`YxAccountFormBody` 受控表单 + 共享 `model.values`；`YxAccountFormActions` 负责保存 busy 禁用、失败 toast 后恢复）、`openRepoDetail`（`YxRepoDetailBody` + `YxRepoBranches` / `YxRepoMrs`：合并请求/分支页签各自挂载时拉取，合入确认沿用 `yxConfirm`，合并 busy 用 `setBusy(dialog.body)`）、`testPolicyMatches`（`YxPolicyTestBody`：读取中 / 失败 / 结果与空态）。
+- 第二批：`openAccountForm`（`YxAccountFormBody` 受控表单 + 共享 `model.values`；`YxAccountFormActions` 负责保存 busy 禁用、失败 toast 后恢复）、`openRepoDetail`（`YxRepoDetailBody` + `YxRepoBranches` / `YxRepoMrs`：合并请求/分支页签各自挂载时拉取，合入确认沿用 `yxConfirm`，合并期间由 `YxRepoMrs` 的 merging 状态禁用按钮）、`testPolicyMatches`（`YxPolicyTestBody`：读取中 / 失败 / 结果与空态）。
 - 第三批：`openRunPipeline`（`YxRunPipelineBody`：加载代码源/分支，多选分支 + 手动添加分支（datalist）、文本分支输入、warning、无代码源空态、读取失败回退手填；`YxRunPipelineActions` 负责确认运行 busy 禁用与失败 toast 后恢复，表单值镜像到共享 `model`）、`openRunDetail`（`YxRunDetailBody` 状态徽标/元信息/失败原因/步骤/结果卡（摘要、根因、方案、验证、MR）/最近 30 条日志；`YxRunDetailActions` 按 run 状态渲染打开会话、✓ 批准并修复/✍ 转人工/✕ 忽略、取消、重试、关闭）。
 - 第四批：`openDefect`（`YxDefectDetailBody`：状态/负责人受控下拉（就地 `defect.status.update` / `defect.assignee.update`，失败回滚 tone 与值）、负责人下拉 `onFocus/onPointerDown` 懒加载 `defect.members` 并刷新选项、草稿/处理入口按 `defectHandleAllowed` 显隐并在点击时关闭详情后 `runHandleDefect`、元信息、警告、描述 `YxRich`（沿用 `renderRich` 白名单清洗/image 预览）、图片缩略图 `YxAttachmentThumb`（直链失败换新地址重试一次）与非图片行 `YxAttachmentRow`（预览/打开/下载）、评论列表 `YxRich`、评论发布框（Ctrl/Cmd+Enter、maxLength 10000、发布中禁用与文案、发布后 `defect.get` 整体刷新）；`openDefect` 加载/失败三态由 body 重挂切换）。
-- 第五批（最后一处）：`openPolicyDrawer`（`YxPolicyDrawerBody` + 字段组件 `YxPolicyGroup` / `YxPolicyText` / `YxPolicyNumber` / `YxPolicyArea` / `YxPolicyTextarea` / `YxPolicyCheck` / `YxPolicySelect`：文本/数字/多值文本/多行指令按原语义失焦提交（trim / clamp / 按换行逗号分号切分），勾选、radio、下拉即时提交并重渲染；`model.followScope` 控制账号/项目两行的显隐；`defect.statusOptions` 与 `defect.members` 异步就绪后重绘下拉，当前值不在候选中时补「（当前项目无此状态）」/「（当前 ID）」标注项；保存前校验规则名称与触发状态、`policies.save`、成功关闭 + toast + `loadPolicies`、失败 toast，busy 沿用 `setBusy(dialog.foot)`）。至此所有 `yxModal` 调用方均使用 `renderBody` / `renderFoot`；旧的 `dialog.body/foot` 命令式 API 仅保留兼容。
+- 第五批（最后一处）：`openPolicyDrawer`（`YxPolicyDrawerBody` + 字段组件 `YxPolicyGroup` / `YxPolicyText` / `YxPolicyNumber` / `YxPolicyArea` / `YxPolicyTextarea` / `YxPolicyCheck` / `YxPolicySelect`：文本/数字/多值文本/多行指令按原语义失焦提交（trim / clamp / 按换行逗号分号切分），勾选、radio、下拉即时提交并重渲染；`model.followScope` 控制账号/项目两行的显隐；`defect.statusOptions` 与 `defect.members` 异步就绪后重绘下拉，当前值不在候选中时补「（当前项目无此状态）」/「（当前 ID）」标注项；保存前校验规则名称与触发状态、`policies.save`、成功关闭 + toast + `loadPolicies`、失败 toast，保存期间由 `YxPolicyDrawerActions` 的 busy 状态禁用按钮）。至此所有 `yxModal` 调用方均使用 `renderBody` / `renderFoot`；旧的 `dialog.body/foot` 命令式兼容 API 已删除。
 
 ## 迁移状态 / 已知缺口
 
 - **页面与弹窗**：项目工作台（项目列表/概览/任务/审核/会话/文档/动态/本地部署）与云效工作台（概览/设置/缺陷/流水线/代码/测试/制品/编排四子页/旧版画布）均为 React 渲染；云效 `yxModal` 外壳为 React `YxDialogShell`，正文均由调用方以 `renderBody` / `renderFoot` 做 React 渲染（见「云效弹窗（yxModal）正文」）。
 - **`DomChunk`**：`DomChunk` 与 `PopMenuNodes` 辅助组件已删除，客户端不再用占位容器嵌旧 DOM；项目工作台页面 root 由 `pageReactRoots` 管理，云效页面 root 由工作台闭包里的 `pageReactRoots`（`mountYxReact`/`unmountYxReact`）管理，`render()`/`stop()` 前统一 unmount；React 页不走 `yxLiftPageHead`。
 - **仍返回 DOM 节点的构建器**：已清理 26 个无调用方的旧命令式构建器/辅助（`emptyState`、`renderRequirement`、`pager`、`cardEl`、`activityList`、`personBadge`、`defectChip`、`yxButton`、`yxField`、`yxInput`、`fieldEl`、`inputEl`、`textareaEl`、`selectEl`、`runBadge`、`policyModeBadge`、`statTile`、`taskAttentionBadges`、`taskStatusBadge`、`applyDefectStatusTone`、`applyDefectRecordTone`、`selectedOptionText`、`icon`、`btn`、`badge`、`empty`）。客户端仅剩 `el()`（toast 无 React 时的退化路径、`mountDrawerReact` 的 host 容器）与 `yxNode()`（`renderRich` / `richSource` / 附件链等富文本底层 DOM 构造）仍在使用；项目页头/侧栏、云效侧栏、`yxModal` 正文、任务页空态均已 React 化，弹层菜单项不再嵌旧 DOM。
-- **多语言**：按用户要求已整体移除（2026-12-28）：不再有 `LOCALE_DICTS` / `TR_TEXT_RULES` / `ctx.locale` 订阅与语言切换重绘；客户端仅中文，`tr()` 只解析 `ZH_TEXT`（78 条 dot-key 中文模板）并做 `{param}` 插值，`trText()` 为中文直通占位；`locale/` 仅保留中文插件元数据 `zh.json`。
+- **多语言**：按用户要求已整体移除（2026-12-28），随后清理了残留的翻译占位：不再有 `LOCALE_DICTS` / `TR_TEXT_RULES` / `ctx.locale` 订阅与语言切换重绘，`tr()` / `trText()` / `ZH_TEXT` / `localizedLabels` 均已删除；客户端仅中文，文案直接内联，状态 / 分类标签直接使用中文映射表 `L`；`locale/` 仅保留中文插件元数据 `zh.json`。
 
 ## 约定与注意
 
@@ -98,4 +98,4 @@
 ## 后续优先级建议
 
 1. 核心迁移与清理已完成（页头/侧栏、全部 `yxModal` 正文、任务页空态、无调用旧 DOM 构建器清理）；后续建议用真实数据做一次全量 GUI 冒烟验收；
-2. `yxModal` 的旧 `dialog.body/foot` 命令式 API 目前仅保留兼容、无调用方，可在确认无外部依赖后移除。
+2. 已清理（2026-12-28）：`yxModal` 旧的 `dialog.body/foot` 命令式兼容 API 已删除（合并请求合入与规则保存的 busy 状态迁入 React 组件）；`trText` / `tr` / `ZH_TEXT` / `localizedLabels` 已移除，文案直接内联中文。
