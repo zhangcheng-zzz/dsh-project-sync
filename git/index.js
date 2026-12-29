@@ -2,7 +2,8 @@
  * dsh-project-sync — 本地仓库（只读查看 + 无冲突基础操作）
  *
  * 设计边界（与产品评估一致）：
- * - 只识别绑定工作区根（若本身是 Git 仓库）与它的一级子目录里的 Git 仓库（.git 目录或文件均可，兼容 worktree / 子模块）；
+ * - 绑定工作区根有 .git（目录或文件均可，兼容 worktree / 子模块）时只以工作区根为唯一仓库，不再看子目录；
+ *   根没有 .git 时才识别它的一级子目录里的 Git 仓库，最多一层、不递归更深层；
  * - 只提供改动查看、diff、提交记录、逐文件暂存 / 取消暂存、提交、推送、fetch 刷新远端状态；
  * - 不做 merge / rebase / cherry-pick / pull / 切分支 / 强制推送；仓库已处于冲突、合并、变基等状态时，
  *   所有写操作一律拒绝并提示到 VSCode / 终端处理；
@@ -119,13 +120,14 @@ async function hasGitEntry(dir) {
   try { await fs.lstat(path.join(dir, ".git")); return true; } catch { return false; }
 }
 
-// 仓库候选：工作区根（若自身是仓库）+ 一级子目录里的仓库；不递归更深层，不跟随符号链接目录
+// 仓库候选：根有 .git（目录或文件）时只返回根仓库；否则才检查一级子目录里的仓库。
+// 最多一层、不递归更深层，不跟随符号链接目录。
 async function discoverCandidates(workspaceRoot) {
   const realRoot = await validateWorkspaceRoot(workspaceRoot);
-  const repos = [];
   if (await hasGitEntry(realRoot)) {
-    repos.push({ id: ".", name: path.basename(realRoot), relPath: "", path: realRoot, isRoot: true });
+    return { realRoot, repos: [{ id: ".", name: path.basename(realRoot), relPath: "", path: realRoot, isRoot: true }] };
   }
+  const repos = [];
   let entries;
   try {
     entries = await fs.readdir(realRoot, { withFileTypes: true });
@@ -149,6 +151,9 @@ async function resolveRepo(workspaceRoot, repoId) {
   if (id === ".") {
     if (!(await hasGitEntry(realRoot))) fail("该工作区根不是有效的 Git 仓库", 404);
     return { workspaceRoot: realRoot, id: ".", name: path.basename(realRoot), relPath: "", path: realRoot, isRoot: true };
+  }
+  if (await hasGitEntry(realRoot)) {
+    fail("当前工作区根已有 .git，只以工作区根作为仓库，不再识别一级子目录；请刷新仓库列表", 409);
   }
   if (!id || id.length > 255 || id === ".." || /[\\/\0]/.test(id) || id.includes("\n") || id.includes("\r")) {
     fail("仓库标识不合法（只支持工作区根或一级子目录）", 400);

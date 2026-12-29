@@ -4673,7 +4673,7 @@ window.__ModuleLoader__.load({
         if (reposLoaded && !listError && !repos.length) {
           content.push(h("div", { key: "empty", className: "dps-card" },
             h("div", { className: "lg-viewer-empty" }, "未发现 Git 仓库"),
-            h("div", { className: "lg-hint", style: { marginTop: "8px" } }, "只识别当前绑定工作区根（若本身是 Git 仓库）和一级子目录中的仓库（.git 目录或文件均可），不递归更深层。")
+            h("div", { className: "lg-hint", style: { marginTop: "8px" } }, "当前工作区根没有 .git；只识别一级子目录中的仓库（.git 目录或文件均可），最多一层、不递归更深层。")
           ));
         }
         if (repoId && detailError) {
@@ -4881,7 +4881,7 @@ window.__ModuleLoader__.load({
       function renderLocalRepos(container, headSlot) {
         mountPageReact(headSlot, h(PageHead, {
           title: "本地仓库",
-          desc: "查看当前工作区根与一级子目录中的 Git 仓库改动；冲突、合并或变基进行中时只读并提示，不提供冲突解决。"
+          desc: "工作区根有 .git 时只看根仓库；否则只看一级子目录里的仓库（最多一层、不递归）。冲突、合并或变基进行中时只读并提示，不提供冲突解决。"
         }));
         mountPageReact(container, h(LocalReposPage, { projectId: B().project.id }));
       }

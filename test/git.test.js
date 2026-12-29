@@ -55,7 +55,7 @@ async function commitFile(dir, relPath, content, message) {
 
 const api = createLocalGit();
 
-test("discovers the workspace root repo and first-level child repos only", async (t) => {
+test("root repo wins; otherwise discovers first-level child repos only", async (t) => {
   const ws = await tempDir(t, "discover");
   await fs.mkdir(path.join(ws, "plain"));
   await fs.mkdir(path.join(ws, "node_modules"));
@@ -82,14 +82,34 @@ test("discovers the workspace root repo and first-level child repos only", async
   const root = await tempDir(t, "root-repo");
   await initRepo(root);
   await commitFile(root, "root.txt", "root\n", "init root");
+  // 根是 Git 仓库时，即使一级子目录里还有仓库，也只返回工作区根
+  await initRepo(path.join(root, "child"));
+  await commitFile(path.join(root, "child"), "child.txt", "child\n", "init child");
   const rootList = await api.listRepos(root);
   assert.deepEqual(rootList.repos.map((r) => r.repo.id), ["."]);
   assert.equal(rootList.repos[0].repo.name, path.basename(root));
   assert.equal(rootList.repos[0].repo.isRoot, true);
+  await assert.rejects(() => api.status(root, "child"), /只以工作区根作为仓库/);
   const rootStatus = await api.status(root, ".");
   assert.equal(rootStatus.repo.isRoot, true);
   assert.equal(rootStatus.branch, "main");
-  assert.equal(rootStatus.counts.total, 0);
+  assert.equal(rootStatus.hasHead, true);
+  assert.ok(rootStatus.files.some((f) => f.untracked && f.path.startsWith("child")), "根仓库状态里把子仓库目录当作未跟踪内容");
+
+  // 根通过 .git 文件（worktree）声明仓库时同样只看根，不再扫描一级子目录
+  const wtBase = await tempDir(t, "root-wt-base");
+  await initRepo(wtBase);
+  await commitFile(wtBase, "base.txt", "base\n", "init wt base");
+  const wtParent = await tempDir(t, "root-wt-parent");
+  const wtRoot = path.join(wtParent, "wt-root");
+  await git(wtBase, ["worktree", "add", "-q", "-b", "wt-root-branch", wtRoot]);
+  assert.equal((await fs.lstat(path.join(wtRoot, ".git"))).isFile(), true);
+  await initRepo(path.join(wtRoot, "child"));
+  await commitFile(path.join(wtRoot, "child"), "child.txt", "child\n", "init wt child");
+  const wtList = await api.listRepos(wtRoot);
+  assert.deepEqual(wtList.repos.map((r) => r.repo.id), ["."]);
+  assert.equal(wtList.repos[0].repo.isRoot, true);
+  await assert.rejects(() => api.status(wtRoot, "child"), /只以工作区根作为仓库/);
 });
 
 test("status / diff / stage / commit / log / show work and invalid requests are refused", async (t) => {
