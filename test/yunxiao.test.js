@@ -509,6 +509,67 @@ test("RPC uses current account/project and falls back to persisted list cache", 
   assert.match(cached.warning, /offline/);
 });
 
+test("pipeline RPC keeps group and all caches separate and exposes the group endpoint", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "dsh-yunxiao-pipeline-groups-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const store = createJsonStore(path.join(directory, "data.json"), 100);
+  const account = await store.saveAccount({ name: "主账号", organizationId: "org", token: "token" });
+  await store.selectProject(account.id, { id: "p1", name: "项目一" });
+
+  const queries = [];
+  let fail = false;
+  const api = {
+    listPipelineGroups: async () => {
+      if (fail) throw new Error("groups-offline");
+      return { items: [{ id: "7", name: "发布", createTime: 1 }], total: 1 };
+    },
+    listPipelines: async (_account, query = {}) => {
+      queries.push(query);
+      if (fail) throw new Error("offline");
+      const groupId = query.groupId || "all";
+      return {
+        items: [{
+          id: groupId === "7" ? "group-pipeline" : "all-pipeline",
+          name: "流水线",
+          status: "",
+          createAccountId: "",
+          createTime: null,
+          updateTime: null,
+          latestRunId: "",
+          groupId
+        }],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        groupId,
+        scope: "organization"
+      };
+    }
+  };
+  const rpc = createRpc(store, api, () => {}, () => [], null);
+
+  const groups = await rpc("pipelines.groups", {});
+  assert.equal(groups.stale, false);
+  assert.equal(groups.items[0].name, "发布");
+  const all = await rpc("pipelines.list", { page: 1, pageSize: 20 });
+  const grouped = await rpc("pipelines.list", { page: 1, pageSize: 20, groupId: "7" });
+  assert.equal(all.items[0].id, "all-pipeline");
+  assert.equal(grouped.items[0].id, "group-pipeline");
+  assert.equal(queries[0].groupId, undefined);
+  assert.equal(queries[1].groupId, "7");
+
+  fail = true;
+  const staleAll = await rpc("pipelines.list", { page: 1, pageSize: 20 });
+  const staleGroup = await rpc("pipelines.list", { page: 1, pageSize: 20, groupId: "7" });
+  const staleGroups = await rpc("pipelines.groups", {});
+  assert.equal(staleAll.stale, true);
+  assert.equal(staleAll.items[0].id, "all-pipeline");
+  assert.equal(staleGroup.stale, true);
+  assert.equal(staleGroup.items[0].id, "group-pipeline");
+  assert.equal(staleGroups.stale, true);
+  assert.equal(staleGroups.items[0].id, "7");
+});
+
 test("defect and pipeline normalizers preserve useful fields and mask secrets", () => {
   const defect = mapDefect("p1", {
     id: "bug-1",
@@ -826,6 +887,62 @@ test("pipeline branches support nested pipelineConfig sources and run payload om
     comment: "发布验证"
   });
   assert.equal(run.pipelineRunId, "9001");
+});
+
+test("pipeline groups paginate and group views call the group pipelines endpoint", async (t) => {
+  const previousFetch = globalThis.fetch;
+  const calls = [];
+  t.after(() => { globalThis.fetch = previousFetch; });
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    const parsed = new URL(value);
+    calls.push(parsed);
+    if (parsed.pathname.endsWith("/pipelineGroups")) {
+      assert.equal(parsed.searchParams.get("perPage"), "30");
+      const rows = parsed.searchParams.get("page") === "1"
+        ? [{ id: 7, name: "发布", createTime: 100 }, { id: 8, name: "验证", createTime: 101 }]
+        : [{ id: 7, name: "重复分组", createTime: 100 }, { id: 9, name: "构建", createTime: 102 }];
+      return new Response(JSON.stringify(rows), {
+        status: 200,
+        headers: { "content-type": "application/json", "x-total-pages": "2" }
+      });
+    }
+    if (parsed.pathname.endsWith("/pipelineGroups/pipelines")) {
+      assert.equal(parsed.searchParams.get("groupId"), "8");
+      assert.equal(parsed.searchParams.get("pipelineName"), "发布");
+      return new Response(JSON.stringify([{ pipelineId: 11, pipelineName: "发布流水线", gmtCreate: 200 }]), {
+        status: 200,
+        headers: { "content-type": "application/json", "x-total": "1", "x-total-pages": "1" }
+      });
+    }
+    if (parsed.pathname.endsWith("/pipelines/11/runs/latestPipelineRun")) {
+      return new Response(JSON.stringify({ pipelineRunId: 5, status: "SUCCESS", updateTime: 300 }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    }
+    throw new Error(`unexpected request: ${value}`);
+  };
+  const client = createApiClient({ apiBaseUrl: "https://openapi-rdc.aliyuncs.com", timeoutMs: 5000 });
+  const account = { organizationId: "org-1", token: "token" };
+
+  const groups = await client.listPipelineGroups(account);
+  assert.deepEqual(groups, {
+    items: [
+      { id: "7", name: "发布", createTime: 100 },
+      { id: "8", name: "验证", createTime: 101 },
+      { id: "9", name: "构建", createTime: 102 }
+    ],
+    total: 3
+  });
+  const filtered = await client.listPipelines(account, { groupId: "8", keyword: "发布", page: 1, pageSize: 20 });
+  assert.equal(filtered.groupId, "8");
+  assert.equal(filtered.total, 1);
+  assert.equal(filtered.items[0].groupId, "8");
+  assert.equal(filtered.items[0].createTime, 200);
+  assert.equal(filtered.items[0].status, "SUCCESS");
+  assert.equal(filtered.items[0].latestRunId, "5");
+  await assert.rejects(() => client.listPipelines(account, { groupId: "bad" }), /分组 ID 无效/);
 });
 
 test("pipeline branch errors distinguish PAT scope from repository membership", async (t) => {
@@ -1613,7 +1730,7 @@ const CLIENT_RPC_METHODS = [
   "defects.list", "defect.get", "defect.statuses", "defect.status.update", "defect.statusOptions", "defect.members",
   "defect.assignee.update", "defect.comment.create", "defect.attachment.link", "defect.attachment.data",
   // pipelines
-  "pipelines.list", "pipeline.get", "pipeline.runs", "pipeline.run.create", "pipeline.branches", "pipeline.run.get", "pipeline.log",
+  "pipelines.list", "pipelines.groups", "pipeline.get", "pipeline.runs", "pipeline.run.create", "pipeline.branches", "pipeline.run.get", "pipeline.log",
   // code / tests / packages
   "code.repos.list", "code.branches.list", "code.mrs.list", "code.mr.merge", "tests.plans.list", "packages.repos.list",
   // flows / policies / runs / engine
@@ -1681,11 +1798,67 @@ test("merged client hosts the yunxiao workbench inside the project workbench she
   assert.ok(section.includes('repo.description ? h("span", null, repo.description) : null'), "repo card meta includes description (React)");
   assert.ok(section.includes('name === repo.defaultBranch ? h("span", { className: "dps-badge ok" }, "默认") : null'), "branch rows show the default badge (React)");
   // 缺陷「草稿 / 处理」改走当前宿主客户端 API（项目工作台已注入的 uiWorkspace / sessions / conversation）
-  for (const needle of ['hostService("conversation")', "createDrafts", "addAttachments", "connectWorkspace", 'yxModal("缺陷详情", false, { side: true })', 'text: "草稿", cls: "ai" + (allowed ? "" : " dps-hidden")', 'text: "处理", cls: "ai" + (allowed ? "" : " dps-hidden")']) {
+  for (const needle of ['hostService("conversation")', "createDrafts", "addAttachments", "retainSession", 'yxModal("缺陷详情", false, { side: true })', 'text: "草稿", cls: "ai" + (allowed ? "" : " dps-hidden")', 'text: "处理", cls: "ai" + (allowed ? "" : " dps-hidden")']) {
     assert.ok(section.includes(needle), "handoff should contain " + needle);
   }
   // 页标题由各页面的 YxPageHead 直接挂到 headSlot，旧的 DOM 抬升桥已删除；4 处原生确认框改为 yxConfirm（删除账号 / 合入 MR / 删除规则 / 运行裁决）
   assert.equal((section.match(/yxConfirm\("/g) || []).length, 4);
   assert.ok(!client.includes("yxLiftPageHead"));
   assert.ok(!client.includes("yxHost.pageHead"));
+});
+
+test("defect draft/immediate retains the new session before touching its composer or sending", async () => {
+  const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
+  const start = client.indexOf("function createSession(workspaceId)");
+  const draftStart = client.indexOf("function sendHandleDraft(workspaceId, payload)");
+  const immediateStart = client.indexOf("function sendHandleImmediate(workspaceId, payload)");
+  const end = client.indexOf("function openNotifiedDefects(");
+  assert.ok(start > 0 && draftStart > start && immediateStart > draftStart && end > immediateStart, "handoff function markers");
+  const block = client.slice(start, end);
+  const draft = client.slice(draftStart, immediateStart);
+
+  // 新会话刚经 sessions.create 创建时没有被任何界面 retain：sessions.binding / conversation.input.shell 会取不到。
+  // 必须在取输入框之前先 retain，否则草稿永远写不进去（点击「草稿」无效果）。
+  assert.ok(block.includes("sessions.create({ workspaceId: workspaceId })"), "creates a session in the bound workspace");
+  assert.ok(block.includes('sessions.retain(sessionId, { source: "dshProjectSync" })'), "retains the freshly created session");
+  assert.ok(!block.includes("connectWorkspace"), "no longer relies on connectWorkspace (does not retain)");
+  assert.ok(block.includes("function showSessionNow(sessionId)"), "synchronous navigation helper for fresh sessions");
+  assert.ok(!block.slice(block.indexOf("function showSessionNow(sessionId)"), block.indexOf("// 打开已有会话")).includes("yxHost.openSession"), "fresh-session navigation must be synchronous");
+  assert.ok(draft.indexOf("retainSession(sessionId)") < draft.indexOf("sessionInput(conversation, sessionId)"), "retain precedes composer lookup");
+  assert.ok(draft.indexOf("retainSession(sessionId)") < draft.indexOf("createDraftAttachments(conversation, sessionId, payload)"), "retain precedes draft attachment registration");
+  assert.ok(draft.includes("if (!shell) throw new Error"), "missing composer is reported instead of silently falling back to another new session");
+
+  // 临时引用必须等主视图接管会话（showSessionNow 同步 retain）之后再释放，否则输入框随作用域释放、草稿丢失。
+  assert.ok(draft.indexOf("if (!showSessionNow(sessionId))") > draft.indexOf("shell.setDraft(payload.text)"), "opens the session after filling the draft");
+  assert.ok(draft.indexOf("} finally {") > draft.indexOf("if (!showSessionNow(sessionId))"), "releases the temporary retention in finally");
+  assert.ok(draft.indexOf("releaseSession(reference)") > draft.indexOf("showSessionNow(sessionId)"), "release follows navigation");
+
+  // 立即处理：发送完成（Host 已受理）并切到会话后再释放 retain；失败也释放，不泄漏引用。
+  const immediate = client.slice(immediateStart, end);
+  assert.match(immediate, /reference = retainSession\(sessionId\);[\s\S]*session\.prompt\(content, "queue"\)[\s\S]*showSessionNow\(sessionId\)[\s\S]*\.finally\(done\)/, "prompt and navigation inside the retained window");
+  assert.match(immediate, /catch \(error\) \{\s*done\(\);\s*return Promise\.reject\(error\);/, "releases on synchronous failure");
+});
+
+test("pipeline page exposes native Yunxiao groups and sends the selected group filter", async () => {
+  const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
+  for (const needle of [
+    "function YxPipelineGroups(",
+    'yxRpc("pipelines.groups"',
+    'className: "yx-section yx-pipeline-layout"',
+    '"data-pipeline-group": id',
+    '"data-pipeline-group": "0"',
+    'h("span", null, "未分组")',
+    "state.pipelineGroup = groupId",
+    "state.pipelineKeywordDraft"
+  ]) {
+    assert.ok(client.includes(needle), "pipeline grouping UI should contain " + needle);
+  }
+  const start = client.indexOf("function loadPipelines() {");
+  const end = client.indexOf("// 流水线详情正文", start);
+  assert.ok(start > 0 && end > start, "loadPipelines source block");
+  const block = client.slice(start, end);
+  assert.match(block, /yxRpc\("pipelines\.list", rpcArgs\(\{[\s\S]*?groupId: requestedGroup/, "list request carries the active group");
+  assert.ok(block.includes('if (requestedGroup !== "all")'), "a failed group request falls back to all pipelines");
+  assert.ok(client.includes("function loadPipelineGroups()"), "group loader");
+  assert.ok(client.includes("reloadPipelinesIfVisible()"), "account changes refresh the pipeline group view");
 });

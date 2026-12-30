@@ -35,6 +35,14 @@ function clampInteger(value, fallback, min, max) {
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 }
 
+function pipelineGroupFilter(value) {
+  const raw = cleanText(value, 128);
+  if (!raw || raw === "all") return "";
+  if (raw === "none") return "0";
+  if (!/^\d+$/.test(raw)) throw new YunxiaoError("流水线分组 ID 无效", 422);
+  return raw;
+}
+
 function normalizeDefectNotification(value) {
   const source = value && typeof value === "object" ? value : {};
   const targetMap = new Map();
@@ -1999,6 +2007,7 @@ function createApiClient(config) {
       workitems: `${root}/workitems`,
       workitemSearch: `${root}/workitems:search`,
       pipelines: `/oapi/v1/flow/organizations/${org}/pipelines`,
+      pipelineGroups: `/oapi/v1/flow/organizations/${org}/pipelineGroups`,
       codeup: `/oapi/v1/codeup/organizations/${org}`,
       testhub: `/oapi/v1/testhub/organizations/${org}`,
       packages: `/oapi/v1/packages/organizations/${org}`
@@ -2329,12 +2338,45 @@ function createApiClient(config) {
     };
   }
 
+  // 云效流水线分组没有单独的数量字段，逐页读全后去重；分组数量通常远小于流水线，
+  // 但仍按服务端每页上限（30）翻页，避免只显示第一页。
+  async function listPipelineGroups(account) {
+    const api = paths(account);
+    const items = [];
+    const seen = new Set();
+    for (let page = 1; page <= 100; page += 1) {
+      const response = await request(account, api.pipelineGroups, { query: { page, perPage: 30 } });
+      if (!Array.isArray(response.payload)) throw new YunxiaoError("云效流水线分组列表接口返回格式异常");
+      for (const item of response.payload) {
+        if (!item || typeof item !== "object") continue;
+        const id = cleanText(item.id ?? item.groupId, 128);
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        items.push({
+          id,
+          name: cleanText(item.name ?? item.pipelineGroupName, 500) || "未命名分组",
+          createTime: item.createTime ?? item.gmtCreate ?? null
+        });
+      }
+      const pages = Number(response.headers.get("x-total-pages") || 0);
+      if ((pages && page >= pages) || (!pages && response.payload.length < 30)) break;
+    }
+    return { items, total: items.length };
+  }
+
   async function listPipelines(account, query = {}) {
     const api = paths(account);
     const page = clampInteger(query.page, 1, 1, 10_000);
     const pageSize = clampInteger(query.pageSize, 20, 1, 30);
-    const response = await request(account, api.pipelines, {
-      query: { page, perPage: pageSize, pipelineName: cleanText(query.keyword, 255), statusList: cleanText(query.statuses, 200) }
+    const groupId = pipelineGroupFilter(query.groupId);
+    const response = await request(account, groupId ? `${api.pipelineGroups}/pipelines` : api.pipelines, {
+      query: {
+        page,
+        perPage: pageSize,
+        pipelineName: cleanText(query.keyword, 255),
+        statusList: cleanText(query.statuses, 200),
+        ...(groupId ? { groupId } : {})
+      }
     });
     if (!Array.isArray(response.payload)) throw new YunxiaoError("云效流水线列表接口返回格式异常");
     const rawItems = response.payload.filter((item) => item && typeof item === "object");
@@ -2344,8 +2386,19 @@ function createApiClient(config) {
       const result = await requestOptional(account, `${api.pipelines}/${encodeURIComponent(id)}/runs/latestPipelineRun`);
       return result.payload && typeof result.payload === "object" ? result.payload : null;
     });
-    const items = rawItems.map((item, index) => mapPipeline({ ...item, latestRun: latest[index] || item.latestRun }));
-    return { items, total: totalFrom(response.headers, page, pageSize, items.length), page, pageSize, scope: "organization" };
+    const items = rawItems.map((item, index) => mapPipeline({
+      ...item,
+      ...(groupId ? { groupId } : {}),
+      latestRun: latest[index] || item.latestRun
+    }));
+    return {
+      items,
+      total: totalFrom(response.headers, page, pageSize, items.length),
+      page,
+      pageSize,
+      groupId: groupId || "all",
+      scope: "organization"
+    };
   }
 
   async function getPipeline(account, pipelineId) {
@@ -2683,6 +2736,7 @@ function createApiClient(config) {
     updateDefectAssignee,
     listProjectMembers,
     createDefectComment,
+    listPipelineGroups,
     listPipelines,
     getPipeline,
     listPipelineBranches,
@@ -2808,9 +2862,10 @@ function mapPipeline(item) {
     name: cleanText(item.pipelineName || item.name || "未命名流水线", 500),
     status: cleanText(item.status || latest.status, 50),
     createAccountId: cleanText(item.createAccountId || item.creatorAccountId, 128),
-    createTime: item.createTime || null,
+    createTime: item.createTime || item.gmtCreate || null,
     updateTime: item.updateTime || latest.updateTime || null,
-    latestRunId: cleanText(item.pipelineRunId || latest.pipelineRunId, 128)
+    latestRunId: cleanText(item.pipelineRunId || latest.pipelineRunId, 128),
+    groupId: cleanText(item.groupId ?? item.pipelineGroupId, 128)
   };
 }
 
@@ -3421,9 +3476,16 @@ function createRpc(store, api, systemNotifier = showSystemNotification, listWork
         if (!defectId || !fileId) throw new YunxiaoError("缺陷 ID 和附件 ID 不能为空", 422);
         return api.getAttachmentData(account, projectId, defectId, fileId);
       }
+      case "pipelines.groups": {
+        const { account } = await accountAndProject(args);
+        return cached(account.id, "pipeline-groups", () => api.listPipelineGroups(account));
+      }
       case "pipelines.list": {
         const { account } = await accountAndProject(args);
-        return cached(account.id, "pipelines", () => api.listPipelines(account, args));
+        const groupId = pipelineGroupFilter(args.groupId);
+        // 分组与全部视图分开缓存，避免云效短暂失败时把“全部流水线”的缓存当成某个分组的结果展示。
+        const cacheKey = groupId ? `pipelines:group:${groupId}` : "pipelines";
+        return cached(account.id, cacheKey, () => api.listPipelines(account, args));
       }
       case "pipeline.get": {
         const { account } = await accountAndProject(args);
@@ -3590,6 +3652,7 @@ function registerTools(ctx, rpc, timeoutMs) {
       additionalProperties: false,
       properties: {
         keyword: { type: "string", description: "流水线名称关键词" },
+        groupId: { type: "string", description: "流水线分组 ID；0 表示未分组，省略表示全部分组" },
         page: { type: "number", description: "页码，默认 1" },
         pageSize: { type: "number", description: "每页数量，默认 20，最多 30" }
       }

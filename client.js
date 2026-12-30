@@ -539,6 +539,24 @@ window.__ModuleLoader__.load({
       ".yx-record-head,.yx-record-foot{display:flex;align-items:center;justify-content:space-between;gap:9px}.yx-record-title{margin:8px 0;color:var(--yx-text);font-size:13.5px;font-weight:600;line-height:1.5}.yx-record-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--yx-muted);font-size:12px}.yx-record-foot{margin-top:10px;padding-top:10px;border-top:1px solid var(--dps-line)}",
       ".yx-pipeline-grid,.yx-tile-grid{grid-template-columns:repeat(auto-fill,minmax(288px,1fr));gap:11px}.yx-pipeline-card,.yx-tile-card{position:relative;overflow:hidden;padding-left:18px}.yx-pipeline-card::before,.yx-tile-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--yx-line-strong)}",
       ".yx-pipeline-card.tone-ok::before,.yx-tile-card.tone-ok::before{background:var(--dps-ok)}.yx-pipeline-card.tone-run::before,.yx-tile-card.tone-run::before{background:var(--dps-warn)}.yx-pipeline-card.tone-fail::before,.yx-tile-card.tone-fail::before{background:var(--dps-danger)}",
+      // 流水线页：左侧云效原生分组筛选，右侧统计条 + 卡片列表（重复的卡片网格宽度与间距沿用上面的 .yx-pipeline-grid）
+      ".yx-section.yx-pipeline-layout{grid-template-columns:208px minmax(0,1fr);gap:14px;align-items:start}",
+      ".yx-pipeline-main{display:grid;gap:14px;min-width:0}",
+      ".yx-pipeline-groups{position:sticky;top:0;display:flex;flex-direction:column;gap:2px;min-width:0;max-height:calc(100vh - 180px);overflow:auto;padding:8px;scrollbar-width:thin}",
+      ".yx-pipeline-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 8px;color:var(--yx-muted);font-size:12px;font-weight:600}",
+      ".yx-pipeline-group-head strong{color:var(--yx-text);font-size:12.5px;font-weight:650}",
+      ".yx-pipeline-group-list{display:flex;flex-direction:column;gap:1px;min-width:0}",
+      ".yx-pipeline-group-item{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 9px;border:0;border-radius:7px;background:transparent;color:var(--yx-text);cursor:pointer;font:inherit;font-size:12.5px;line-height:1.45;text-align:left}",
+      ".yx-pipeline-group-item:hover{background:var(--yx-hover)}",
+      ".yx-pipeline-group-item.active{background:var(--yx-brand-weak);color:var(--yx-brand);font-weight:650}",
+      ".yx-pipeline-group-item>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".yx-pipeline-group-sep{height:1px;margin:5px 4px;background:var(--yx-line)}",
+      ".yx-pipeline-group-label{padding:5px 8px 3px;color:var(--yx-faint);font-size:11px;font-weight:600}",
+      ".yx-pipeline-group-loading{padding:6px 8px;color:var(--yx-muted);font-size:11.5px}",
+      ".yx-pipeline-group-error{display:grid;gap:4px;margin:5px 2px 2px;padding:8px;border:1px solid color-mix(in srgb,var(--dps-warn) 28%,var(--yx-line));border-radius:8px;background:var(--yx-warn-weak);color:var(--yx-warn);font-size:11.5px;line-height:1.45}",
+      ".yx-pipeline-group-error .dps-btn{justify-self:start}",
+      ".yx-pipeline-group-error small{display:block;min-width:0;overflow-wrap:anywhere;color:inherit;opacity:.85}",
+      "@container(max-width:920px){.yx-section.yx-pipeline-layout{grid-template-columns:minmax(0,1fr)}.yx-pipeline-groups{position:static;max-height:none;overflow:visible;padding:7px}.yx-pipeline-group-head{display:none}.yx-pipeline-group-list{flex-direction:row;align-items:center;gap:4px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}.yx-pipeline-group-item{flex:none;width:auto;min-height:30px;padding:4px 10px;white-space:nowrap}.yx-pipeline-group-sep,.yx-pipeline-group-label{display:none}.yx-pipeline-group-error{display:flex;flex:none;align-items:center;gap:6px;margin:0;padding:3px 8px;border:0;background:transparent}.yx-pipeline-group-error small{display:none}.yx-pipeline-group-loading{flex:none;padding:4px 8px}}",
       ".yx-pbar{height:6px;margin:8px 0 2px;border-radius:999px;background:var(--dps-tag);overflow:hidden}.yx-pbar i{display:block;height:100%;border-radius:999px;background:var(--dps-ok)}",
       ".yx-defect-grid{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:11px}.yx-defect-card .yx-defect-row-subject{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.45}",
       ".yx-defect-row{display:flex;flex-direction:column;gap:6px}.yx-defect-row-meta{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}.yx-defect-row-title{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;color:var(--yx-text);text-align:left}.yx-defect-row-title:hover .yx-defect-row-subject{color:var(--dps-brand)}",
@@ -7645,6 +7663,10 @@ window.__ModuleLoader__.load({
         defectMembersLoading: false,
         pipelines: { items: [], total: 0, page: 1, pageSize: YX_PAGE_SIZE },
         pipelineKeyword: "",
+        pipelineKeywordDraft: "",
+        pipelineGroup: "all",
+        pipelineGroups: { items: [], loaded: false, loading: false, error: "", stale: false, cachedAt: "" },
+        pipelineGroupsScope: "",
         dashboard: { loaded: false },
         code: { repos: [], total: 0, page: 1, pageSize: YX_PAGE_SIZE, keyword: "", loaded: false, detail: null },
         tests: { plans: [], total: 0, page: 1, pageSize: YX_PAGE_SIZE, loaded: false },
@@ -7674,6 +7696,9 @@ window.__ModuleLoader__.load({
       var onViewportResize = null;
       // 云效页面级 React root（main 内容区与 headSlot 页头各一个）；render()/stop() 前统一 unmount。
       var pageReactRoots = new Set();
+      // 流水线分组 / 列表请求序号：快速切换分组或刷新时只接受最后一次请求的结果，避免旧响应覆盖新选择。
+      var pipelineGroupLoadRevision = 0;
+      var pipelineLoadRevision = 0;
       function mountYxReact(container, element) {
         var reactRoot = ReactDomClient.createRoot(container);
         pageReactRoots.add(reactRoot);
@@ -7714,6 +7739,31 @@ window.__ModuleLoader__.load({
         return (account && account.id || "") + ":" + (project && project.id || "");
       }
 
+      function pipelineScopeKey(account) {
+        var current = account || selectedAccount();
+        return current ? current.id + ":" + (current.organizationId || "") : "";
+      }
+
+      // 切换账号 / 组织时清空流水线页状态，避免把上一个账号的分组、关键词或分页结果带过去。
+      function resetPipelineBrowser() {
+        var pageSize = state.pipelines && state.pipelines.pageSize || YX_PAGE_SIZE;
+        state.pipelines = { items: [], total: 0, page: 1, pageSize: pageSize };
+        state.pipelineKeyword = "";
+        state.pipelineKeywordDraft = "";
+        state.pipelineGroup = "all";
+        state.pipelineGroups = { items: [], loaded: false, loading: false, error: "", stale: false, cachedAt: "" };
+        state.pipelineGroupsScope = pipelineScopeKey();
+        pipelineGroupLoadRevision += 1;
+        pipelineLoadRevision += 1;
+        if (main) setBusy(main, false);
+      }
+
+      function reloadPipelinesIfVisible() {
+        if (state.tab !== "pipelines" || !selectedProject()) return;
+        loadPipelineGroups();
+        loadPipelines();
+      }
+
       function updateSubtitle() {
         var account = selectedAccount();
         var project = selectedProject();
@@ -7722,7 +7772,13 @@ window.__ModuleLoader__.load({
 
       function loadState() {
         return yxRpc("state.get").then(function (value) {
+          var previousAccount = selectedAccount();
           state.server = value;
+          var nextAccount = selectedAccount();
+          if (!previousAccount || !nextAccount || previousAccount.id !== nextAccount.id
+            || previousAccount.organizationId !== nextAccount.organizationId) {
+            resetPipelineBrowser();
+          }
           updateSubtitle();
           return value;
         });
@@ -7737,7 +7793,10 @@ window.__ModuleLoader__.load({
           loadDefects();
           loadDefectFilterOptions();
         }
-        if (tab === "pipelines" && selectedProject()) loadPipelines();
+        if (tab === "pipelines" && selectedProject()) {
+          loadPipelineGroups();
+          loadPipelines();
+        }
         if (tab === "overview" && !state.workspacesLoaded) {
           state.workspacesLoaded = true;
           loadWorkspaces();
@@ -8163,7 +8222,7 @@ window.__ModuleLoader__.load({
             state.projects = [];
             return loadState();
           }).then(function () { return notifier ? notifier.refresh() : null; })
-            .then(function () { notificationAssigneesScope = ""; render(); yxToast("账号已保存"); });
+            .then(function () { notificationAssigneesScope = ""; render(); reloadPipelinesIfVisible(); yxToast("账号已保存"); });
         };
         dialog.renderBody(h(YxAccountFormBody, { model: model, editing: editing }));
         dialog.renderFoot(h(YxAccountFormActions, { onSave: save, onCancel: dialog.close }));
@@ -8176,7 +8235,7 @@ window.__ModuleLoader__.load({
           state.projects = [];
           return loadState();
         }).then(function () { return notifier ? notifier.refresh() : null; })
-          .then(function () { notificationAssigneesScope = ""; render(); }).catch(function (error) { yxToast(error.message, true); });
+          .then(function () { notificationAssigneesScope = ""; render(); reloadPipelinesIfVisible(); }).catch(function (error) { yxToast(error.message, true); });
       }
 
       function removeAccount(account) {
@@ -8185,7 +8244,7 @@ window.__ModuleLoader__.load({
             state.projects = [];
             return loadState();
           }).then(function () { return notifier ? notifier.refresh() : null; })
-            .then(function () { notificationAssigneesScope = ""; render(); yxToast("账号已删除"); });
+            .then(function () { notificationAssigneesScope = ""; render(); reloadPipelinesIfVisible(); yxToast("账号已删除"); });
         }, { title: "删除账号", danger: true, okLabel: "删除" });
       }
 
@@ -8521,7 +8580,10 @@ window.__ModuleLoader__.load({
       function applyAdaptivePageSize(tab) {
         var adaptive = adaptivePageSizeFor(tab);
         if (!adaptive) return false;
-        var desired = computeGridPageSize((main && main.clientWidth) || 1200, 299, adaptive.rowPitch, adaptive.maxPageSize);
+        var listWidth = (main && main.clientWidth) || 1200;
+        // 流水线页宽容器下有 208px 分组栏 + 14px 间距，卡片列数要按扣除后的宽度估算。
+        if (tab === "pipelines" && listWidth >= 920) listWidth -= 222;
+        var desired = computeGridPageSize(listWidth, 299, adaptive.rowPitch, adaptive.maxPageSize);
         if (desired === adaptive.pageState.pageSize) return false;
         adaptive.pageState.pageSize = desired;
         adaptive.pageState.page = 1;
@@ -8590,21 +8652,34 @@ window.__ModuleLoader__.load({
         } catch (error) { /* 接口不可用：返回 null */ }
         return null;
       }
-      // 绑定的工作区 → 该工作区可复用（必要时新建）的空白会话
-      function connectWorkspace(workspaceId) {
-        const uiWorkspace = hostService("uiWorkspace");
-        if (uiWorkspace && typeof uiWorkspace.connectWorkspace === "function") return Promise.resolve(uiWorkspace.connectWorkspace(workspaceId));
-        return createSession(workspaceId);
-      }
+      // 绑定的工作区 → 新建会话
       function createSession(workspaceId) {
         const sessions = hostService("sessions");
         if (!sessions || typeof sessions.create !== "function") return Promise.reject(new Error("会话服务尚未就绪，请重启页面后重试"));
         return Promise.resolve(sessions.create({ workspaceId: workspaceId }));
       }
+      // 新会话刚创建时不在任何界面引用里（未 retain）：此时 sessions.binding / conversation.input.shell 都取不到。
+      // 写入草稿或发送前由这里临时 retain；随后 showSessionNow 同步切到主视图接管该会话，再释放临时引用。
+      function retainSession(sessionId) {
+        const sessions = hostService("sessions");
+        if (!sessions || typeof sessions.retain !== "function") throw new Error("会话服务尚未就绪，请重启页面后重试");
+        return sessions.retain(sessionId, { source: "dshProjectSync" });
+      }
+      function releaseSession(reference) {
+        try { if (reference && typeof reference.release === "function") reference.release(); } catch (error) { /* 已释放 */ }
+      }
+      // 同步把主视图切到该会话（主视图会持有自己的引用）；必须在释放临时引用之前调用，否则新会话的输入框会被释放
+      function showSessionNow(sessionId) {
+        const uiWorkspace = hostService("uiWorkspace");
+        if (uiWorkspace && typeof uiWorkspace.openSession === "function") { uiWorkspace.openSession(sessionId); return true; }
+        const sessions = hostService("sessions");
+        if (sessions && typeof sessions.open === "function") { sessions.open(sessionId); return true; }
+        return false;
+      }
+      // 打开已有会话（运行详情等入口沿用）：沿用 yxHost.openSession（会等会话进入清单再打开），缺省时退回 uiWorkspace / sessions.open
       function openSession(sessionId) {
         if (yxHost.openSession) { yxHost.openSession(sessionId); return; }
-        const sessions = hostService("sessions");
-        if (sessions && typeof sessions.open === "function") sessions.open(sessionId);
+        showSessionNow(sessionId);
       }
 
       function runHandleDefect(item, mode) {
@@ -8644,14 +8719,15 @@ window.__ModuleLoader__.load({
         })).then((images) => ({ text: text, images: images.filter(Boolean) }));
       }
 
-      // 把图片注册为会话草稿附件。当前宿主：conversation.createDrafts(sessionId, files) → 输入框 addAttachments(ids)；
+      // 把图片注册为会话草稿附件。当前宿主：conversation.createDrafts(sessionId, files, false) → 输入框 addAttachments(ids)；
       // 兼容旧接口 createDraftImages / addImages。宿主没有草稿附件能力时返回 unsupported，调用方提示「仅带入文字」。
       function createDraftAttachments(conversation, sessionId, payload) {
         if (!payload.images.length) return null;
         const files = payload.images.map(base64ToFile);
         let registered = null;
         try {
-          if (typeof conversation.createDrafts === "function") registered = conversation.createDrafts(sessionId, files);
+          // uploadImages=false：草稿图片不后台上传，发送时随消息以内联图片提交（草稿阶段即可显示预览）
+          if (typeof conversation.createDrafts === "function") registered = conversation.createDrafts(sessionId, files, false);
           else if (typeof conversation.createDraftImages === "function") registered = conversation.createDraftImages(files);
         } catch (error) { registered = null; }
         if (!registered || !registered.length) return { unsupported: true, ids: [], release: () => {} };
@@ -8672,51 +8748,61 @@ window.__ModuleLoader__.load({
         return false;
       }
 
-      // 草稿：复用工作区当前空白会话（无空白会话时新建），把图片与文本放进输入框，不发送。返回是否跳过了图片。
+      // 草稿：在绑定工作区新建会话，把图片与文本放进输入框，不发送；随后切到该会话。返回是否跳过了图片。
       function sendHandleDraft(workspaceId, payload) {
         const conversation = handleConversation();
-        const sessions = hostService("sessions");
-        return connectWorkspace(workspaceId).then((sessionId) => {
-          const shell = sessionInput(conversation, sessionId);
-          const summary = sessions && sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
-          const record = summary && summary.byId ? summary.byId[sessionId] : null;
-          const isBlank = !record || Boolean(record.blank);
-          const hasDraft = Boolean(shell && shell.snapshot && String(shell.snapshot.draft || "").trim());
-          if (!shell || hasDraft || !isBlank) {
-            return createSession(workspaceId).then((freshId) => ({ sessionId: freshId, shell: sessionInput(conversation, freshId) }));
+        return createSession(workspaceId).then((sessionId) => {
+          let reference = null;
+          try {
+            reference = retainSession(sessionId);
+            const shell = sessionInput(conversation, sessionId);
+            if (!shell) throw new Error("会话输入框尚未就绪，请重试");
+            const draft = createDraftAttachments(conversation, sessionId, payload);
+            let attached = true;
+            if (draft && draft.ids.length) {
+              attached = addDraftImages(shell, draft);
+              if (!attached) draft.release();
+            }
+            shell.setDraft(payload.text);
+            if (!showSessionNow(sessionId)) throw new Error("无法打开新建会话，请在左侧工作区列表点击该会话");
+            return Boolean(draft && (draft.unsupported || !attached));
+          } finally {
+            releaseSession(reference);
           }
-          return { sessionId: sessionId, shell: shell };
-        }).then((target) => {
-          if (!target.shell) throw new Error("会话输入框尚未就绪，请重试");
-          const draft = createDraftAttachments(conversation, target.sessionId, payload);
-          let attached = true;
-          if (draft && draft.ids.length) {
-            attached = addDraftImages(target.shell, draft);
-            if (!attached) draft.release();
-          }
-          target.shell.setDraft(payload.text);
-          openSession(target.sessionId);
-          return Boolean(draft && (draft.unsupported || !attached));
         });
       }
 
-      // 立即处理：新建会话并直接发送（文本 + base64 图片），随后切换到该会话。
+      // 立即处理：在绑定工作区新建会话并直接发送（文本 + base64 图片），随后切换到该会话。
       function sendHandleImmediate(workspaceId, payload) {
+        const sessions = hostService("sessions");
         return createSession(workspaceId).then((sessionId) => {
-          const sessions = hostService("sessions");
-          const binding = sessions && typeof sessions.binding === "function" ? sessions.binding(sessionId) : null;
-          const session = binding && binding.session;
-          if (!session || typeof session.prompt !== "function") throw new Error("新会话尚未就绪，请重试");
-          const content = payload.images.map((image) => ({ type: "image", mediaType: image.mediaType, data: image.data, name: image.name }));
-          content.push({ type: "text", text: payload.text });
-          return Promise.resolve(session.prompt(content, "queue")).then((result) => {
-            if (!result || result.ok === false) {
-              const detail = result && result.error ? result.error.code + ": " + result.error.message : "未知错误";
-              throw new Error("发送失败：" + detail);
-            }
-            openSession(sessionId);
-            return false;
-          });
+          let reference = null;
+          let released = false;
+          const done = () => {
+            if (released) return;
+            released = true;
+            releaseSession(reference);
+            reference = null;
+          };
+          try {
+            reference = retainSession(sessionId);
+            const binding = sessions && typeof sessions.binding === "function" ? sessions.binding(sessionId) : reference.binding;
+            const session = binding && binding.session;
+            if (!session || typeof session.prompt !== "function") throw new Error("新会话尚未就绪，请重试");
+            const content = payload.images.map((image) => ({ type: "image", mediaType: image.mediaType, data: image.data, name: image.name }));
+            content.push({ type: "text", text: payload.text });
+            return Promise.resolve(session.prompt(content, "queue")).then((result) => {
+              if (!result || result.ok === false) {
+                const detail = result && result.error ? result.error.code + ": " + result.error.message : "未知错误";
+                throw new Error("发送失败：" + detail);
+              }
+              if (!showSessionNow(sessionId)) throw new Error("缺陷已发送，但无法打开新会话，请在左侧工作区列表点击该会话");
+              return false;
+            }).finally(done);
+          } catch (error) {
+            done();
+            return Promise.reject(error);
+          }
         });
       }
 
@@ -9025,13 +9111,66 @@ window.__ModuleLoader__.load({
           items.map(function (item, index) { return h(YxPipelineCard, { key: item.id || index, item: item }); })
         );
       }
+      function pipelineGroupName(groupId) {
+        if (!groupId || groupId === "all") return "";
+        if (String(groupId) === "0") return "未分组";
+        var groups = (state.pipelineGroups && state.pipelineGroups.items) || [];
+        var hit = groups.find(function (item) { return String(item.id) === String(groupId); });
+        return hit && hit.name || "当前分组";
+      }
+
+      function YxPipelineGroups({ active, groups, loaded, loading, error, stale, onSelect, onRetry }) {
+        var items = groups || [];
+        var failed = Boolean(error);
+        return h("aside", { className: "dps-card yx-pipeline-groups", "aria-label": "流水线分组" },
+          h("div", { className: "yx-pipeline-group-head" },
+            h("strong", null, "流水线分组"),
+            h("span", { className: "dps-muted" }, loading ? "读取中…" : loaded && !failed ? items.length + " 个" : "")
+          ),
+          h("div", { className: "yx-pipeline-group-list", role: "group", "aria-label": "按流水线分组筛选" },
+            h("button", {
+              type: "button", className: "yx-pipeline-group-item" + (active === "all" ? " active" : ""),
+              "aria-pressed": active === "all", onClick: function () { onSelect("all"); }
+            }, h("span", null, "全部流水线")),
+            failed
+              ? h("div", { className: "yx-pipeline-group-error" },
+                  h("span", null, "分组读取失败"),
+                  h("small", { title: String(error) }, /权限|403|permission/i.test(String(error))
+                    ? "请为云效令牌补上「流水线分组」只读权限"
+                    : String(error)),
+                  h(YxButton, { text: "重试", cls: "yx-btn-sm", onClick: onRetry })
+                )
+              : h(React.Fragment, null,
+                  h("div", { className: "yx-pipeline-group-sep" }),
+                  h("div", { className: "yx-pipeline-group-label" }, stale ? "云效分组（缓存）" : "云效分组"),
+                  items.map(function (group) {
+                    var id = String(group.id);
+                    return h("button", {
+                      key: id, type: "button", title: group.name || "未命名分组",
+                      className: "yx-pipeline-group-item" + (active === id ? " active" : ""),
+                      "aria-pressed": active === id, "data-pipeline-group": id,
+                      onClick: function () { onSelect(id); }
+                    }, h("span", null, group.name || "未命名分组"));
+                  }),
+                  loaded
+                    ? h("button", {
+                        type: "button", className: "yx-pipeline-group-item" + (active === "0" ? " active" : ""),
+                        "aria-pressed": active === "0", "data-pipeline-group": "0",
+                        onClick: function () { onSelect("0"); }
+                      }, h("span", null, "未分组"))
+                    : h("div", { className: "yx-pipeline-group-loading" }, "正在读取分组…")
+                )
+          )
+        );
+      }
+
       function YxPipelinesPage() {
-        var [keyword, setKeyword] = React.useState(state.pipelineKeyword || "");
+        var [keyword, setKeyword] = React.useState(state.pipelineKeywordDraft || "");
         var account = selectedAccount();
         var project = selectedProject();
         if (!account || !project) return h(YxRequirementCard, { account: account, project: project });
         var items = state.pipelines.items || [];
-        // 统计条：总数取服务端，运行状态计数来自当前页。
+        // 统计条：总数取服务端（当前分组 + 关键词范围），运行状态计数来自当前页。
         var counts = { ok: 0, run: 0, fail: 0, other: 0 };
         items.forEach(function (item) {
           var kind = statusClass(item.status);
@@ -9040,16 +9179,33 @@ window.__ModuleLoader__.load({
           else if (kind === "fail") counts.fail++;
           else counts.other++;
         });
+        var groupsState = state.pipelineGroups || { items: [], loaded: false, loading: false, error: "", stale: false };
+        var activeGroup = state.pipelineGroup || "all";
+        var groupTitle = activeGroup === "all" ? "全部流水线" : activeGroup === "0" ? "未分组" : pipelineGroupName(activeGroup);
+        function updateKeyword(value) {
+          setKeyword(value);
+          state.pipelineKeywordDraft = value;
+        }
         function searchPipelines() {
           state.pipelineKeyword = keyword.trim();
+          state.pipelineKeywordDraft = keyword;
           state.pipelines.page = 1;
           loadPipelines();
         }
         function clearPipelines() {
           if (!state.pipelineKeyword && !keyword) return;
           state.pipelineKeyword = "";
+          state.pipelineKeywordDraft = "";
           setKeyword("");
           state.pipelines.page = 1;
+          loadPipelines();
+        }
+        function selectGroup(groupId) {
+          groupId = String(groupId);
+          if (state.pipelineGroup === groupId) return;
+          state.pipelineGroup = groupId;
+          state.pipelines.page = 1;
+          render();
           loadPipelines();
         }
         function onPage(next) { state.pipelines.page = next; loadPipelines(); }
@@ -9058,31 +9214,43 @@ window.__ModuleLoader__.load({
             h("input", {
               className: "dps-input", type: "text", placeholder: "流水线名称", "aria-label": "按名称搜索流水线",
               value: keyword,
-              onChange: function (event) { setKeyword(event.target.value); },
+              onChange: function (event) { updateKeyword(event.target.value); },
               onKeyDown: function (event) { if (event.key === "Enter") searchPipelines(); }
             })
           ),
           h(YxButton, { text: "查询", cls: "primary", onClick: searchPipelines }),
           h(YxButton, { text: "清空", onClick: clearPipelines })
         );
-        return h("section", { className: "yx-section" },
-          h("div", { className: "dps-stats yx-stats" },
-            h(YxStatTile, { label: "全部流水线", value: state.pipelines.total || items.length, hint: "本页 " + items.length + " 条" }),
-            h(YxStatTile, { label: "最近成功", tone: "ok", value: counts.ok, hint: "本页计数" }),
-            h(YxStatTile, { label: "运行中", tone: "run", value: counts.run, hint: "本页计数" }),
-            h(YxStatTile, { label: "最近失败", tone: "fail", value: counts.fail, hint: "本页计数" }),
-            h(YxStatTile, { label: "暂无运行", value: counts.other, hint: "本页计数" })
-          ),
-          h("div", { className: "dps-card" },
-            h("div", { className: "yx-list-toolbar" },
-              filters,
-              h(YxPager, { pageData: state.pipelines, onPage: onPage })
+        var emptyDetail = state.pipelineKeyword
+          ? "当前分组下没有名称匹配的流水线。"
+          : activeGroup === "all"
+            ? "当前账号在该组织中可能没有流水线权限。"
+            : "当前分组下暂无流水线。";
+        return h("section", { className: "yx-section yx-pipeline-layout" },
+          h(YxPipelineGroups, {
+            active: activeGroup, groups: groupsState.items, loaded: Boolean(groupsState.loaded),
+            loading: Boolean(groupsState.loading), error: groupsState.error || "", stale: Boolean(groupsState.stale),
+            onSelect: selectGroup, onRetry: loadPipelineGroups
+          }),
+          h("div", { className: "yx-pipeline-main" },
+            h("div", { className: "dps-stats yx-stats" },
+              h(YxStatTile, { label: groupTitle, value: state.pipelines.total || items.length, hint: "本页 " + items.length + " 条" }),
+              h(YxStatTile, { label: "最近成功", tone: "ok", value: counts.ok, hint: "本页计数" }),
+              h(YxStatTile, { label: "运行中", tone: "run", value: counts.run, hint: "本页计数" }),
+              h(YxStatTile, { label: "最近失败", tone: "fail", value: counts.fail, hint: "本页计数" }),
+              h(YxStatTile, { label: "暂无运行", value: counts.other, hint: "本页计数" })
             ),
-            state.pipelines.stale ? h("div", { className: "dps-callout warn" }, "云效暂时不可用，当前为 " + formatDate(state.pipelines.cachedAt) + " 的缓存。") : null,
-            !items.length
-              ? h(YxEmpty, { title: "暂无流水线", detail: "当前账号在该组织中可能没有流水线权限。" })
-              : h(YxPipelineGrid, { items: items }),
-            h(YxPager, { pageData: state.pipelines, onPage: onPage })
+            h("div", { className: "dps-card" },
+              h("div", { className: "yx-list-toolbar" },
+                filters,
+                h(YxPager, { pageData: state.pipelines, onPage: onPage })
+              ),
+              state.pipelines.stale ? h("div", { className: "dps-callout warn" }, "云效暂时不可用，当前为 " + formatDate(state.pipelines.cachedAt) + " 的缓存。") : null,
+              !items.length
+                ? h(YxEmpty, { title: "暂无流水线", detail: emptyDetail })
+                : h(YxPipelineGrid, { items: items }),
+              h(YxPager, { pageData: state.pipelines, onPage: onPage })
+            )
           )
         );
       }
@@ -9090,18 +9258,95 @@ window.__ModuleLoader__.load({
         mountYxReact(main, h(YxPipelinesPage));
         if (headSlot) mountYxReact(headSlot, h(YxPageHead, {
           title: "流水线",
-          desc: "组织级列表，可查看代码源、运行记录和任务日志，并手动触发运行。",
-          actions: [h(YxButton, { key: "refresh", text: "刷新", onClick: loadPipelines })]
+          desc: "按云效分组筛选流水线，可查看代码源、运行记录和任务日志，并手动触发运行。",
+          actions: [h(YxButton, { key: "refresh", text: "刷新", onClick: refreshPipelines })]
         }));
+      }
+      function refreshPipelines() {
+        loadPipelineGroups();
+        return loadPipelines();
+      }
+
+      function loadPipelineGroups() {
+        var account = selectedAccount();
+        if (!account) return Promise.resolve();
+        var scope = pipelineScopeKey(account);
+        if (state.pipelineGroupsScope !== scope) {
+          resetPipelineBrowser();
+          scope = pipelineScopeKey(account);
+        }
+        var revision = ++pipelineGroupLoadRevision;
+        state.pipelineGroups.loading = true;
+        if (state.tab === "pipelines") render();
+        return yxRpc("pipelines.groups", rpcArgs({})).then(function (result) {
+          if (revision !== pipelineGroupLoadRevision || pipelineScopeKey() !== scope) return;
+          var groups = result && Array.isArray(result.items) ? result.items : [];
+          state.pipelineGroups = {
+            items: groups,
+            loaded: true,
+            loading: false,
+            error: "",
+            stale: Boolean(result && result.stale),
+            cachedAt: result && result.cachedAt || ""
+          };
+          var selected = state.pipelineGroup || "all";
+          var fallback = selected !== "all" && selected !== "0"
+            && !groups.some(function (group) { return String(group.id) === String(selected); });
+          if (fallback) {
+            state.pipelineGroup = "all";
+            state.pipelines.page = 1;
+          }
+          if (state.tab === "pipelines") {
+            render();
+            if (fallback) {
+              yxToast("该分组已不存在，已切换回全部流水线");
+              loadPipelines();
+            }
+          }
+        }).catch(function (error) {
+          if (revision !== pipelineGroupLoadRevision || pipelineScopeKey() !== scope) return;
+          var message = error && error.message ? error.message : String(error);
+          state.pipelineGroups = { items: [], loaded: true, loading: false, error: message, stale: false, cachedAt: "" };
+          var fallback = Boolean(state.pipelineGroup && state.pipelineGroup !== "all");
+          if (fallback) {
+            state.pipelineGroup = "all";
+            state.pipelines.page = 1;
+          }
+          if (state.tab === "pipelines") {
+            render();
+            if (fallback) loadPipelines();
+          }
+        });
       }
 
       function loadPipelines() {
-        if (!selectedProject()) return render();
+        if (!selectedProject()) return Promise.resolve();
         applyAdaptivePageSize("pipelines");
+        var revision = ++pipelineLoadRevision;
+        var requestedGroup = state.pipelineGroup || "all";
+        var scope = pipelineScopeKey();
         setBusy(main, true);
-        yxRpc("pipelines.list", rpcArgs({ page: state.pipelines.page, pageSize: state.pipelines.pageSize, keyword: state.pipelineKeyword })).then(function (result) {
-          state.pipelines = result; render();
-        }).catch(function (error) { yxToast(error.message, true); }).finally(function () { setBusy(main, false); });
+        return yxRpc("pipelines.list", rpcArgs({
+          page: state.pipelines.page,
+          pageSize: state.pipelines.pageSize,
+          keyword: state.pipelineKeyword,
+          groupId: requestedGroup
+        })).then(function (result) {
+          if (revision !== pipelineLoadRevision || pipelineScopeKey() !== scope) return;
+          state.pipelines = result;
+          render();
+        }).catch(function (error) {
+          if (revision !== pipelineLoadRevision || pipelineScopeKey() !== scope) return;
+          yxToast(error && error.message ? error.message : String(error), true);
+          if (requestedGroup !== "all") {
+            state.pipelineGroup = "all";
+            state.pipelines.page = 1;
+            render();
+            loadPipelines();
+          }
+        }).finally(function () {
+          if (revision === pipelineLoadRevision) setBusy(main, false);
+        });
       }
 
       // 流水线详情正文（React）：自己拉取 pipeline.get + pipeline.runs，三态（读取中 / 失败 / 数据）由 state 表达。
@@ -10997,7 +11242,10 @@ window.__ModuleLoader__.load({
       // 当前页签需要的首屏数据（挂载与切换账号 / 项目后调用）
       function loadTabData() {
         if (state.tab === "defects" && selectedProject()) { loadDefects(); loadDefectFilterOptions(); }
-        else if (state.tab === "pipelines" && selectedProject()) loadPipelines();
+        else if (state.tab === "pipelines" && selectedProject()) {
+          loadPipelineGroups();
+          loadPipelines();
+        }
         else if (state.tab === "dashboard") loadDashboard();
         if (state.tab === "overview" && !state.workspacesLoaded) {
           state.workspacesLoaded = true;
