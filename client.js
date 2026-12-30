@@ -281,9 +281,36 @@ window.__ModuleLoader__.load({
       ".dps-doc-view p{margin:.5em 0;line-height:1.75}.dps-doc-view ul,.dps-doc-view ol{margin:.45em 0;padding-left:1.4em}.dps-doc-view li{margin:.25em 0;line-height:1.7}",
       ".dps-doc-view code{padding:1px 5px;border-radius:5px;background:var(--dps-tag);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}",
       ".dps-doc-view pre{margin:.6em 0;padding:10px 12px;border-radius:8px;background:var(--dps-panel2);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;overflow:auto;white-space:pre-wrap;word-break:break-word}",
-      ".dps-doc-view blockquote{margin:.5em 0;padding:2px 12px;border-left:3px solid var(--dps-line-strong);color:var(--dps-muted)}",
+      ".dps-doc-view blockquote{margin:.6em 0;padding:8px 12px;border-left:3px solid var(--dps-brand-solid);border-radius:0 8px 8px 0;background:var(--dps-brand-weak);color:var(--dps-text)}",
+      ".dps-doc-view blockquote p{margin:.25em 0}",
       ".dps-doc-view table{width:100%;margin:.8em 0;border-collapse:collapse;font-size:12.5px}.dps-doc-view th,.dps-doc-view td{padding:6px 10px;border:1px solid var(--dps-line);text-align:left;vertical-align:top;line-height:1.6}.dps-doc-view th{background:var(--dps-panel2);font-weight:600;white-space:nowrap}",
       ".dps-doc-view a{color:var(--dps-brand)}",
+      // Markdown 增强：加粗 = 重点词，==高亮== = 荧光笔，独占一行的 **标签** = 小节标题，- [ ] 验收清单，> [!IMPORTANT] 提示卡
+      ".dps-doc-view strong{color:var(--dps-brand);font-weight:650}",
+      ".dps-doc-view mark{padding:0 3px;border-radius:3px;background:var(--dps-warn-weak);color:var(--dps-text)}",
+      ".dps-doc-view .dps-md-label{display:flex;align-items:center;gap:6px;margin:14px 0 5px;font-size:13px;line-height:1.4;font-weight:650;color:var(--dps-brand)}",
+      ".dps-doc-view .dps-md-label::before{content:\"\";flex:none;width:3px;height:12px;border-radius:2px;background:var(--dps-brand-solid)}",
+      ".dps-doc-view ul.dps-md-checks{list-style:none;margin:.4em 0;padding-left:0;display:grid;gap:3px}",
+      ".dps-doc-view ul.dps-md-checks>li{display:flex;align-items:flex-start;gap:7px;margin:0;line-height:1.65}",
+      ".dps-doc-view ul.dps-md-checks .dps-md-box{position:relative;flex:none;width:14px;height:14px;margin-top:3px;border:1.5px solid var(--dps-line-strong);border-radius:4px;background:var(--dps-panel)}",
+      ".dps-doc-view ul.dps-md-checks>li.done .dps-md-box{border-color:var(--dps-ok);background:var(--dps-ok)}",
+      ".dps-doc-view ul.dps-md-checks>li.done .dps-md-box::after{content:\"\";position:absolute;left:3px;top:0;width:4px;height:7px;border:solid var(--dps-panel);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}",
+      ".dps-doc-view .dps-md-alert{margin:.6em 0;padding:9px 12px;border:1px solid color-mix(in srgb,var(--dps-brand) 30%,var(--dps-line));border-radius:8px;background:var(--dps-brand-weak)}",
+      ".dps-doc-view .dps-md-alert p{margin:.25em 0}",
+      ".dps-doc-view .dps-md-alert-title{display:flex;align-items:center;gap:6px;margin-bottom:3px;font-size:12px;font-weight:650;color:var(--dps-brand)}",
+      ".dps-doc-view .dps-md-alert.tip{border-color:color-mix(in srgb,var(--dps-ok) 28%,var(--dps-line));background:var(--dps-ok-weak)}",
+      ".dps-doc-view .dps-md-alert.tip .dps-md-alert-title{color:var(--dps-ok)}",
+      ".dps-doc-view .dps-md-alert.warning,.dps-doc-view .dps-md-alert.caution{border-color:color-mix(in srgb,var(--dps-warn) 32%,var(--dps-line));background:var(--dps-warn-weak)}",
+      ".dps-doc-view .dps-md-alert.warning .dps-md-alert-title,.dps-doc-view .dps-md-alert.caution .dps-md-alert-title{color:var(--dps-warn)}",
+      // 任务说明 / 交接正文：轻量 Markdown 阅读态
+      ".dps-md-body{min-width:0;font-size:13px;line-height:1.7;white-space:normal;overflow-wrap:anywhere}",
+      ".dps-md-body>:first-child{margin-top:0}.dps-md-body>:last-child{margin-bottom:0}",
+      ".dps-md-body p{margin:.45em 0;line-height:1.75}",
+      // 旧任务说明（## / ### 标题写法）同样按分区标题渲染，旧数据无需迁移即可受益
+      ".dps-md-body h2{margin:16px 0 5px;padding-left:8px;border-left:3px solid var(--dps-brand-solid);font-size:13.5px;line-height:1.4;font-weight:650;color:var(--dps-brand)}",
+      ".dps-md-body h3{margin:12px 0 4px;font-size:13px;line-height:1.45;font-weight:650;color:var(--dps-text)}",
+      ".dps-desc-box{padding:10px 12px 11px}",
+      ".dps-task-desc-head{display:flex;align-items:center;gap:6px;margin:0 0 6px;padding:0 0 6px;border-bottom:1px solid var(--dps-line);color:var(--dps-muted);font-size:11.5px;font-weight:650;letter-spacing:.02em}",
       ".dps-doc-paper{padding:14px 18px 18px;max-width:820px}.dps-doc-paper h1{margin-top:.2em}.dps-doc-paper h2{scroll-margin:12px}.dps-doc-paper h2.flash{animation:dps-flash 1.5s ease-out}.dps-doc-paper .dps-doc-hint{color:var(--dps-faint);font-style:italic}",
       ".dps-doc-preview{max-height:320px;overflow:auto;scrollbar-width:thin}",
       ".dps-doc-parts{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap;margin:0 0 2px;padding:3px;border:1px solid var(--dps-line);border-radius:9px;background:var(--dps-panel2);width:fit-content}",
@@ -1140,6 +1167,7 @@ window.__ModuleLoader__.load({
     function inlineMd(text) {
       let s = esc(text);
       s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+      s = s.replace(/==([^=]+)==/g, "<mark>$1</mark>");
       s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
       s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
       s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
@@ -1152,7 +1180,22 @@ window.__ModuleLoader__.load({
       const out = [];
       let inCode = false, listMode = null;
       const hintCls = (text) => (opts && opts.hints && /^（[^（）]*）$/.test(text.trim())) ? ' class="dps-doc-hint"' : "";
-      const closeList = () => { if (listMode) { out.push("</" + listMode + ">"); listMode = null; } };
+      const closeList = () => {
+        if (!listMode) return;
+        out.push(listMode === "ul-check" ? "</ul>" : "</" + listMode + ">");
+        listMode = null;
+      };
+      const openList = (mode) => {
+        if (listMode === mode) return;
+        closeList();
+        out.push(mode === "ul-check" ? '<ul class="dps-md-checks">' : mode === "ul" ? "<ul>" : "<ol>");
+        listMode = mode;
+      };
+      // 独占一行的 **标签**（任务说明模板里的「**重点**」等）渲染为带色条的小标题
+      const labelHtml = (line) => {
+        const m = line.match(/^\*\*([^*]{1,20})\*\*$/);
+        return m ? '<div class="dps-md-label">' + inlineMd(m[1]) + "</div>" : null;
+      };
       for (let i = 0; i < lines.length; i++) {
         const raw = lines[i];
         const line = raw.replace(/\s+$/, "");
@@ -1185,17 +1228,46 @@ window.__ModuleLoader__.load({
           continue;
         }
         if (/^(---|\*\*\*)\s*$/.test(line)) { closeList(); out.push("<hr/>"); continue; }
-        const quote = line.match(/^>\s?(.*)$/);
-        if (quote) { closeList(); out.push("<blockquote>" + inlineMd(quote[1]) + "</blockquote>"); continue; }
+        // 引用块（连续 `>` 行合并）：首行 [!IMPORTANT] / [!WARNING] 等按提示卡渲染，普通引用高亮显示
+        if (/^>\s?/.test(line)) {
+          closeList();
+          const quote = [];
+          while (i < lines.length && /^>\s?/.test(lines[i].replace(/\s+$/, ""))) {
+            quote.push(lines[i].replace(/\s+$/, "").replace(/^>\s?/, ""));
+            i++;
+          }
+          i--;
+          const alert = quote.length ? quote[0].trim().match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/i) : null;
+          const kind = alert ? alert[1].toLowerCase() : "";
+          const inner = (alert ? quote.slice(1) : quote)
+            .filter((ln) => ln.trim())
+            .map((ln) => labelHtml(ln) || "<p>" + inlineMd(ln) + "</p>")
+            .join("");
+          if (kind) {
+            const title = ({ note: "说明", tip: "提示", important: "重点", warning: "注意", caution: "警示" })[kind];
+            out.push('<div class="dps-md-alert ' + kind + '"><div class="dps-md-alert-title">' + title + "</div>" + inner + "</div>");
+          } else {
+            out.push("<blockquote>" + inner + "</blockquote>");
+          }
+          continue;
+        }
+        const label = labelHtml(line);
+        if (label) { closeList(); out.push(label); continue; }
         const ul = line.match(/^\s*[-*]\s+(.*)$/);
         if (ul) {
-          if (listMode !== "ul") { closeList(); out.push("<ul>"); listMode = "ul"; }
-          out.push("<li" + hintCls(ul[1]) + ">" + inlineMd(ul[1]) + "</li>");
+          const check = ul[1].match(/^\[([ xX])\]\s*(.*)$/);
+          if (check) {
+            openList("ul-check");
+            out.push('<li class="dps-md-check' + (check[1] !== " " ? " done" : "") + '"><span class="dps-md-box" aria-hidden="true"></span>' + inlineMd(check[2]) + "</li>");
+          } else {
+            openList("ul");
+            out.push("<li" + hintCls(ul[1]) + ">" + inlineMd(ul[1]) + "</li>");
+          }
           continue;
         }
         const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
         if (ol) {
-          if (listMode !== "ol") { closeList(); out.push("<ol>"); listMode = "ol"; }
+          openList("ol");
           out.push("<li" + hintCls(ol[1]) + ">" + inlineMd(ol[1]) + "</li>");
           continue;
         }
@@ -3509,6 +3581,17 @@ window.__ModuleLoader__.load({
           false, restore, { side: true }
         );
       }
+      // 任务说明 / 交接正文：轻量 Markdown 渲染为阅读态（引用块=重点卡、**加粗**=重点词、- [ ] =验收清单）
+      function TaskDescBody({ text }) {
+        const ref = React.useRef(null);
+        React.useEffect(() => {
+          if (ref.current) bindXref(ref.current);
+        }, [text]);
+        return h("div", {
+          ref, className: "dps-doc-view dps-md-body",
+          dangerouslySetInnerHTML: { __html: mdToHtml(text) }
+        });
+      }
       function TaskStatusBadge({ task }) {
         const st = taskDisplayStatus(task);
         return h("span", { className: "dps-badge " + (st.key || ""), title: st.title ? st.title : undefined }, st.label || "");
@@ -3550,12 +3633,13 @@ window.__ModuleLoader__.load({
           if (latest) {
             out.push(h("details", { key: "detail", className: "dps-details" },
               h("summary", null, "任务说明"),
-              h("div", { className: "dps-handoff", style: { marginTop: "6px" } },
-                h("div", { className: "dps-handoff-body" }, task.detail))
+              h("div", { className: "dps-handoff dps-desc-box", style: { marginTop: "6px" } },
+                h(TaskDescBody, { text: task.detail }))
             ));
           } else {
-            out.push(h("div", { key: "detail", className: "dps-handoff" },
-              h("div", { className: "dps-handoff-body" }, task.detail)));
+            out.push(h("div", { key: "detail", className: "dps-handoff dps-desc-box" },
+              h("div", { className: "dps-task-desc-head" }, "任务说明"),
+              h(TaskDescBody, { text: task.detail })));
           }
         }
         if (oldHandoffs.length) {
@@ -3565,7 +3649,7 @@ window.__ModuleLoader__.load({
               const reps = (task.responses || []).filter((r) => r.handoffAt === hnd.at);
               return h("div", { key: index, className: "dps-handoff", style: { marginTop: "6px" } },
                 h("div", { className: "dps-handoff-head" }, fmtTime(hnd.at) + " · " + (hnd.device || "")),
-                h("div", { className: "dps-handoff-body" }, hnd.content),
+                h(TaskDescBody, { text: hnd.content }),
                 reps.length ? h("div", { className: "dps-muted" },
                   "我的回答：" + reps.map((r) => (r.kind === "choice" ? "选择：" : "补充：") + String(r.answer || "").slice(0, 200)).join("；")) : null
               );
@@ -5374,7 +5458,7 @@ window.__ModuleLoader__.load({
                   onClick: () => { goTab("tasks"); setTimeout(() => openTaskDrawerV5(task.id), 0); }
                 })
               ),
-              h("div", { className: "dps-handoff-body" }, latest ? latest.content : (task.detail || "任务暂无交接结果"))
+              h(TaskDescBody, { text: latest ? latest.content : (task.detail || "任务暂无交接结果") })
             ));
           } else {
             out.push(h("div", { key: "manual-target", className: "dps-box" }, h("div", { className: "dps-muted" }, "关联任务已不存在")));
@@ -12127,15 +12211,11 @@ window.__ModuleLoader__.load({
         && (!needDocs || docCodes.length > 0)
         && (!needSessions || inputIds.length > 0);
       const toggle = (list, setList, value) => setList(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
-      const modeLabel = (mode) => {
-        const direct = mode === "auto";
-        if (serverKind === "execute") return direct ? "直接执行" : "先输入要求";
-        if (serverKind === "review" || serverKind === "review-sessions") return direct ? "直接审核" : "先输入补充要求";
-        if (serverKind === "docs-init") return direct ? "直接初始化" : "先输入要求";
-        if (serverKind === "doc") return direct ? "直接执行" : "先输入要求";
-        return direct ? "直接开始" : "新建后输入";
-      };
-      const defaultMode = { execute: "auto", review: "auto", "review-sessions": "auto", "docs-init": "auto", doc: "wait", task: "wait", custom: "wait" }[serverKind] || "wait";
+      // 输入框场景只做动作配置：一律等用户输入并点击发送后由 pre-step 激活
+      const confirmLabel = needsNew ? "新建会话后输入" : "确定";
+      const confirmTitle = needsNew
+        ? "为当前工作区新建一个空白会话承接该动作，输入并发送后开始"
+        : "把该动作写入当前空白会话，输入并发送后开始";
       const clearAction = () => {
         if (busy) return;
         if (!action) { closeActionPanel(true); return; }
@@ -12149,7 +12229,7 @@ window.__ModuleLoader__.load({
         }).catch((e) => setError(e instanceof Error ? e.message : String(e)))
           .finally(() => { setBusy(false); refresh(); });
       };
-      const apply = (mode) => {
+      const apply = () => {
         if (!canApply || busy) return;
         if (serverKind === "none") { clearAction(); return; }
         const payload = {
@@ -12157,7 +12237,7 @@ window.__ModuleLoader__.load({
           taskCode: needTask ? chosenTask : "",
           docCodes: needDocs ? docCodes : [],
           sessionIds: needSessions ? inputIds : [],
-          startMode: mode
+          startMode: "wait"
         };
         setBusy(true); setError("");
         const call = needsNew
@@ -12184,10 +12264,10 @@ window.__ModuleLoader__.load({
       const noneKind = serverKind === "none";
       const noteText = noneKind
         ? (active ? "动作已锁定，不能改为非指定" : (action ? "改为非指定，保留会话记录" : "普通会话（未指定动作）"))
-        : (needsNew ? "新建会话承接该动作" : "写入当前空白会话，启动后锁定");
+        : (needsNew ? "新建会话承接该动作，输入并发送后开始" : "写入当前空白会话，输入并发送后开始");
       const noteTitle = noneKind
         ? (active ? "当前会话动作已锁定，不能改为非指定；请直接新建会话" : (action ? "改为非指定后保留该会话记录，不再注入动作流程" : "当前为普通会话，未指定动作"))
-        : (needsNew ? "将为当前工作区新建一个会话承接该动作" : "配置写入当前空白会话，发送或启动后锁定");
+        : (needsNew ? "将为当前工作区新建一个空白会话承接该动作，输入并发送后启动" : "配置写入当前空白会话，由你输入并点击发送后启动并锁定");
       const panelStyle = menuPos
         ? Object.assign(
             { left: menuPos.left + "px", maxHeight: menuPos.maxHeight + "px" },
@@ -12239,8 +12319,11 @@ window.__ModuleLoader__.load({
                 onClick: () => { if (action && !active) clearAction(); else closeActionPanel(true); }
               }, active && action ? "动作已锁定" : (action ? "改为非指定" : "确定")))
           : h("div", { className: "dpa-modes" },
-              h("button", { type: "button", className: "dpa-mode" + (defaultMode === "wait" ? " primary" : ""), disabled: !canApply || busy, onClick: () => apply("wait") }, modeLabel("wait")),
-              h("button", { type: "button", className: "dpa-mode" + (defaultMode === "auto" ? " primary" : ""), disabled: !canApply || busy, onClick: () => apply("auto") }, modeLabel("auto"))));
+              h("button", {
+                type: "button", className: "dpa-mode primary",
+                disabled: !canApply || busy, title: confirmTitle,
+                onClick: apply
+              }, confirmLabel)));
       return h(React.Fragment, null,
         h("button", {
           ref: pillRef, type: "button", className: "dpa-pill",

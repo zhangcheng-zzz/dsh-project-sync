@@ -1148,7 +1148,7 @@ function createService(options) {
       "【项目工作台会话动作（插件直接注入，配置已锁定）】",
       `类型：${label}；项目：${entry.project.code}「${entry.project.name}」${targets ? `；目标：${targets}` : ""}`,
       `流程文件：${playbookFile}`,
-      "开始工作前先读取该流程文件并严格按其步骤执行；用户消息只是补充要求，不改变动作类型与目标（除非用户明确要求改做别的，改做别的应在工作台新建动作）。"
+      "开始工作前先读取该流程文件并严格按其步骤执行；用户消息是补充要求或开始信号，不改变动作类型与目标（除非用户明确要求改做别的，改做别的应在工作台新建动作）。"
     ];
     if (rec.state !== ACTIVE_STATE) lines.push("本会话处于“等用户输入”模式：用户在本会话的第一条消息即开始信号。");
     if (kind === "review" || kind === "review-sessions") {
@@ -1304,6 +1304,19 @@ function createService(options) {
     if (kind === "docs-init") return `文档生成会话 · ${projectCode}`;
     if (kind === "task") return `任务沟通会话 · ${projectCode}`;
     return `新会话 · ${projectCode}`;
+  };
+  // 自动启动的首条文本：动作类型 + 编号，以用户来源发送；DSH 只从用户消息生成会话标题（否则新会话显示「未命名」）
+  const actionMessageOf = (kind, projectCode, cfg = {}) => {
+    const label = actionLabel(kind, cfg.taskCode || "");
+    const docCodes = Array.isArray(cfg.docCodes) ? cfg.docCodes : [];
+    const target = kind === "review" || kind === "review-sessions"
+      ? (cfg.reviewCode || cfg.taskCode || projectCode || "")
+      : kind === "execute" || kind === "task"
+        ? (cfg.taskCode || "")
+        : kind === "doc"
+          ? (docCodes.length <= 3 ? docCodes.join("、") : `${docCodes[0]} 等 ${docCodes.length} 篇`)
+          : (projectCode || "");
+    return target ? `${label} ${target}` : label;
   };
   // 校验并结构化动作；项目内数据必须在库中存在，目标字段随类型收敛。
   const resolveActionConfig = async (projectId, args = {}) => {
@@ -1487,8 +1500,10 @@ function createService(options) {
     const brief = actionTargetsBrief(record);
     const summary = options.summary || `项目工作台动作开始 · ${label}${brief ? " · " + brief : ""}`;
     const content = options.content || "请按本会话的项目工作台动作开始执行。";
+    const userText = cleanText(options.userText, 200);
     try {
-      const res = await actionWaker({ sessionId, content, summary });
+      // userText 仅用于本次自动启动（首条用户消息）；继续 / 兜底等消息不传，仍走插件通知
+      const res = await actionWaker({ sessionId, content, summary, userText });
       return { ok: true, result: res };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
@@ -1755,7 +1770,9 @@ function createService(options) {
       let startError = null;
       if (cfg.startMode === "auto") {
         const act = await activateSessionAction(sessionId, "composer");
-        const wake = await wakeSessionAction(sessionId, record);
+        const wake = await wakeSessionAction(sessionId, record, {
+          userText: actionMessageOf(cfg.kind, cfg.projectCode, { ...cfg, reviewCode: cfg.reviewCode || (act && act.reviewCode) || "" })
+        });
         started = Boolean(wake.ok);
         startError = wake.ok ? null : wake.error;
       }
@@ -3050,8 +3067,10 @@ function createService(options) {
         let started = false;
         let startError = null;
         if (startMode === "auto") {
-          await activateSessionAction(snap.pending.sessionId, "reuse");
-          const wake = await wakeSessionAction(snap.pending.sessionId, { ...action, docCodes: cfg.docCodes });
+          const act = await activateSessionAction(snap.pending.sessionId, "reuse");
+          const wake = await wakeSessionAction(snap.pending.sessionId, { ...action, docCodes: cfg.docCodes }, {
+            userText: actionMessageOf(kind, project.code, { ...cfg, reviewCode: cfg.reviewCode || (act && act.reviewCode) || "" })
+          });
           started = Boolean(wake.ok);
           startError = wake.ok ? null : wake.error;
         }
@@ -3128,8 +3147,10 @@ function createService(options) {
       let started = false;
       let startError = null;
       if (startMode === "auto") {
-        await activateSessionAction(sessionId, "direct");
-        const wake = await wakeSessionAction(sessionId, record);
+        const act = await activateSessionAction(sessionId, "direct");
+        const wake = await wakeSessionAction(sessionId, record, {
+          userText: actionMessageOf(kind, project.code, { ...cfg, reviewCode: cfg.reviewCode || (act && act.reviewCode) || "" })
+        });
         started = Boolean(wake.ok);
         startError = wake.ok ? null : wake.error;
       }
@@ -3820,7 +3841,7 @@ function createRpc(service) {
 const PROMPT_SECTION_TEXT = [
   "项目工作台（dsh-project-sync）：当前工作区若已绑定项目，开始工作前先调用 pm_get_context（含文档清单、主任务 / 子任务与进度汇总、可开工 / 被阻塞任务、未关闭审核）。",
   "可用技能（按需自动加载）：pm-task（创建任务）· pm-subtask（按需创建子任务）· pm-doc（文档撰写）· pm-execute（执行任务）· pm-review-diff（审核未提交代码）· pm-review-sessions（按会话记录审核）。",
-  "规则：每个项目固定有一篇概览文档（保持简短：简介 / 规则 / 文档索引），其他文档没有分类、格式自由，分两种形态：业务规则型主题文档可用双文本——content 是业务正文（默认阅读），可选的 implContent 是实现链路附卷（AI / 开发按需读，pm_get_doc(code, withImpl: true)）；规范 / 维护 / 纯 AI 索引类文档保持单文本。业务正文不写类名、方法名、表名、接口路径与源码索引，只讲角色、规则、计算（含算例）、边界与待确认；链路附卷写入口 / 调用链 / 表 / 源码索引与实现风险，不抄业务规则。没有需求 / 模块 / 阶段；任务创建以沟通为主，由 agent 经 pm_create_task 落库（只写标题 + 说明，不选流程），执行 / 审核按需发起；大任务由 agent 在任务沟通或执行会话中按需提出子任务拆分并用 pm_create_subtasks 落库，子任务直接生效并可执行（不单独显示在任务列表；列表与其他任务同款行布局，含子任务的行内带「含子任务」标识，点击展开进度看板与子任务列表，主任务状态与平均推进由子任务汇总；顶部可按全部 / 普通任务 / 存在子任务筛选）；任务完成须由用户在工作台点「完成」确认（agent 不得置 done）；文档正文由 agent 沟通后总结并通过 pm_update_doc 写入（新文档也由 agent 经 pm_update_doc 新建）；审核会话必须新建、不得续用任务会话；点「审核」只新建独立审核会话，首次直接执行或用户首条消息发送时由插件自动落库审核记录并把关联任务置为审核中（不再由 AI 负责），AI 直接读取当前审核记录开始分析；人工审核不建会话，由人在工作台审核页查看任务结果后直接点通过 / 不通过（通过即验收完成、任务直接完成，不通过按策略回到进行中）；用户消息里的 [[DOC-xxx]] 是项目工作台文档引用（不是工作区文件路径），用 pm_get_doc(code) 按需读取当前正文。会话纪要登记从工作台发起或在输入框动作元素里指定过动作的会话；动作配置（类型、目标、流程文件）由插件按会话直接注入，不在用户消息里，无需用户重复说明；直接在 agent 中发起且未指定动作的会话不关联、不要补登记（pm_link_session 会自动跳过），不需要查询工作区的会话记录。执行任务的认领 / 进行中同样由插件在首次直接执行或用户首条消息时自动完成，若 pm_get_context 显示任务仍为待开始或被阻塞，再按流程兜底。"
+  "规则：每个项目固定有一篇概览文档（保持简短：简介 / 规则 / 文档索引），其他文档没有分类、格式自由，分两种形态：业务规则型主题文档可用双文本——content 是业务正文（默认阅读），可选的 implContent 是实现链路附卷（AI / 开发按需读，pm_get_doc(code, withImpl: true)）；规范 / 维护 / 纯 AI 索引类文档保持单文本。业务正文不写类名、方法名、表名、接口路径与源码索引，只讲角色、规则、计算（含算例）、边界与待确认；链路附卷写入口 / 调用链 / 表 / 源码索引与实现风险，不抄业务规则。没有需求 / 模块 / 阶段；任务创建以沟通为主，由 agent 经 pm_create_task 落库（只写标题 + 说明，不选流程；说明用轻量 Markdown 短模板：引用块写「**目标**：一句话」，**重点** 1–3 条、`**范围**`、`**验收**` 用 `- [ ]` 清单，不写 HTML），执行 / 审核按需发起；大任务由 agent 在任务沟通或执行会话中按需提出子任务拆分并用 pm_create_subtasks 落库，子任务直接生效并可执行（不单独显示在任务列表；列表与其他任务同款行布局，含子任务的行内带「含子任务」标识，点击展开进度看板与子任务列表，主任务状态与平均推进由子任务汇总；顶部可按全部 / 普通任务 / 存在子任务筛选）；任务完成须由用户在工作台点「完成」确认（agent 不得置 done）；文档正文由 agent 沟通后总结并通过 pm_update_doc 写入（新文档也由 agent 经 pm_update_doc 新建）；审核会话必须新建、不得续用任务会话；点「审核」只新建独立审核会话，首次直接执行或用户首条消息发送时由插件自动落库审核记录并把关联任务置为审核中（不再由 AI 负责），AI 直接读取当前审核记录开始分析；人工审核不建会话，由人在工作台审核页查看任务结果后直接点通过 / 不通过（通过即验收完成、任务直接完成，不通过按策略回到进行中）；用户消息里的 [[DOC-xxx]] 是项目工作台文档引用（不是工作区文件路径），用 pm_get_doc(code) 按需读取当前正文。会话纪要登记从工作台发起或在输入框动作元素里指定过动作的会话；动作配置（类型、目标、流程文件）由插件按会话直接注入，不在用户消息里，无需用户重复说明；直接在 agent 中发起且未指定动作的会话不关联、不要补登记（pm_link_session 会自动跳过），不需要查询工作区的会话记录。执行任务的认领 / 进行中同样由插件在首次直接执行或用户首条消息时自动完成，若 pm_get_context 显示任务仍为待开始或被阻塞，再按流程兜底。"
 ].join("\n");
 
 const SKILLS = [
@@ -3837,11 +3858,25 @@ const SKILLS = [
       "## 步骤",
       "1. `pm_get_context`：读项目现有任务与文档清单，避免重复建任务。",
       "2. 明确目标、范围、验收要点 / 完成标准（一次 2–4 个关键点）：先从用户消息、项目文档和工作区材料中提取；材料不足或信息有歧义时再问，不要编造。",
-      "3. 整理任务清单：每条只有标题 + 说明（目标、范围、验收要点与续作需要的上下文）；有明确先后依赖时才写 dependsOn（填已有任务编号，如 TASK-003）。",
+      "3. 整理任务清单：每条只有标题 + 说明（按下文「任务说明格式」写，轻量 Markdown）；有明确先后依赖时才写 dependsOn（填已有任务编号，如 TASK-003）。",
       "4. 信息明确时直接整理标题 + 说明并调用 `pm_create_task` 落库（可一次多条），不必再问「要不要创建」；仅在关键信息缺失、范围有歧义或拟一次创建多条时，先向用户确认清单。落库后汇报任务编号。",
       "5. 如任务需要拆成子任务：在当前会话里向用户说明子任务、依赖顺序与冲突点，用户确认后按 pm-subtask 调用 `pm_create_subtasks(parentCode, items, note?)` 落库；子任务直接生效、可按依赖执行，不单独显示在任务列表，收在主任务行内「含子任务」标识的展开面板（进度看板 + 子任务列表）。不要另起会话，也不要重复创建同一主任务的子任务。",
       "6. 不在这个会话里开始执行任务；需要执行时由用户在任务页点「执行」新建执行会话。",
       "7. 收尾：`pm_link_session(summary, decisions, outputs)`（仅更新从工作台发起的会话纪要；直接在 agent 中发起的会话自动跳过）。",
+      "",
+      "## 任务说明格式（短，轻量 Markdown，不写 HTML）",
+      "> **目标**：一句话说清做什么、达到什么结果。",
+      "",
+      "**重点**",
+      "- 最关键的口径 / 限制 / 取舍（1–3 条，关键词加粗）",
+      "",
+      "**范围**",
+      "- 要做什么 / 不做什么",
+      "",
+      "**验收**",
+      "- [ ] 可检查的完成标准（2–4 条）",
+      "",
+      "可省略不适用的小节；需要背景时在「目标」后加一段「背景」（只写理解所需的一两句）。细节、代码路径、数据现状放项目文档并用 [[DOC-xxx]] 引用，不要堆在说明里。",
       "",
       "## 规则",
       "- 创建任务只填标题与说明：不问优先级、负责人、工时，也不在创建时选执行 / 审核 / 子任务流程。",
@@ -3862,7 +3897,7 @@ const SKILLS = [
       "## 步骤",
       "1. `pm_get_context` 与 `pm_get_doc`：读目标任务的说明、交接记录、概览文档规则与其他文档，理解任务范围。",
       "2. 判断是否需要拆：普通小任务直接执行，不需要拆；只有范围大、可拆成多个可独立验证步骤的主任务才拆（一般 2–8 个子任务）。子任务只挂在主任务下（最多两级）。",
-      "3. 在当前会话里向用户说明子任务拆分建议：按可独立交付验证的步骤拆成子任务，逐个写清标题、说明（范围与验证要点）、依赖顺序；写清并发 / 顺序 / 冲突调整。得到用户确认后再落库。",
+      "3. 在当前会话里向用户说明子任务拆分建议：按可独立交付验证的步骤拆成子任务，逐个写清标题、说明（按 pm-task 的「任务说明格式」，可省背景）、依赖顺序；写清并发 / 顺序 / 冲突调整。得到用户确认后再落库。",
       "4. 调用 `pm_create_subtasks(parentCode, items, note?)` 一次落库：items 每行「标题 | 说明 | 依赖子任务标题」或对象数组 {title, detail, dependsOn, priority, estHours}。子任务直接生效、可按依赖领取；同一主任务只保留一批子任务，成功创建后不要重复调用。",
       "5. 汇报创建的子任务编号与依赖顺序；不替用户把子任务置 done（完成由用户在子任务行点「完成」确认）。需要执行某个可开工子任务时，由用户点「执行」或另起执行会话。",
       "6. 如主任务已有子任务，需要调整时直接操作现有子任务（认领 / 更新 / 删除），不要重复创建整批。",
@@ -3871,6 +3906,7 @@ const SKILLS = [
       "## 规则",
       "- 子任务在当前会话中提出并落库，不新建专门会话；子任务创建后直接生效，主任务的状态 / 进度（平均推进）由子任务实时汇总。",
       "- 不按前端 / 后端机械拆层；按可交付、可验证的步骤拆。",
+      "- 子任务说明同样用轻量 Markdown 短模板（> **目标**、**重点**、**范围**、**验收** 清单），不写 HTML。",
       "- 大部分普通任务不拆子任务，直接走 pm-execute 执行流程。"
     ].join("\n")
   },
@@ -4308,7 +4344,7 @@ function registerTools(ctx, service) {
       properties: {
         projectCode: codeParam,
         title: { type: "string", description: "任务标题（单条创建时必填）" },
-        detail: { type: "string", description: "任务说明：目标、范围、验收要点、续作需要的上下文（可选）" },
+        detail: { type: "string", description: "任务说明（可选，轻量 Markdown，不写 HTML）：> **目标**：一句话；**重点**（1–3 条口径 / 限制，关键词加粗）；**范围**（做什么 / 不做什么）；**验收**（- [ ] 可检查的完成标准）" },
         dependsOn: { type: "array", items: { type: "string" }, description: "必须先完成的任务编号（可选，如 [\"TASK-003\"]）" },
         items: {
           type: "array",
@@ -4318,7 +4354,7 @@ function registerTools(ctx, service) {
             additionalProperties: false,
             properties: {
               title: { type: "string", description: "任务标题" },
-              detail: { type: "string", description: "任务说明（可选）" },
+              detail: { type: "string", description: "任务说明（可选，格式同 detail）" },
               dependsOn: { type: "array", items: { type: "string" }, description: "必须先完成的任务编号（可选）" }
             },
             required: ["title"]
@@ -4357,7 +4393,7 @@ function registerTools(ctx, service) {
         claim: { type: "boolean", description: "true = 认领：负责人设为当前用户，待办/已取消的任务进入进行中（被依赖阻塞或含子任务的主任务会被拒绝）" },
         status: { type: "string", description: "目标状态：todo/doing/review/cancelled；完工请置 review 并停止（done 由用户在工作台点「完成」确认，传入会被拒绝）", enum: TASK_STATUSES },
         progress: { type: "number", description: "进度 0-100（叶子任务）" },
-        detail: { type: "string", description: "补充任务说明/完成说明" },
+        detail: { type: "string", description: "补充任务说明 / 完成说明（任务说明用轻量 Markdown 短模板，格式见 pm_create_task）" },
         priority: { type: "string", description: "优先级", enum: PRIORITIES },
         dependsOn: { type: "array", items: { type: "string" }, description: "必须先完成的任务编号（如 [\"TASK-005\"]）；保存时检测环" },
         handoff: { type: "string", description: "结果卡（状态/结论/要点；需人工时加待选择/待提供，格式见 pm-execute），随本次更新一并写入" }
@@ -4536,7 +4572,7 @@ function registerTools(ctx, service) {
 
   define({
     name: "pm_create_subtasks",
-    description: "为大任务创建子任务：在任务沟通 / 执行 / 通用会话中发现任务过大时，先向用户说明子任务拆分建议与依赖顺序，用户确认后为 parentCode（主任务）一次创建子任务并落库；子任务直接生效、按依赖排队可领取，不单独显示在任务列表，而是收在主任务行「含子任务」标识点击展开的面板（进度看板 + 子任务列表；操作方式与主任务一致）；任务列表顶部可按全部 / 普通任务 / 存在子任务筛选。不另起会话，同一主任务只保留一批子任务，已有子任务时会拒绝重复创建。items 每行「标题 | 说明 | 依赖（子任务标题，逗号分隔）」，或对象数组 {title, detail, dependsOn, priority, estHours}。",
+    description: "为大任务创建子任务：在任务沟通 / 执行 / 通用会话中发现任务过大时，先向用户说明子任务拆分建议与依赖顺序，用户确认后为 parentCode（主任务）一次创建子任务并落库；子任务直接生效、按依赖排队可领取，不单独显示在任务列表，而是收在主任务行「含子任务」标识点击展开的面板（进度看板 + 子任务列表；操作方式与主任务一致）；任务列表顶部可按全部 / 普通任务 / 存在子任务筛选。不另起会话，同一主任务只保留一批子任务，已有子任务时会拒绝重复创建。items 每行「标题 | 说明 | 依赖（子任务标题，逗号分隔）」，或对象数组 {title, detail, dependsOn, priority, estHours}；说明用与任务相同的轻量 Markdown 短模板（可省背景），不写 HTML。",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -4835,6 +4871,44 @@ async function hostGatewayInvoke(ctx, namespace, method, args) {
   }
 }
 
+/**
+ * 唤醒工作台会话：自动启动（job.userText 非空）时先以用户来源发送「类型 + 编号」首条文本，
+ * 让 DSH 据此生成会话标题；失败或继续执行（无 userText）时回退为插件来源通知。
+ */
+async function dispatchActionWake(ctx, job) {
+  const source = { kind: "project-sync-action", form: "notice", summary: job.summary };
+  const content = [{ type: "text", text: job.content }];
+  const requestId = `dps-action-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const controller = typeof ctx.get === "function" ? ctx.get("sessionController") : null;
+  if (job.userText) {
+    try {
+      if (!controller || !controller.commands || typeof controller.commands.prompt !== "function") {
+        throw new Error("宿主未提供会话发送接口");
+      }
+      await controller.commands.prompt({
+        requestId, sessionId: job.sessionId, mode: "queue",
+        content: [{ type: "text", text: String(job.userText) }]
+      }, { kind: "user", rpcId: requestId });
+      return { accepted: true, asUser: true };
+    } catch (error) {
+      console.warn("[dsh-project-sync] action user prompt failed, falling back to notice:", error instanceof Error ? error.message : error);
+    }
+  }
+  let agent = null;
+  try {
+    const agents = typeof ctx.get === "function" ? ctx.get("agents") : null;
+    if (agents && typeof agents.get === "function") agent = agents.get(job.sessionId);
+  } catch { agent = null; }
+  if (agent && typeof agent.followup === "function") {
+    agent.followup({ content, source });
+    return { accepted: true };
+  }
+  if (controller && controller.commands && typeof controller.commands.prompt === "function") {
+    return controller.commands.prompt({ requestId, sessionId: job.sessionId, mode: "queue", content }, source);
+  }
+  throw new Error("目标会话尚未就绪，请稍后在会话里输入消息触发");
+}
+
 /** 可选服务挂载：服务缺失时静默跳过（profile 未启用该能力时不影响插件其余部分） */
 function mountOptional(ctx, deps, label, mount) {
   if (typeof ctx.inject !== "function") return;
@@ -4910,30 +4984,9 @@ function apply(ctx, suppliedConfig = {}) {
     }
     throw new Error("原执行会话尚未就绪，请稍后重试");
   });
-  // 直接执行 / 直接继续：以插件来源通知唤醒会话（不是用户气泡），配置本身由系统提示按会话注入
-  service.attachActionWaker(async (job) => {
-    const source = { kind: "project-sync-action", form: "notice", summary: job.summary };
-    const content = [{ type: "text", text: job.content }];
-    let agent = null;
-    try {
-      const agents = typeof ctx.get === "function" ? ctx.get("agents") : null;
-      if (agents && typeof agents.get === "function") agent = agents.get(job.sessionId);
-    } catch { agent = null; }
-    if (agent && typeof agent.followup === "function") {
-      agent.followup({ content, source });
-      return { accepted: true };
-    }
-    const controller = typeof ctx.get === "function" ? ctx.get("sessionController") : null;
-    if (controller && controller.commands && typeof controller.commands.prompt === "function") {
-      return controller.commands.prompt({
-        requestId: `dps-action-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-        sessionId: job.sessionId,
-        mode: "queue",
-        content
-      }, source);
-    }
-    throw new Error("目标会话尚未就绪，请稍后在会话里输入消息触发");
-  });
+  // 直接执行 / 直接继续：配置本身由系统提示按会话注入；自动启动的首条消息以用户来源发出「类型 + 编号」，
+  // 让 DSH 据此生成会话标题（只认 user 来源消息，插件通知会让新会话一直显示「未命名」）；失败或续作时回退插件通知
+  service.attachActionWaker((job) => dispatchActionWake(ctx, job));
   // 技能：6 个运行时技能，模型按描述自动加载（无需每次指定）
   mountOptional(ctx, ["skills"], "skills", (c) => {
     if (typeof c.skills.register !== "function") return () => {};
@@ -5031,6 +5084,7 @@ export {
   createService,
   defaultStore,
   deriveStage,
+  dispatchActionWake,
   gitSnapshot,
   insertTasks,
   inject,

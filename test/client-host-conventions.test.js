@@ -579,3 +579,20 @@ test("composer action panel uses compact custom listboxes with ellipsis text", (
   assert.ok(client.includes("width:min(300px,calc(100vw - 16px))"));
   assert.ok(!client.includes(".dpa-dialog"));
 });
+
+test("composer action panel only configures the action and waits for the user to send", () => {
+  const start = client.indexOf("function ComposerActionControl(");
+  const end = client.indexOf("function apply(ctx)", start);
+  assert.ok(start > 0 && end > start);
+  const control = client.slice(start, end);
+  assert.ok(!control.includes('apply("auto")'), "no direct-start button in the composer panel");
+  assert.ok(!control.includes('startMode: mode'), "composer always submits wait mode");
+  assert.ok(control.includes('startMode: "wait"'));
+  assert.ok(!control.includes("直接开始"));
+  assert.ok(!control.includes("直接执行"));
+  assert.ok(!control.includes("直接审核"));
+  assert.ok(!control.includes("直接初始化"));
+  const modeButtons = control.slice(control.indexOf("dpa-modes"));
+  assert.ok(modeButtons.includes('className: "dpa-mode primary"'), "single primary confirm button");
+  assert.equal((modeButtons.match(/className: "dpa-mode primary"/g) || []).length, 2, "one confirm button per branch (noneKind / action)");
+});

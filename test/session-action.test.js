@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createService } from "../index.js";
+import { createService, dispatchActionWake } from "../index.js";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -43,7 +43,7 @@ async function setup(t) {
   return { service, project, created, wakes, overview: bund.docs[0], dir };
 }
 
-test("execute auto-start activates, claims task, injects prompt and wakes without user message", async (t) => {
+test("execute auto-start activates, claims task, injects prompt and wakes with action text", async (t) => {
   const { service, project, wakes } = await setup(t);
   const { task } = await service.taskCreate({ projectId: project.id, title: "自动执行测试" });
   const res = await service.sessionStart({ projectId: project.id, kind: "execute", taskCode: task.code });
@@ -55,6 +55,7 @@ test("execute auto-start activates, claims task, injects prompt and wakes withou
   assert.ok(!("composer" in res), "会话不再返回输入框 composer 预填");
   assert.equal(wakes.length, 1, "auto 模式由插件来源通知唤醒");
   assert.match(wakes[0].summary, /执行任务/);
+  assert.equal(wakes[0].userText, `执行任务 ${task.code}`, "自动启动的首条消息是「类型 + 编号」，供 DSH 生成会话标题");
   const bundle = await service.projectOpen({ id: project.id });
   const nowTask = bundle.tasks.find((x) => x.id === task.id);
   assert.equal(nowTask.status, "doing", "首次直接执行由插件认领并置进行中");
@@ -130,6 +131,7 @@ test("review auto-start creates running review before wake", async (t) => {
   assert.equal(wakes.length, 1);
   const bundle = await service.projectOpen({ id: project.id });
   const review = bundle.reviews[0];
+  assert.equal(wakes[0].userText, `审核 ${review.code}`, "审核首条消息用刚生成的审核编号");
   assert.equal(review.status, "running");
   assert.equal(bundle.tasks.find((x) => x.id === task.id).activeReview.code, review.code);
   const prompt = service.actionPromptText(res.sessionId);
@@ -165,6 +167,7 @@ test("workspace reverse lookup resolves project, manual set on blank session and
   });
   assert.equal(setAuto.started, true);
   assert.equal(wakes.length, 1);
+  assert.equal(wakes[0].userText, `执行任务 ${task.code}`);
   await assert.rejects(() => service.sessionActionSet({
     sessionId: "sess-blank", cwd: repoRoot, projectId: project.id, kind: "custom", startMode: "wait"
   }), /已锁定/);
@@ -182,6 +185,76 @@ test("continue wake uses plugin notice and does not take a new action", async (t
   assert.equal(wakes.length, 1);
   assert.match(wakes[0].summary, /继续/);
   assert.match(wakes[0].summary, new RegExp(task.code));
+  assert.equal(wakes[0].userText, "", "继续执行仍走插件通知，不额外发送用户消息");
+});
+
+test("dispatchActionWake sends auto-start text as a user message so DSH titles the session", async () => {
+  const calls = [];
+  let followups = 0;
+  const controller = { commands: { prompt: async (request, source) => { calls.push({ request, source }); return { accepted: true }; } } };
+  const ctx = { get(name) {
+    if (name === "sessionController") return controller;
+    if (name === "agents") return { get: () => ({ followup: () => { followups += 1; } }) };
+    return null;
+  } };
+  const res = await dispatchActionWake(ctx, {
+    sessionId: "sess-auto", content: "请按本会话的项目工作台动作开始执行。",
+    summary: "项目工作台动作开始 · 执行任务 · TASK-001", userText: "执行任务 TASK-001"
+  });
+  assert.equal(res.accepted, true);
+  assert.equal(res.asUser, true);
+  assert.equal(followups, 0, "用户消息本身即可启动，不再重复发插件通知");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].request.sessionId, "sess-auto");
+  assert.equal(calls[0].request.mode, "queue");
+  assert.deepEqual(calls[0].request.content, [{ type: "text", text: "执行任务 TASK-001" }]);
+  assert.equal(calls[0].source.kind, "user", "必须是 user 来源：DSH 只用这类消息生成会话标题");
+  assert.equal(calls[0].source.rpcId, calls[0].request.requestId);
+});
+
+test("dispatchActionWake falls back to plugin notice for continue or when user prompt is rejected", async (t) => {
+  const warn = console.warn;
+  console.warn = () => {};
+  t.after(() => { console.warn = warn; });
+  const makeCtx = (commands, followups) => ({ get(name) {
+    if (name === "sessionController") return { commands };
+    if (name === "agents") return { get: () => ({ followup: (msg) => followups.push(msg) }) };
+    return null;
+  } });
+  // 继续执行：无 userText，仍发插件通知
+  const continued = [];
+  const ok = await dispatchActionWake(makeCtx({ prompt: async () => { throw new Error("不应调用"); } }, continued), {
+    sessionId: "sess-continue", content: "继续执行当前会话动作。", summary: "项目工作台动作继续 · 执行任务 · TASK-001"
+  });
+  assert.equal(ok.accepted, true);
+  assert.equal(continued.length, 1);
+  assert.equal(continued[0].source.kind, "project-sync-action");
+  assert.equal(continued[0].content[0].text, "继续执行当前会话动作。");
+  // 首条用户消息发送失败 → 回退插件通知，至少保证动作能启动
+  const fallback = [];
+  const res = await dispatchActionWake(makeCtx({ prompt: async () => { throw new Error("agent not ready"); } }, fallback), {
+    sessionId: "sess-fallback", content: "请按本会话的项目工作台动作开始执行。",
+    summary: "项目工作台动作开始 · 执行任务 · TASK-002", userText: "执行任务 TASK-002"
+  });
+  assert.equal(res.accepted, true);
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].source.kind, "project-sync-action");
+});
+
+test("auto-start message text carries action type and code for every target", async (t) => {
+  const { service, project, wakes, overview } = await setup(t);
+  const { task } = await service.taskCreate({ projectId: project.id, title: "类型测试" });
+  await service.sessionStart({ projectId: project.id, kind: "review-sessions", taskCode: task.code, sessionIds: ["sess-source"], startMode: "auto" });
+  let bundle = await service.projectOpen({ id: project.id });
+  assert.equal(wakes.at(-1).userText, `按会话记录审核 ${bundle.reviews.at(-1).code}`);
+  await service.sessionStart({ projectId: project.id, kind: "doc", docCode: overview.code, startMode: "auto" });
+  assert.equal(wakes.at(-1).userText, `文档撰写 ${overview.code}`);
+  await service.sessionStart({ projectId: project.id, kind: "docs-init", startMode: "auto" });
+  assert.equal(wakes.at(-1).userText, "初始化文档 ACT");
+  // 等用户输入模式不发首条消息
+  const before = wakes.length;
+  await service.sessionStart({ projectId: project.id, kind: "custom", startMode: "wait" });
+  assert.equal(wakes.length, before);
 });
 
 test("non-designated keeps a normal session record and clears only pending actions", async (t) => {
