@@ -476,8 +476,8 @@ test("yunxiao policy drawer body and field controls are React components", () =>
 });
 
 test("tasks empty state is React and obsolete command DOM builders are removed", () => {
-  assert.ok(client.includes("function TasksEmptyState({ onCreate })"));
-  assert.ok(client.includes("mountPageReact(container, h(TasksEmptyState, { onCreate: talk }))"));
+  assert.ok(client.includes("function TasksEmptyState({ onCreate, onCreateDirect })"));
+  assert.ok(client.includes("mountPageReact(container, h(TasksEmptyState, { onCreate: () => talk(\"wait\"), onCreateDirect: () => talk(\"auto\") }))"));
   for (const name of ["emptyState", "renderRequirement", "pager", "cardEl", "activityList", "personBadge", "defectChip", "yxButton", "yxField", "yxInput", "fieldEl", "inputEl", "textareaEl", "selectEl", "runBadge", "policyModeBadge", "statTile", "applyDefectStatusTone", "applyDefectRecordTone", "selectedOptionText", "taskAttentionBadges", "taskStatusBadge"]) {
     assert.ok(!client.includes("function " + name + "("), "should be removed: " + name);
   }
@@ -547,7 +547,35 @@ test("local repos page is a React tab wired through the project detail renderer"
   assert.ok(client.includes('rpc("git.repos", { projectId })'));
   assert.ok(client.includes('rpc("git.commit"'));
   assert.ok(client.includes('rpc("git.push"'));
-  assert.ok(client.includes('rpc("git.unstage"'));
-  assert.ok(client.includes("section.title"));
+  assert.ok(client.includes('rpc("git.branches"'));
+  assert.ok(client.includes('rpc("git.switch"'));
+  assert.ok(client.includes('rpc("git.merge"'));
+  assert.ok(client.includes('rpc("git.commitDiff"'));
+  assert.ok(!client.includes('rpc("git.stage"'));
+  assert.ok(!client.includes('rpc("git.unstage"'));
+  assert.ok(client.includes("lg-branch-bar"));
+  assert.ok(client.includes("lg-file-check"));
+  assert.ok(client.includes("lg-commit-file"));
   assert.ok(client.includes("lg-callout"));
+});
+
+test("composer action panel uses compact custom listboxes with ellipsis text", () => {
+  assert.ok(client.includes("function ComposerActionSelect("));
+  const start = client.indexOf("function ComposerActionControl(");
+  const end = client.indexOf("function apply(ctx)", start);
+  assert.ok(start > 0 && end > start);
+  const control = client.slice(start, end);
+  assert.ok(control.includes("h(ComposerActionSelect"));
+  assert.ok(!control.includes('h("select"'), "should use the custom compact listbox instead of a native select");
+  assert.ok(control.includes("dpa-row-label"));
+  assert.ok(control.includes("dpa-pill-text"));
+  assert.ok(client.includes("aria-activedescendant"));
+  assert.ok(control.includes("closeActionPanel"));
+  assert.ok(control.includes('["none", "非指定"]'));
+  assert.ok(control.includes('setKind("none")'));
+  assert.ok(control.includes('kind: "none"'));
+  assert.ok(client.includes(".dpa-sel-val{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"));
+  assert.ok(client.includes(".dpa-check-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"));
+  assert.ok(client.includes("width:min(300px,calc(100vw - 16px))"));
+  assert.ok(!client.includes(".dpa-dialog"));
 });

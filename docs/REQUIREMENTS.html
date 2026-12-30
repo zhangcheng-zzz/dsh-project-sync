@@ -183,9 +183,10 @@ code,pre{white-space:pre-wrap;overflow-wrap:anywhere}
 
 <h3>4.4 审核</h3>
 <ul>
-  <li>任务 / 子任务详情或行内在可审核状态点「审核」：先 <code>review.start</code> 落库 REV，再新建独立审核会话（<code>playbooks/review.md</code>），不复用任务执行会话。已有审核会话时显示「打开」，不重复新建。</li>
-  <li>审核进行中（requested / running 且 ≤30 分钟）任务派生显示「审核中」，主操作与详情按钮改为「查看审核」，不再提供审核入口；审核通过后待验收任务下一步为「完成」，「重审」收进 ⋯ 菜单；不通过按策略可自动回到进行中；超过 30 分钟落库为过期 <code>stale</code>，允许重新发起。</li>
-  <li>审核页右上角「审核改动」固定入口：不选任务、不关联任务；点击先确认，确认后直接落库并新建独立审核会话（<code>playbooks/review-workspace.md</code>，固定检查未提交代码是否引入额外问题及整体流程是否正常）；不改任务状态；同一项目同一时间只保留一条进行中的无任务审核；此类审核只可忽略意见、关闭或重新审核，不得验收 / 打回任务。</li>
+  <li>任务 / 子任务详情或行内在可审核状态点「审核」：只新建独立审核会话（<code>playbooks/review.md</code>），不复用任务执行会话；此时任务状态不变，存在待发送的审核会话时直接复用。会话发送后由 AI 第一步调用 <code>pm_review_start</code> 落库审核记录（并关联当前审核会话、把任务置为「审核中」），然后才开始分析。</li>
+  <li>审核进行中（AI 审核 requested / running 且 ≤30 分钟；人工审核 running 不超时）任务派生显示「审核中」，主操作与详情按钮改为「查看审核」，不再提供审核入口；审核通过后待验收任务下一步为「完成」，「重审」收进 ⋯ 菜单；不通过按策略可自动回到进行中；AI 审核超过 30 分钟落库为过期 <code>stale</code>，允许重新发起。</li>
+  <li>人工审核：任务 ⋯ 菜单「人工审核」直接落库 <code>manual</code> 审核（不建会话、不读取变更集、不参与超时），任务显示「审核中」；人在审核页查看任务结果 / 交接原文后直接点「通过 / 不通过」（无评论 / 意见输入）：通过即验收通过、任务直接变为已完成（不再需要二次「验收通过」），不通过 → 按策略回到进行中。</li>
+  <li>审核页右上角「审核改动」固定入口：不选任务、不关联任务；点击先确认，确认后只新建独立审核会话（<code>playbooks/review-workspace.md</code>，发送后由 AI 先落库再检查未提交代码是否引入额外问题及整体流程是否正常）；不改任务状态；同一项目同一时间只保留一条进行中的无任务审核；此类审核只可忽略意见、关闭或重新审核，不得验收 / 打回任务。</li>
   <li>审核支持未提交代码快照 <code>working-tree</code>（Host 只读 git）与按指定会话记录 <code>sessions</code>；审核报告五维：范围 / 符合度 / 项目规则 / 质量 / 文档；按会话审核另含逐条要求核对与证据。</li>
 </ul>
 </section>
@@ -208,9 +209,10 @@ code,pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <tr><td>FR-TASK-6</td><td>主任务汇总与保护</td><td><span class="badge p0">P0</span></td><td>平均推进 = 子任务进度简单平均（done=100）；状态规则见第 6 节；重开子任务回退主任务并清 doneAt；主任务拒绝直接认领、改 progress / status；主任务不可手改但可改标题 / 说明 / 优先级等；删除主任务级联删除子任务；删除子任务重算主任务</td></tr>
 <tr><td>FR-TASK-7</td><td>子任务 / 主任务详情抽屉</td><td><span class="badge p0">P0</span></td><td>主任务抽屉汇总 + 子任务列表 + 展开子任务；子任务抽屉显示所属主任务、下一步、结果卡、说明、依赖、执行会话、交接、审核记录与操作；Esc / 遮罩 / × 关闭并归还焦点</td></tr>
 <tr><td>FR-TASK-8</td><td>结果卡与作答 / 发送续作</td><td><span class="badge p0">P0</span></td><td>解析结果卡为结论 + 要点 + 待选择 / 待提供；作答校验、改答覆盖、草稿保留、滚动焦点恢复；全部答完才可发送；发送走插件通知写回原执行会话并标 sentAt；等待输入隐藏审核 / 完成</td></tr>
-<tr><td>FR-REVIEW-1</td><td>审核独立新建会话</td><td><span class="badge p0">P0</span></td><td>行内 / 详情审核先落库再新建独立审核会话；已有会话只打开；审核中主操作查看审核；通过后完成 / 重审；过期可重发</td></tr>
-<tr><td>FR-REVIEW-2</td><td>审核改动固定入口</td><td><span class="badge p0">P0</span></td><td>审核页右上角固定入口，不选任务、不关联任务、不改任务状态；先确认再落库并新建独立审核会话；同项目并行唯一；结论只留档不可验收任务</td></tr>
+<tr><td>FR-REVIEW-1</td><td>审核独立新建会话（AI）</td><td><span class="badge p0">P0</span></td><td>行内 / 详情点审核只新建独立审核会话（待发送可复用），发送后 AI 先 pm_review_start 落库（任务才显示审核中）再分析；已有会话只打开；审核中主操作查看审核；通过后完成 / 重审；过期可重发</td></tr>
+<tr><td>FR-REVIEW-2</td><td>审核改动固定入口</td><td><span class="badge p0">P0</span></td><td>审核页右上角固定入口，不选任务、不关联任务、不改任务状态；先确认后新建独立审核会话（待发送可复用），发送后 AI 先落库再审核；同项目并行唯一；结论只留档不可验收任务</td></tr>
 <tr><td>FR-REVIEW-3</td><td>审核记录与裁决</td><td><span class="badge p0">P0</span></td><td>五维 findings、按会话要求逐条核对、变更集快照、裁决历史；窄容器列表收起为下拉；验收通过 / 打回由人决定</td></tr>
+<tr><td>FR-REVIEW-4</td><td>人工审核</td><td><span class="badge p0">P0</span></td><td>任务 ⋯ 菜单「人工审核」落库 manual 审核（不建会话 / 无变更集 / 不超时）；审核页显示任务结果 / 交接与通过 / 不通过按钮（无评论输入）；人给出通过 → 直接验收通过并完成（无需二次验收通过），不通过 → 按策略回到进行中；AI 工具不能代填人工审核</td></tr>
 <tr><td>FR-UI-1</td><td>页面收敛与响应式</td><td><span class="badge p1">P1</span></td><td>页签为概览 / 文档 / 任务 / 审核 / 会话 / 动态，无需求 / 模块 / 阶段 / 规范 / 拆分方案页；窄容器自动适配（390px 无横向溢出）；抽屉焦点管理、aria 语义、reduced-motion 支持</td></tr>
 <tr><td>FR-UI-2</td><td>会话管理</td><td><span class="badge p1">P1</span></td><td>会话纪要列表、勾选批量删除 / 一键删除（按项目隔离、幂等、只删纪要关联、写动态）；新建通用会话；从本机工作区关联</td></tr>
 <tr><td>FR-AGENT-1</td><td>Agent 工具 / 技能 / 命令</td><td><span class="badge p0">P0</span></td><td>13 个 <code>pm_*</code> 工具；6 个运行时技能（含 <code>pm-subtask</code>，无 <code>pm-split</code>）；<code>/pm</code> 命令；playbooks 提示词内置；输入框 <code>@</code> 文档引用与提示区约定</td></tr>
@@ -228,7 +230,7 @@ code,pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <tr><td>主任务汇总</td><td>平均推进 + 派生状态</td><td>有效子任务 = 未取消的直接子任务；<code>progress = round(Σ(done?100:progress) / 数量)</code>（简单平均，不按 estHours 加权）；全部 done → done 且写 doneAt；全部 todo → todo；全部 review → review；其余 → doing；已 done 的主任务在子任务重开 / 取消时回退；全部取消时主任务不再由已取消子任务汇总</td></tr>
 <tr><td>子任务</td><td><code>parentTaskId = 主任务 id, level = 2</code></td><td>由 <code>pm_create_subtasks</code> 一次一批创建；直接 todo / P2（可传优先级 / estHours）；创建后直接可认领（依赖满足时进入 readyTasks）；完成后由人点「完成」确认；可重开、更新、写结果卡、审核、删除；不单独出现在任务列表</td></tr>
 <tr><td>结果卡</td><td><code>formatted / state / summary / points / choices / requests</code></td><td>state 可为 done / needs_input / blocked / null；待选择与人工作答键 c1… / r1… 稳定；有待答项即 needs_input；改答清除 sentAt；发送后记录 sentAt；旧纯文本 formatted=false 折叠保留</td></tr>
-<tr><td>审核状态</td><td><code>requested / running / passed / failed / changes_requested / closed / stale</code></td><td>发起落 requested，新建会话后 running，报告落 passed / failed，超时 stale；关联任务的审核通过 / 不通过联动任务状态；无任务审核只留档；人工裁决 accept / reject / ignore / close</td></tr>
+<tr><td>审核状态</td><td><code>requested / running / passed / failed / changes_requested / closed / stale</code>；类型 <code>working-tree / sessions / commit-range / manual</code></td><td>AI 审核由 pm_review_start 落 running（旧路径发起落 requested、新建会话后 running），报告落 passed / failed，超时 stale（manual 不超时）；同一任务 / 范围同时只允许一条进行中审核；关联任务的审核通过 / 不通过联动任务状态；无任务审核只留档；人工裁决 accept / reject / ignore / close；人工审核由 review.manualStart / review.manualReport 处理</td></tr>
 <tr><td>会话</td><td>执行 / 审核 / 文档 / 任务沟通 / 通用</td><td>一键发起都新建独立会话并登记纪要；审核不复用任务执行会话；子任务不单独新建「拆分会话」（仅在当前会话提出并落库）；执行会话 sessionIds 记入任务供按记录审核与续作</td></tr>
 </tbody>
 </table>
@@ -264,8 +266,8 @@ code,pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <tr><td><code>pm_update_task</code></td><td>认领、改状态 / 进度 / 说明 / 优先级 / 依赖；可写交接；含子任务的主任务拒绝 claim / progress / status；agent 传 done 被拒绝；支持结果卡 <code>responses</code> 续作</td></tr>
 <tr><td><code>pm_handoff</code></td><td>写结果卡 / 交接记录（状态 / 结论 / 要点 / 可选待选择 / 待提供）</td></tr>
 <tr><td><code>pm_set_dependencies</code></td><td>设置任务依赖（环检测），调整子任务顺序 / 冲突</td></tr>
-<tr><td><code>pm_review_start</code></td><td>发起审核并落库（幂等）；working-tree 可省略 taskCode 审核当前工作区未提交代码（不关联任务）</td></tr>
-<tr><td><code>pm_review_report</code></td><td>提交审核结论（verdict / conformance / findings / expectations / summary）；关联任务时联动状态，未关联任务只留档</td></tr>
+<tr><td><code>pm_review_start</code></td><td>审核会话第一步：发起审核并落库（返回 REV 与快照；幂等，同任务 / 范围只能有一条进行中审核，同类型沿用并关联当前审核会话）；关联任务随即显示审核中；working-tree 可省略 taskCode 审核当前工作区未提交代码（不关联任务）</td></tr>
+<tr><td><code>pm_review_report</code></td><td>提交 AI 审核结论（verdict / conformance / findings / expectations / summary）；关联任务时联动状态，未关联任务只留档；人工审核记录不可由本工具提交</td></tr>
 <tr><td><code>pm_get_doc</code> / <code>pm_update_doc</code></td><td>读文档清单 / 正文；整篇替换或追加自动留版；<code>code: "new"</code> 新建文档；拒绝删除概览</td></tr>
 <tr><td><code>pm_link_session</code> / <code>pm_session_read</code></td><td>关联会话纪要 / 有界读取会话内容</td></tr>
 </tbody>

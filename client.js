@@ -6,6 +6,7 @@ window.__ModuleLoader__.load({
     const h = React ? React.createElement : null;
     // 宿主 Client 的共享模块表提供 react-dom/client（与 React 同源，不另装依赖）；取不到时 toast 走旧命令式实现。
     const ReactDomClient = (() => { try { return require("react-dom/client"); } catch { return null; } })();
+    const ReactDom = (() => { try { return require("react-dom"); } catch { return null; } })();
     // 宿主客户端服务引用（immediately 插件须经 ctx.inject 拿，ctx.get 取不到）：会话清单 / 打开会话 / 输入框
     const hostServices = { sessions: null, uiWorkspace: null, conversation: null };
 
@@ -772,18 +773,25 @@ window.__ModuleLoader__.load({
       ,".lg-col > .dps-card + .dps-card{margin-top:0}"
       ,".lg-section-head{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}"
       ,".lg-section-title{font-size:13px;font-weight:650}"
+      ,".lg-select-all{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--dps-muted);cursor:pointer;user-select:none}"
       ,".lg-files{display:grid;gap:2px;margin-top:6px;max-height:420px;overflow:auto}"
       ,".lg-file{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 6px;border:1px solid transparent;border-radius:7px}"
       ,".lg-file:hover{background:var(--dps-hover)}"
       ,".lg-file.active{border-color:color-mix(in srgb,var(--dps-brand) 35%,var(--dps-line));background:var(--dps-brand-weak)}"
+      ,".lg-file-check{flex:none;width:14px;height:14px;margin:0;accent-color:var(--dps-brand);cursor:pointer}"
+      ,".lg-file-check:disabled{opacity:.45;cursor:not-allowed}"
       ,".lg-file-main{flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left}"
       ,".lg-file-path{flex:1 1 120px;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.5}"
       ,".lg-badge{display:inline-flex;align-items:center;min-height:18px;padding:0 5px;border-radius:5px;background:var(--dps-tag);color:var(--dps-muted);font-size:10.5px;font-weight:600;line-height:18px;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}"
       ,".lg-badge.stage{background:var(--dps-ok-weak);color:var(--dps-ok)}"
       ,".lg-badge.warn{background:var(--dps-warn-weak);color:var(--dps-warn)}"
       ,".lg-badge.conflict{background:var(--dps-danger-weak);color:var(--dps-danger)}"
-      ,".lg-file-acts{display:flex;align-items:center;gap:4px;flex:none}"
-      ,".lg-file-acts .dps-btn{min-height:24px;padding:1px 7px;font-size:11.5px;border-radius:6px}"
+      ,".lg-branch-bar{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--dps-line)}"
+      ,".lg-branch-group{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}"
+      ,".lg-branch-field{display:flex;align-items:center;gap:5px;min-width:0}"
+      ,".lg-branch-select{max-width:min(240px,46vw);min-height:28px;padding:2px 6px;border:1px solid var(--dps-line-strong);border-radius:7px;background:var(--dps-field);color:var(--dps-text);font:inherit;font-size:12px}"
+      ,".lg-branch-select:disabled{opacity:.55}"
+      ,".lg-branch-warning{flex-basis:100%;color:var(--dps-warn)}"
       ,".lg-commit-form{display:grid;gap:6px;margin-top:10px}"
       ,".lg-commit-input{width:100%;min-height:62px;resize:vertical;padding:7px 9px;border:1px solid var(--dps-line-strong);border-radius:8px;background:var(--dps-field);color:var(--dps-text);font:inherit;font-size:12.5px;line-height:1.5}"
       ,".lg-commit-input:focus{outline:2px solid color-mix(in srgb,var(--dps-brand) 35%,transparent);outline-offset:1px;border-color:var(--dps-brand)}"
@@ -796,6 +804,13 @@ window.__ModuleLoader__.load({
       ,".lg-commit-main{flex:1;min-width:0;display:grid;gap:1px}"
       ,".lg-commit-subject{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}"
       ,".lg-commit-meta{color:var(--dps-faint);font-size:11px}"
+      ,".lg-commit-detail-head{display:grid;gap:3px;margin-bottom:8px}"
+      ,".lg-commit-detail-subject{font-size:13px;font-weight:600;overflow-wrap:anywhere}"
+      ,".lg-commit-files{display:grid;gap:2px;max-height:min(58vh,620px);overflow:auto}"
+      ,".lg-commit-file{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 6px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left}"
+      ,".lg-commit-file:hover{background:var(--dps-hover)}"
+      ,".lg-commit-file .lg-hint{margin-left:auto;flex:none}"
+      ,".lg-commit-file-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}"
       ,".lg-viewer{min-width:0}"
       ,".lg-viewer-head{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-bottom:8px}"
       ,".lg-viewer-path{min-width:0;flex:1;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:600}"
@@ -816,6 +831,51 @@ window.__ModuleLoader__.load({
       ,".lg-hint{color:var(--dps-faint);font-size:11.5px;line-height:1.5}"
       ,".lg-rule{color:var(--dps-muted);font-size:12px;line-height:1.5}"
       ,"@container (max-width:900px){.lg-cols{grid-template-columns:minmax(0,1fr)}}"
+      ,".dps-split{display:inline-flex;align-items:stretch;vertical-align:middle}"
+      ,".dps-split>.dps-btn:first-child{border-top-right-radius:0;border-bottom-right-radius:0;border-right-width:0}"
+      ,".dps-split>.dps-btn:last-child{border-top-left-radius:0;border-bottom-left-radius:0;padding-left:5px;padding-right:5px;min-width:22px}"
+      ,".dps-split>.dps-btn:last-child .dps-i{width:11px;height:11px}"
+      ,".dpa-pill{display:inline-flex;align-items:center;min-width:0;max-width:min(280px,40vw);min-height:24px;padding:1px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1,#e6e8ec);background:var(--dsw-alias-bg-layer-2,#f6f7f9);color:var(--dsw-alias-label-primary,#1b2130);cursor:pointer;font:inherit;font-size:12px;line-height:1.35}"
+      ,".dpa-pill:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#1b2130) 7%,transparent)}"
+      ,".dpa-pill-text{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+      ,".dpa-err{color:var(--dsw-alias-state-error-primary,#c73e37);font-size:11px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+      ,".dpa-pop{position:fixed;z-index:2147483000;box-sizing:border-box;width:min(300px,calc(100vw - 16px));max-height:min(440px,calc(100vh - 20px));overflow:auto;padding:9px 10px 10px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1,#e6e8ec);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1b2130);font:12.5px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;box-shadow:0 10px 28px rgba(15,23,42,.16),0 2px 5px rgba(15,23,42,.07)}"
+      ,".dpa-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}"
+      ,".dpa-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:650}"
+      ,".dpa-x{width:20px;height:20px;display:grid;place-items:center;flex:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#6a7383);cursor:pointer;font-family:inherit;font-size:14px;line-height:1;border-radius:5px}"
+      ,".dpa-x:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#1b2130) 8%,transparent);color:var(--dsw-alias-label-primary,#1b2130)}"
+      ,".dpa-note{color:var(--dsw-alias-label-secondary,#6a7383);font-size:11px;line-height:1.35;margin:0 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+      ,".dpa-row{display:flex;align-items:center;gap:8px;min-width:0;margin:5px 0}"
+      ,".dpa-row-label{flex:none;width:52px;color:var(--dsw-alias-label-secondary,#6a7383);font-size:11.5px;line-height:1.3;white-space:nowrap}"
+      ,".dpa-row>.dpa-sel-btn{flex:1 1 0;width:auto;min-width:0}"
+      ,".dpa-field{display:grid;gap:3px;min-width:0;margin:6px 0}"
+      ,".dpa-field>span{color:var(--dsw-alias-label-secondary,#6a7383);font-size:11.5px;line-height:1.3}"
+      ,".dpa-sel-btn{display:flex;align-items:center;gap:5px;box-sizing:border-box;width:100%;min-width:0;height:26px;padding:2px 6px 2px 8px;border:1px solid var(--dsw-alias-border-l1,#e6e8ec);border-radius:6px;background:var(--dsw-alias-bg-base,#f6f7f9);color:inherit;font:inherit;line-height:1.3;text-align:left;cursor:pointer}"
+      ,".dpa-sel-btn:hover:not(:disabled){border-color:var(--dsw-alias-border-l2,#d5d9e0)}"
+      ,".dpa-sel-btn:focus-visible,.dpa-sel-btn[aria-expanded=\"true\"]{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#4f46e5) 30%,transparent);outline-offset:1px;border-color:var(--dsw-alias-brand-primary,#4f46e5)}"
+      ,".dpa-sel-btn:disabled{opacity:.5;cursor:default}"
+      ,".dpa-sel-val{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+      ,".dpa-sel-val.placeholder{color:var(--dsw-alias-label-secondary,#6a7383)}"
+      ,".dpa-sel-chev{flex:none;width:13px;height:13px;color:var(--dsw-alias-label-secondary,#6a7383);transition:transform .12s ease}"
+      ,".dpa-sel-btn[aria-expanded=\"true\"] .dpa-sel-chev{transform:rotate(180deg)}"
+      ,".dpa-sel-menu{position:fixed;z-index:2147483001;box-sizing:border-box;overflow:auto;padding:3px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1,#e6e8ec);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1b2130);font:12px/1.35 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;box-shadow:0 8px 24px rgba(15,23,42,.16),0 2px 5px rgba(15,23,42,.08)}"
+      ,".dpa-sel-opt{display:flex;align-items:center;gap:5px;width:100%;min-width:0;box-sizing:border-box;padding:4px 6px;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}"
+      ,".dpa-sel-opt.active{background:color-mix(in srgb,var(--dsw-alias-label-primary,#1b2130) 7%,transparent)}"
+      ,".dpa-sel-opt-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+      ,".dpa-sel-opt[aria-selected=\"true\"] .dpa-sel-opt-label{font-weight:600}"
+      ,".dpa-sel-check{flex:none;width:12px;height:12px;color:var(--dsw-alias-brand-primary,#4f46e5);visibility:hidden}"
+      ,".dpa-sel-opt[aria-selected=\"true\"] .dpa-sel-check{visibility:visible}"
+      ,".dpa-checks{max-height:132px;overflow:auto;display:grid;gap:0;border:1px solid var(--dsw-alias-border-l1,#e6e8ec);border-radius:6px;padding:3px;background:var(--dsw-alias-bg-base,#f6f7f9)}"
+      ,".dpa-check{display:flex;gap:6px;align-items:center;min-width:0;padding:2px 3px;border-radius:4px;font-size:12px;line-height:1.35;cursor:pointer}"
+      ,".dpa-check:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#1b2130) 5%,transparent)}"
+      ,".dpa-check input{flex:none;width:13px;height:13px;margin:0;accent-color:var(--dsw-alias-brand-primary,#4f46e5)}"
+      ,".dpa-check-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+      ,".dpa-modes{display:flex;gap:6px;justify-content:flex-end;margin-top:7px;flex-wrap:wrap}"
+      ,".dpa-mode{min-height:26px;padding:3px 9px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1,#e6e8ec);background:var(--dsw-alias-bg-layer-1,#fff);color:inherit;cursor:pointer;font:inherit;font-size:12px;line-height:1.35;white-space:nowrap}"
+      ,".dpa-mode:hover:not(:disabled){border-color:var(--dsw-alias-border-l2,#d5d9e0)}"
+      ,".dpa-mode:focus-visible,.dpa-sel-opt:focus-visible,.dpa-x:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#4f46e5) 30%,transparent);outline-offset:1px}"
+      ,".dpa-mode.primary{background:var(--dsw-alias-brand-primary,#4f46e5);border-color:var(--dsw-alias-brand-primary,#4f46e5);color:#fff}"
+      ,".dpa-mode:disabled{opacity:.45;cursor:default}"
     ].join("");
 
     // ---- 基础帮助函数 ----
@@ -1048,7 +1108,7 @@ window.__ModuleLoader__.load({
       doc: {"draft":"草稿","published":"已发布"},
       specCat: {"coding-style":"编码规范","api-convention":"接口约定","db-convention":"库表约定","commit":"提交规范","test":"测试规范","env":"环境约定","preference":"习惯偏好","lessons":"踩坑记录","other":"其他"},
       review: {"requested":"已发起","running":"审核中","passed":"通过","failed":"不通过","changes_requested":"已打回","closed":"已关闭","stale":"已过期"},
-      reviewType: {"working-tree":"未提交代码","sessions":"按会话记录","commit-range":"提交范围"},
+      reviewType: {"working-tree":"未提交代码","sessions":"按会话记录","commit-range":"提交范围","manual":"人工审核"},
       conformance: {"yes":"符合","partial":"部分符合","no":"不符合"},
       sev: {"blocker":"阻塞","major":"主要","minor":"次要","info":"提示"},
       cat: {"scope":"范围","conformance":"符合度","spec-violation":"规范","bug":"缺陷","security":"安全","performance":"性能","style":"风格","docs":"文档"},
@@ -2380,39 +2440,30 @@ window.__ModuleLoader__.load({
         attempt();
         return true;
       }
-      function SessionManualModalBody({ hint, wsName, promptText }) {
-        const copy = () => { navigator.clipboard?.writeText(promptText).then(() => toast("已复制")).catch(() => {}); };
+      function SessionManualModalBody({ hint, wsName }) {
         return h(React.Fragment, null,
-          h("h3", null, "手动发起会话"),
+          h("h3", null, "未能自动发起会话"),
           hint ? h("div", { className: "dps-callout warn" }, hint) : null,
-          h("div", { className: "dps-muted" }, `在左侧工作区「${wsName}」新建会话，粘贴提示词后发送。`),
-          h("div", { className: "dps-field" },
-            h("label", null, "提示词"),
-            h("textarea", { className: "dps-textarea", spellCheck: false, readOnly: true, value: promptText, style: { minHeight: "88px" } })
-          ),
+          h("div", { className: "dps-muted" }, `可在左侧工作区「${wsName}」新建会话后，用输入框的动作按钮选择类型与目标。`),
           h("div", { className: "dps-dialog-actions" },
-            h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭")),
-            h("button", { type: "button", className: "dps-btn primary", onClick: copy }, iconElement("copy"), h("span", null, "复制"))
+            h("button", { type: "button", className: "dps-btn primary", onClick: closeDrawer }, h("span", null, "关闭"))
           )
         );
       }
-      function sessionManualModal(hint, wsName, promptText) {
-        openDrawer((body) => mountDrawerReact(body, h(SessionManualModalBody, { hint, wsName, promptText })));
+      function sessionManualModal(hint, wsName) {
+        openDrawer((body) => mountDrawerReact(body, h(SessionManualModalBody, { hint, wsName })));
       }
       function SessionCreatedModalBody({ res }) {
-        const promptText = res.prompt || "";
-        const copy = () => { navigator.clipboard?.writeText(promptText).then(() => toast("已复制")).catch(() => {}); };
         const open = () => {
-          if (openHostSession(res.sessionId, res, () => toast("无法自动打开，请在左侧工作区列表点击该会话", true))) closeDrawer();
+          if (openHostSession(res.sessionId, null, () => toast("无法自动打开，请在左侧工作区列表点击该会话", true))) closeDrawer();
           else toast("无法自动打开，请在左侧工作区列表点击该会话", true);
         };
         return h(React.Fragment, null,
           h("h3", null, "会话已创建"),
-          h("div", { className: "dps-muted" }, "未能自动打开：可在左侧工作区列表找到它，粘贴提示词后发送。"),
+          h("div", { className: "dps-muted" }, "未能自动打开：可在左侧工作区列表找到它。"),
           h("div", { className: "dps-muted" }, "会话 ID：" + res.sessionId),
           h("div", { className: "dps-dialog-actions" },
             h("button", { type: "button", className: "dps-btn", onClick: closeDrawer }, h("span", null, "关闭")),
-            h("button", { type: "button", className: "dps-btn", onClick: copy }, iconElement("copy"), h("span", null, "复制提示词")),
             h("button", { type: "button", className: "dps-btn primary", onClick: open }, h("span", null, "打开"))
           )
         );
@@ -2420,21 +2471,20 @@ window.__ModuleLoader__.load({
       function sessionCreatedModal(res) {
         openDrawer((body) => mountDrawerReact(body, h(SessionCreatedModalBody, { res })));
       }
-      // opts: { kind: execute | review | review-sessions | doc | docs-init | task | custom, taskCode?, reviewCode?, docCode?, docCodes?, sessionIds?, prompt? }
+      // opts: { kind, taskCode?, reviewCode?, docCodes?, sessionIds?, prompt?（wait 续作提示草稿）, startMode?（auto 直接执行 / wait 等用户输入） }
       function startSession(opts) {
         const project = B().project;
         const o = opts || {};
         const binding = state.bindings.find((b) => b.projectId === project.id && b.deviceName === state.deviceName);
         if (!binding) {
           // 未绑定：直接给出绑定表单（绑定可能刚保存而前端未刷新时先拉一次最新绑定再判断）
-          if (o._refreshed) { bindingForm(project); return; }
-          loadMeta()
-            .then(() => { renderAll(); startSession(Object.assign({}, o, { _refreshed: true })); })
+          if (o._refreshed) { bindingForm(project); return Promise.resolve(); }
+          return loadMeta()
+            .then(() => { renderAll(); return startSession(Object.assign({}, o, { _refreshed: true })); })
             .catch((e) => toast(e instanceof Error ? e.message : String(e), true));
-          return;
         }
         toast(o.toast || "正在新建会话…");
-        rpc("session.start", {
+        return rpc("session.start", {
           projectId: project.id,
           kind: o.kind || "custom",
           taskCode: o.taskCode || "",
@@ -2442,16 +2492,20 @@ window.__ModuleLoader__.load({
           docCode: o.docCode || "",
           docCodes: o.docCodes || [],
           sessionIds: o.sessionIds || [],
-          prompt: o.prompt || ""
+          prompt: o.prompt || "",
+          startMode: o.startMode || ""
         }).then((res) => {
-          const promptText = res.prompt || "";
-          if (!res.available) { sessionManualModal(res.hint || "", binding.dshWorkspaceName, promptText); return; }
+          if (!res.available) { sessionManualModal(res.hint || "", binding.dshWorkspaceName); return; }
           reloadBundle().then(renderAll);
-          if (!openHostSession(res.sessionId, res, () => sessionCreatedModal(res))) sessionCreatedModal(res);
+          if (res.reused) toast(res.started ? "已复用待发送的审核会话并直接开始" : "已存在待发送的审核会话，正在打开原会话");
+          if (res.startError) toast("已创建会话，但自动启动失败：" + res.startError, true);
+          // wait 模式只有显式续作提示才写入草稿；动作配置本身不进入消息
+          const seed = res.draftPrompt ? { prompt: res.draftPrompt } : null;
+          if (!openHostSession(res.sessionId, seed, () => sessionCreatedModal(res))) sessionCreatedModal(res);
         }).catch((e) => toast(e instanceof Error ? e.message : String(e), true));
       }
       // 和 agent 沟通文档：先多选目标文档（当前文档默认勾选），再新建文档会话；正文由 agent 总结后经 pm_update_doc 写入并留版
-      function DocPickerModalBody({ docs, presetIds }) {
+      function DocPickerModalBody({ docs, presetIds, startMode }) {
         const [selected, setSelected] = React.useState(() => new Set(presetIds));
         const toggle = (id) => setSelected((prev) => {
           const next = new Set(prev);
@@ -2463,7 +2517,7 @@ window.__ModuleLoader__.load({
         const submit = () => {
           if (!chosen.length) { toast("请至少勾选一篇文档", true); return; }
           closeDrawer();
-          startDocSession(chosen);
+          startDocSession(chosen, startMode);
         };
         return h(React.Fragment, null,
           h("h3", null, "选择文档"),
@@ -2491,30 +2545,30 @@ window.__ModuleLoader__.load({
           )
         );
       }
-      function openDocPickerModal(seedDocs) {
+      function openDocPickerModal(seedDocs, startMode) {
         const docs = docTree().map((x) => x.d);
         if (!docs.length) { toast("还没有文档", true); return; }
         const preset = new Set((Array.isArray(seedDocs) ? seedDocs : [seedDocs]).filter(Boolean).map((d) => d.id));
         if (!preset.size && state.docSelectedId) preset.add(state.docSelectedId);
-        openDrawer((body) => mountDrawerReact(body, h(DocPickerModalBody, { docs, presetIds: [...preset] })));
+        openDrawer((body) => mountDrawerReact(body, h(DocPickerModalBody, { docs, presetIds: [...preset], startMode: startMode || "wait" })));
       }
-      function pickDocsForSession(seedDocs) {
+      function pickDocsForSession(seedDocs, startMode) {
         if (!(B().docs || []).length) { toast("还没有文档", true); return; }
-        openDocPickerModal(seedDocs);
+        openDocPickerModal(seedDocs, startMode);
       }
       // 文档会话：正文不由用户直接手写，先和 agent 沟通，由 agent 总结后通过 pm_update_doc 写入并留版
-      function startDocSession(docs) {
+      function startDocSession(docs, startMode) {
         const picked = [];
         (Array.isArray(docs) ? docs : [docs]).forEach((doc) => {
           if (doc && doc.code && !picked.some((x) => x.code === doc.code)) picked.push(doc);
         });
         if (!picked.length) { toast("请至少选择一篇文档", true); return; }
         const codes = picked.map((d) => d.code);
-        startSession({ kind: "doc", docCode: codes[0], docCodes: codes, toast: `正在新建文档会话（${codes.join("、")}）…` });
+        startSession({ kind: "doc", docCode: codes[0], docCodes: codes, startMode: startMode || "wait", toast: `正在新建文档会话（${codes.join("、")}）…` });
       }
       // 从工作区生成整套项目文档（概览 + 多个子文档）：新建专用会话，流程见 playbooks/docs-init.md
-      function startDocsInitSession() {
-        startSession({ kind: "docs-init", toast: "正在新建文档生成会话…" });
+      function startDocsInitSession(startMode) {
+        startSession({ kind: "docs-init", startMode: startMode || "auto", toast: "正在新建文档生成会话…" });
       }
       function renderProjectDetail(container, headSlot) {
         const render = { overview: renderOverviewV5, docs: renderDocs, tasks: renderTasksV5, reviews: renderReviews, repos: renderLocalRepos, sessions: renderSessions, activity: renderActivity }[state.tab] || renderOverviewV5;
@@ -2535,6 +2589,30 @@ window.__ModuleLoader__.load({
           icon ? iconElement(icon) : null,
           text ? h("span", null, text) : null,
           trailIcon ? iconElement(trailIcon) : null);
+      }
+      // 分裂按钮：主按钮执行默认启动模式，右侧下拉切换另一种（直接执行 / 等用户输入）
+      function SplitButton({ text, cls, icon, onClick, altLabel, altOnClick, title, ariaLabel, disabled }) {
+        const btnCls = "dps-btn" + (cls ? " " + cls : "");
+        return h("span", { className: "dps-split" },
+          h("button", { type: "button", className: btnCls, onClick, title, "aria-label": ariaLabel || text, disabled },
+            icon ? iconElement(icon) : null,
+            h("span", null, text)),
+          h("button", {
+            type: "button", className: btnCls, title: altLabel, "aria-label": altLabel, disabled,
+            onClick: (event) => {
+              event.stopPropagation();
+              openPopMenu(event.currentTarget, [{ label: altLabel, icon, onClick: altOnClick }]);
+            }
+          }, iconElement("chevron")));
+      }
+      // 菜单项带另一种启动模式时，展开为两条（默认 + 备选）
+      function expandAltMenu(items) {
+        const out = [];
+        for (const item of items || []) {
+          out.push(item);
+          if (item && item.alt) out.push({ label: item.alt.label, icon: item.alt.icon || item.icon, onClick: item.alt.onClick });
+        }
+        return out.map((x) => ({ label: x.label, icon: x.icon, danger: x.danger, onClick: x.onClick }));
       }
       function OverviewCard({ title, actions, children }) {
         return h("div", { className: "dps-card" },
@@ -2601,10 +2679,13 @@ window.__ModuleLoader__.load({
           ));
         }
         const docActions = [
-          overview ? h(RButton, { key: "edit", text: overview.content ? "修改" : "撰写", cls: "ai dps-btn-sm", onClick: () => pickDocsForSession(overview), icon: "sparkles" }) : null,
+          overview ? h(SplitButton, { key: "edit", text: overview.content ? "修改" : "撰写", cls: "ai dps-btn-sm", onClick: () => pickDocsForSession(overview, "wait"), altLabel: "直接执行", altOnClick: () => pickDocsForSession(overview, "auto"), icon: "sparkles" }) : null,
           h("button", {
             key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
-            onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, [{ label: "生成整套文档", icon: "sparkles", onClick: startDocsInitSession }]); }
+            onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, [
+              { label: "直接初始化文档", icon: "sparkles", onClick: () => startDocsInitSession("auto") },
+              { label: "初始化文档（先输入要求）", icon: "sparkles", onClick: () => startDocsInitSession("wait") }
+            ]); }
           }, iconElement("more")),
           h(RButton, { key: "all", text: "全部", cls: "ghost dps-btn-sm", onClick: () => goTab("docs"), trailIcon: "arrow" })
         ].filter(Boolean);
@@ -2780,18 +2861,26 @@ window.__ModuleLoader__.load({
         const boxCls = boxClass || "dps-st-subactions";
         if (!actions.length) return h("span", { className: boxCls });
         const [first, ...rest] = actions;
+        const primaryBtn = first.alt ? h(SplitButton, {
+          text: first.label,
+          cls: (first.cls ? first.cls + " " : "") + "dps-btn-sm",
+          icon: first.icon,
+          onClick: (event) => { event.stopPropagation(); first.fn(); },
+          altLabel: first.alt.label,
+          altOnClick: () => first.alt.fn()
+        }) : h(RButton, {
+          text: first.label,
+          cls: (first.cls ? first.cls + " " : "") + "dps-btn-sm",
+          icon: first.icon,
+          onClick: (event) => { event.stopPropagation(); first.fn(); }
+        });
         return h("span", { className: boxCls },
-          h(RButton, {
-            text: first.label,
-            cls: (first.cls ? first.cls + " " : "") + "dps-btn-sm",
-            icon: first.icon,
-            onClick: (event) => { event.stopPropagation(); first.fn(); }
-          }),
+          primaryBtn,
           rest.length ? h("button", {
             type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
             onClick: (event) => {
               event.stopPropagation();
-              openPopMenu(event.currentTarget, rest.map((a) => ({ label: a.label, icon: a.icon, onClick: a.fn })));
+              openPopMenu(event.currentTarget, expandAltMenu(rest.map((a) => ({ label: a.label, icon: a.icon, onClick: a.fn, alt: a.alt ? { label: a.alt.label, icon: a.icon, onClick: a.alt.fn } : undefined }))));
             }
           }, iconElement("more")) : null
         );
@@ -2959,47 +3048,63 @@ window.__ModuleLoader__.load({
           })
           .catch((e) => toast(e.message, true));
       }
-      // 任务页「审核」：先落库审核记录，再新建独立审核会话（绝不复用任务执行会话）
+      // 任务页「审核」：只新建独立审核会话；首次启动 / 发送时由插件落库审核记录并置审核中，AI 不再负责
       const reviewStartLocks = new Set();
-      function startTaskReviewV5(task) {
+      function startTaskReviewV5(task, startMode) {
         const active = taskActiveReview(task);
         if (active) {
-          toast("审核已在进行中");
+          toast(active.type === "manual" ? "人工审核已在进行中" : "审核已在进行中");
           openReviewDetail(active);
           return;
         }
         if (reviewStartLocks.has(task.id)) return;
         reviewStartLocks.add(task.id);
-        rpc("review.start", { projectId: B().project.id, taskId: task.id, type: "working-tree", sessionIds: [], createdBy: "user" })
+        Promise.resolve(startSession({
+          kind: "review", taskCode: task.code, startMode: startMode || "auto",
+          toast: `正在新建审核会话（${task.code}）…`
+        })).finally(() => reviewStartLocks.delete(task.id));
+      }
+      // 人工审核：不新建会话；由人在审核页查看任务结果与交接后给出通过 / 不通过
+      function startManualReview(task) {
+        const active = taskActiveReview(task);
+        if (active) {
+          toast(active.type === "manual" ? "人工审核已在进行中" : "审核已在进行中");
+          openReviewDetail(active);
+          return;
+        }
+        const lockKey = "manual:" + task.id;
+        if (reviewStartLocks.has(lockKey)) return;
+        reviewStartLocks.add(lockKey);
+        rpc("review.manualStart", { projectId: B().project.id, taskId: task.id })
           .then((res) => {
             state.selectedReviewId = res.review.id;
-            if (!res.created) {
-              toast("审核已在进行中");
-              return reloadBundle().then(() => goTab("reviews"));
-            }
-            toast("正在新建审核会话…");
-            reloadBundle().then(renderAll);
-            startSession({
-              kind: "review",
-              reviewCode: res.review.code, taskCode: task.code,
-              toast: `正在新建审核会话（${res.review.code}）…`
-            });
+            if (!res.created) toast(res.hint || "审核已在进行中");
+            return reloadBundle().then(renderAll).then(() => goTab("reviews"));
           })
           .catch((e) => toast(e.message, true))
-          .finally(() => reviewStartLocks.delete(task.id));
+          .finally(() => reviewStartLocks.delete(lockKey));
       }
       // 「继续」：打开任务最近一次执行会话接着干（保留上下文）；还没有执行会话时新建执行会话
-      function continueTask(task) {
+      // startMode=auto 直接继续（插件来源通知唤醒原会话）；wait（默认）打开后等用户输入 / 发送
+      function continueTask(task, startMode) {
+        const mode = startMode === "auto" ? "auto" : "wait";
         const ids = (task.sessionIds || []).filter(Boolean);
         const latest = ids.length ? ids[ids.length - 1] : "";
         const draft = continueDraft(task);
         closeDrawer();
         if (latest) {
+          if (mode === "auto") {
+            const opened = openHostSession(latest, null, () => toast("无法自动打开上次执行会话，请在左侧工作区列表点击该会话", true));
+            if (!opened) { toast("无法自动打开上次执行会话，请在左侧工作区列表点击该会话", true); return; }
+            rpc("session.action.continue", { sessionId: latest, taskCode: task.code })
+              .catch((e) => toast("自动继续失败：" + (e && e.message ? e.message : String(e)), true));
+            return;
+          }
           const opened = openHostSession(latest, draft ? { prompt: draft, appendDraft: true } : {}, () => toast("无法自动打开上次执行会话，请在左侧工作区列表点击该会话", true));
           if (!opened) toast("无法自动打开上次执行会话，请在左侧工作区列表点击该会话", true);
           return;
         }
-        startSession({ kind: "execute", taskCode: task.code, prompt: draft, toast: `正在新建执行会话继续 ${task.code}…` });
+        startSession({ kind: "execute", taskCode: task.code, prompt: draft, startMode: mode, toast: `正在新建执行会话继续 ${task.code}…` });
       }
       const taskSendLocks = new Set();
       // 「发送给 Agent」：保存的回答直接发回原执行会话，agent 在原会话里继续；发送成功后标记，改答会清掉标记可重发
@@ -3016,7 +3121,7 @@ window.__ModuleLoader__.load({
         const ids = (task.sessionIds || []).filter(Boolean);
         const target = ids.length ? ids[ids.length - 1] : "";
         if (!target) {
-          startSession({ kind: "execute", taskCode: task.code, prompt: draft, toast: `正在新建执行会话继续 ${task.code}…` });
+          startSession({ kind: "execute", taskCode: task.code, prompt: draft, startMode: "wait", toast: `正在新建执行会话继续 ${task.code}…` });
           return;
         }
         taskSendLocks.add(task.id);
@@ -3278,11 +3383,19 @@ window.__ModuleLoader__.load({
         const resultState = result.formatted ? result.state : null;
         // 会话类按钮一律带 ✦：表示会跳到 DSH 的 agent 会话
         // mainBtn 现在是 React 元素（RButton），由 TaskDrawerBody 直接渲染
-        const makeContinue = (label) => h(RButton, { text: label || "继续", cls: "ai", icon: "sparkles", onClick: () => continueTask(task) });
+        const makeContinue = (label) => h(SplitButton, {
+          text: label || "继续", cls: "ai", icon: "sparkles",
+          onClick: () => continueTask(task, "wait"),
+          altLabel: "直接继续", altOnClick: () => continueTask(task, "auto")
+        });
         const makeSend = () => h(RButton, { text: "发送", cls: "primary", icon: "send", onClick: (event) => sendTaskAnswers(task, event.currentTarget) });
         const reopen = () => mutateTaskV5(task, { status: "todo", progress: 0 }, `${task.code} 已重开`);
         const finish = () => mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`);
-        const startReview = () => { closeDrawer(); startTaskReviewV5(task); };
+        const startReview = () => { closeDrawer(); startTaskReviewV5(task, "auto"); };
+        const startReviewWait = () => { closeDrawer(); startTaskReviewV5(task, "wait"); };
+        const reviewItem = () => ({ label: "直接审核", icon: "review", onClick: startReview, alt: { label: "先输入补充要求再审核", icon: "review", onClick: startReviewWait } });
+        const reviewAgain = () => ({ label: "直接重审", icon: "review", onClick: startReview, alt: { label: "先输入补充要求再重审", icon: "review", onClick: startReviewWait } });
+        const startManual = () => { closeDrawer(); startManualReview(task); };
         // 顶部状态条：图标 + 一句短标题，只说明「现在处于什么状态」
         let banner = null;
         if (isParent) {
@@ -3332,31 +3445,42 @@ window.__ModuleLoader__.load({
           mainBtn = h(RButton, { text: "查看审核", cls: "primary", icon: "review", onClick: () => openReviewDetail(activeReview) });
         } else if (!isParent && task.status === "todo") {
           if (unblocked) {
-            mainBtn = h(RButton, { text: "执行", cls: "ai", icon: "sparkles", onClick: () => { closeDrawer(); startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` }); } });
+            mainBtn = h(SplitButton, {
+              text: "直接执行", cls: "ai", icon: "sparkles",
+              onClick: () => { closeDrawer(); startSession({ kind: "execute", taskCode: task.code, startMode: "auto", toast: `正在新建执行会话（${task.code}）…` }); },
+              altLabel: "先输入要求再执行", altOnClick: () => { closeDrawer(); startSession({ kind: "execute", taskCode: task.code, startMode: "wait", toast: `正在新建执行会话（${task.code}）…` }); }
+            });
             more.push({ label: "认领", icon: "check", onClick: () => mutateTaskV5(task, { claim: true }, `${task.code} 已认领`) });
           }
           more.push({ label: "完成", icon: "check", onClick: finish });
         } else if (!isParent && task.status === "doing") {
           mainBtn = makeContinue("继续");
           // 已有交接的进行中任务也可直接发起审核（与「标记待审核后再审核」等价）
-          if ((task.handoffs || []).length) more.push({ label: "审核", icon: "review", onClick: startReview });
+          if ((task.handoffs || []).length) {
+            more.push(reviewItem());
+            more.push({ label: "人工审核", icon: "review", onClick: startManual });
+          }
           more.push({ label: "标记待审核", onClick: () => mutateTaskV5(task, { status: "review" }, `${task.code} → 待审核`) });
           more.push({ label: "完成", icon: "check", onClick: finish });
         } else if (!isParent && task.status === "review") {
           if (passedReview) {
             mainBtn = h(RButton, { text: "完成", cls: "accept", icon: "check", onClick: finish });
-            more.push({ label: "继续", icon: "play", onClick: () => continueTask(task) });
-            more.push({ label: "重审", icon: "review", onClick: startReview });
+            more.push({ label: "继续", icon: "play", onClick: () => continueTask(task, "wait"), alt: { label: "直接继续", icon: "play", onClick: () => continueTask(task, "auto") } });
+            more.push(reviewAgain());
+            more.push({ label: "人工审核", icon: "review", onClick: startManual });
           } else {
-            mainBtn = h(RButton, { text: "审核", cls: "primary", icon: "review", onClick: startReview });
-            more.push({ label: "继续", icon: "play", onClick: () => continueTask(task) });
+            mainBtn = h(SplitButton, { text: "直接审核", cls: "primary", icon: "review", onClick: startReview, altLabel: "先输入补充要求再审核", altOnClick: startReviewWait });
+            more.push({ label: "人工审核", icon: "review", onClick: startManual });
+            more.push({ label: "继续", icon: "play", onClick: () => continueTask(task, "wait"), alt: { label: "直接继续", icon: "play", onClick: () => continueTask(task, "auto") } });
             more.push({ label: "完成", icon: "check", onClick: finish });
           }
         } else if (!isParent && task.status === "done") {
           mainBtn = makeContinue("继续会话");
-          more.push(activeReview
-            ? { label: "查看审核", icon: "review", onClick: () => openReviewDetail(activeReview) }
-            : { label: "审核", icon: "review", onClick: startReview });
+          if (activeReview) more.push({ label: "查看审核", icon: "review", onClick: () => openReviewDetail(activeReview) });
+          else {
+            more.push(reviewItem());
+            more.push({ label: "人工审核", icon: "review", onClick: startManual });
+          }
           more.push({ label: "重开", onClick: reopen });
         }
         state.panelTaskId = task.id;
@@ -3484,7 +3608,7 @@ window.__ModuleLoader__.load({
             mainBtn || null,
             more.length ? h("button", {
               type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
-              onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, more); }
+              onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, expandAltMenu(more)); }
             }, iconElement("more")) : null
           ));
         }
@@ -3494,8 +3618,8 @@ window.__ModuleLoader__.load({
       // 任务行操作：只把「下一步」做成按钮，其余收进 ⋯ 菜单
       function taskRowActions(task) {
         const acts = [];
-        const add = (label, cls, iconName, fn) => acts.push({ label, cls, icon: iconName, fn });
-        const exec = () => startSession({ kind: "execute", taskCode: task.code, toast: `正在新建执行会话（${task.code}）…` });
+        const add = (label, cls, iconName, fn, alt) => acts.push({ label, cls, icon: iconName, fn, alt });
+        const exec = (mode) => startSession({ kind: "execute", taskCode: task.code, startMode: mode || "auto", toast: `正在新建执行会话（${task.code}）…` });
         const finish = () => mutateTaskV5(task, { status: "done" }, `${task.code} 已完成`);
         const handle = () => openTaskDrawerV5(task.id);
         const needsAction = taskNeedsAction(task);
@@ -3508,34 +3632,38 @@ window.__ModuleLoader__.load({
         const activeReview = taskActiveReview(task);
         const passedReview = task.status === "review" ? taskLatestPassedReview(task) : null;
         const viewReview = (rv, cls = "") => add("查看审核", cls, "review", () => openReviewDetail(rv));
+        const manualReview = () => startManualReview(task);
+        const cont = (label, cls, iconName) => add(label, cls, iconName, () => continueTask(task, "wait"), { label: "直接继续", icon: "play", fn: () => continueTask(task, "auto") });
+        const review = (label, cls, iconName) => add(label, cls, iconName, () => startTaskReviewV5(task, "auto"), { label: "先输入补充要求再审核", icon: "review", fn: () => startTaskReviewV5(task, "wait") });
+        const reviewAgain = () => add("直接重审", "", "review", () => startTaskReviewV5(task, "auto"), { label: "先输入补充要求再重审", icon: "review", fn: () => startTaskReviewV5(task, "wait") });
         const primaryForActive = (fallback) => {
           if (needsAction) { add("处理", "primary", "help", handle); return; }
           if (canSend) { add("发送", "primary", "send", () => sendTaskAnswers(task, null)); return; }
-          if (allSent) { add("查看会话", "ai", "sparkles", () => continueTask(task)); return; }
-          if (readyToContinue) { add("继续", "ai", "sparkles", () => continueTask(task)); return; }
+          if (allSent) { cont("查看会话", "ai", "sparkles"); return; }
+          if (readyToContinue) { cont("继续", "ai", "sparkles"); return; }
           fallback();
         };
         if (task.status === "todo") {
           if (activeReview) {
             primaryForActive(() => viewReview(activeReview, "primary"));
             if (!waitingForUser) {
-              add("执行", "ai", "sparkles", exec);
+              add("直接执行", "ai", "sparkles", () => exec("auto"), { label: "先输入要求再执行", icon: "sparkles", fn: () => exec("wait") });
               add("完成", "accept", "check", finish);
             }
           } else {
-            primaryForActive(() => add("执行", "ai", "sparkles", exec));
+            primaryForActive(() => add("直接执行", "ai", "sparkles", () => exec("auto"), { label: "先输入要求再执行", icon: "sparkles", fn: () => exec("wait") }));
             if (!waitingForUser) add("完成", "accept", "check", finish);
           }
         } else if (task.status === "doing") {
           if (activeReview) {
             primaryForActive(() => viewReview(activeReview, "primary"));
             if (!waitingForUser) {
-              add("继续", "ai", "sparkles", () => continueTask(task));
+              cont("继续", "ai", "sparkles");
               add("标记待审核", "", null, () => mutateTaskV5(task, { status: "review" }, `${task.code} → 待审核`));
               add("完成", "accept", "check", finish);
             }
           } else {
-            primaryForActive(() => add("继续", "ai", "sparkles", () => continueTask(task)));
+            primaryForActive(() => cont("继续", "ai", "sparkles"));
             if (!waitingForUser) {
               add("标记待审核", "", null, () => mutateTaskV5(task, { status: "review" }, `${task.code} → 待审核`));
               add("完成", "accept", "check", finish);
@@ -3546,27 +3674,32 @@ window.__ModuleLoader__.load({
             // 审核进行中：状态显示「审核中」，主操作改为查看审核，不再重复提供审核入口
             primaryForActive(() => viewReview(activeReview, "primary"));
             if (!waitingForUser) {
-              if (!needsAction) add("继续", "", "play", () => continueTask(task));
+              if (!needsAction) cont("继续", "", "play");
               add("完成", "accept", "check", finish);
             }
           } else if (passedReview) {
             // 审核已通过：下一步是人工验收（完成），重新审核收进 ⋯ 菜单
             primaryForActive(() => add("完成", "accept", "check", finish));
             if (!waitingForUser) {
-              if (!needsAction) add("继续", "", "play", () => continueTask(task));
-              add("重审", "", "review", () => startTaskReviewV5(task));
+              if (!needsAction) cont("继续", "", "play");
+              reviewAgain();
+              add("人工审核", "", "review", manualReview);
             }
           } else {
-            primaryForActive(() => add("审核", "primary", "review", () => startTaskReviewV5(task)));
+            primaryForActive(() => review("直接审核", "primary", "review"));
             if (!waitingForUser) {
-              if (!needsAction) add("继续", "", "play", () => continueTask(task));
+              add("人工审核", "", "review", manualReview);
+              if (!needsAction) cont("继续", "", "play");
               add("完成", "accept", "check", finish);
             }
           }
         } else if (task.status === "done") {
           if (activeReview) viewReview(activeReview, "primary");
-          else add("审核", "", "review", () => startTaskReviewV5(task));
-          add("继续", "", "play", () => continueTask(task));
+          else {
+            review("直接审核", "", "review");
+            add("人工审核", "", "review", manualReview);
+          }
+          cont("继续", "", "play");
           add("重开", "", null, () => mutateTaskV5(task, { status: "todo", progress: 0 }, `${task.code} 已重开`));
         } else {
           add("重开", "", null, () => mutateTaskV5(task, { status: "todo", progress: 0 }, `${task.code} 已重开`));
@@ -3740,22 +3873,28 @@ window.__ModuleLoader__.load({
         );
       }
       // 无任务时的空态（React）：与原 emptyState(title, "", [btn(...)]) 输出同构（strong + 空说明 + cta 按钮）。
-      function TasksEmptyState({ onCreate }) {
+      function TasksEmptyState({ onCreate, onCreateDirect }) {
         return h("div", { className: "dps-empty" },
           h("strong", null, "还没有任务"),
           h("div", null, ""),
-          h("div", { className: "dps-empty-cta" }, h(RButton, { text: "新建", cls: "ai", onClick: onCreate, icon: "sparkles" }))
+          h("div", { className: "dps-empty-cta" }, h(SplitButton, {
+            text: "新建任务", cls: "ai", onClick: onCreate, icon: "sparkles",
+            altLabel: "直接开始沟通", altOnClick: onCreateDirect
+          }))
         );
       }
       function renderTasksV5(container, headSlot) {
         const tasks = B().tasks || [];
-        const talk = () => startSession({ kind: "task", toast: "正在新建任务沟通会话…" });
+        const talk = (mode) => startSession({ kind: "task", startMode: mode || "wait", toast: "正在新建任务沟通会话…" });
         mountPageReact(headSlot, h(PageHead, {
           title: "任务",
-          actions: [h(RButton, { text: "新建", cls: "ai", onClick: talk, icon: "sparkles" })]
+          actions: [h(SplitButton, {
+            text: "新建任务", cls: "ai", onClick: () => talk("wait"), icon: "sparkles",
+            altLabel: "直接开始沟通", altOnClick: () => talk("auto")
+          })]
         }));
         if (!tasks.length) {
-          mountPageReact(container, h(TasksEmptyState, { onCreate: talk }));
+          mountPageReact(container, h(TasksEmptyState, { onCreate: () => talk("wait"), onCreateDirect: () => talk("auto") }));
           return;
         }
         mountPageReact(container, h(TasksPage));
@@ -3859,7 +3998,10 @@ window.__ModuleLoader__.load({
       function renderDocs(container, headSlot) {
         mountPageReact(headSlot, h(PageHead, {
           title: "文档",
-          actions: [h(RButton, { text: "生成", cls: "ai", onClick: startDocsInitSession, icon: "sparkles" })]
+          actions: [h(SplitButton, {
+            text: "直接初始化", cls: "ai", onClick: () => startDocsInitSession("auto"), icon: "sparkles",
+            altLabel: "先输入要求再初始化", altOnClick: () => startDocsInitSession("wait")
+          })]
         }));
         mountPageReact(container, h(DocsPage));
       }
@@ -4141,9 +4283,10 @@ window.__ModuleLoader__.load({
         const actions = [];
         if (B().docs.length) actions.push(h(DocPickerButton, { key: "picker", current: doc }));
         if (heads.length) actions.push(h(DocTocButton, { key: "toc", heads }));
-        actions.push(h(RButton, {
+        actions.push(h(SplitButton, {
           key: "edit", text: doc.content || doc.implContent ? "修改" : "撰写", cls: "ai dps-btn-sm", icon: "sparkles",
-          onClick: () => pickDocsForSession(doc)
+          onClick: () => pickDocsForSession(doc, "wait"),
+          altLabel: "直接执行", altOnClick: () => pickDocsForSession(doc, "auto")
         }));
         actions.push(h("button", {
           key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
@@ -4170,8 +4313,11 @@ window.__ModuleLoader__.load({
               h("strong", null, "还没有正文"),
               h("div", null, ""),
               h("div", { className: "dps-empty-cta" },
-                h("button", { type: "button", className: "dps-btn ai", onClick: () => pickDocsForSession(doc) },
-                  iconElement("sparkles"), h("span", null, "撰写")))));
+                h(SplitButton, {
+                  text: "撰写", cls: "ai", icon: "sparkles",
+                  onClick: () => pickDocsForSession(doc, "wait"),
+                  altLabel: "直接执行", altOnClick: () => pickDocsForSession(doc, "auto")
+                }))));
         } else if (!bodyText) {
           view = h("div", { ref: viewRef, className: "dps-doc-view dps-doc-paper" },
             h("div", { className: "dps-muted dps-doc-ro-empty" }, "暂无内容"));
@@ -4261,74 +4407,45 @@ window.__ModuleLoader__.load({
         if (!data) return;
         if (data.statusHint) toast(data.statusHint);
       }
-      // 审核未提交代码（固定入口）：不选任务，固定审核当前工作区未提交的改动；确认后直接落库并新建独立审核会话
-      function confirmWorkspaceReview() {
+      // 审核未提交代码（固定入口）：不选任务，固定审核当前工作区未提交的改动
+      function confirmWorkspaceReview(startMode) {
+        const mode = startMode === "wait" ? "wait" : "auto";
         confirmModal(
           "审核改动",
-          "审核当前工作区未提交的代码改动？将新建独立审核会话，不关联任务。",
-          () => startWorkspaceReview(),
+          mode === "auto"
+            ? "审核当前工作区未提交的代码改动？将新建独立审核会话并由插件落库审核记录后直接开始审核，不关联任务。"
+            : "审核当前工作区未提交的代码改动？将新建独立审核会话，等你在会话里输入补充要求并发送后才开始审核，不关联任务。",
+          () => startWorkspaceReview(mode),
           false,
           "审核"
         );
       }
-      function startWorkspaceReview() {
+      function startWorkspaceReview(startMode) {
         const lockKey = "workspace:" + B().project.id;
         if (reviewStartLocks.has(lockKey)) return;
         reviewStartLocks.add(lockKey);
         closeDrawer();
-        return rpc("review.start", { projectId: B().project.id, taskId: null, type: "working-tree", sessionIds: [], createdBy: "user" })
-          .then((res) => {
-            const review = res.review || {};
-            state.selectedReviewId = review.id;
-            return reloadBundle().then(() => {
-              goTab("reviews");
-              const current = (B().reviews || []).find((r) => r.id === review.id) || review;
-              const existing = reviewLinkedSessionIds(current);
-              if (!res.created && existing.length) {
-                toast("审核已在进行中");
-                if (!openHostSession(existing[0], {}, () => toast("无法自动打开审核会话，请在左侧工作区列表点击该会话", true))) {
-                  toast("无法自动打开审核会话，请在左侧工作区列表点击该会话", true);
-                }
-                return;
-              }
-              toast("正在新建审核会话…");
-              startSession({
-                kind: "review",
-                reviewCode: review.code, taskCode: "", sessionIds: [],
-                toast: `正在新建审核会话（${review.code}）…`
-              });
-            });
-          })
-          .catch((e) => toast(e.message, true))
-          .finally(() => reviewStartLocks.delete(lockKey));
+        Promise.resolve(startSession({
+          kind: "review", taskCode: "", sessionIds: [], startMode: startMode || "auto",
+          toast: "正在新建审核会话…"
+        })).finally(() => reviewStartLocks.delete(lockKey));
       }
-      // 发起审核：先落库（REV 记录 + 变更集快照），再新建独立审核会话（不复用任务会话）
-      function startReview(task, type, sessionIds) {
+      // 发起审核：只新建独立审核会话；首次启动 / 发送时插件落库审核记录并置审核中
+      function startReview(task, type, sessionIds, startMode) {
         const active = taskActiveReview(task);
         if (active) {
-          toast("审核已在进行中");
+          toast(active.type === "manual" ? "人工审核已在进行中" : "审核已在进行中");
           openReviewDetail(active);
           return;
         }
-        if (reviewStartLocks.has(task.id)) return;
-        reviewStartLocks.add(task.id);
-        rpc("review.start", { projectId: B().project.id, taskId: task.id, type, sessionIds: sessionIds || [], createdBy: "user" })
-          .then((res) => {
-            state.selectedReviewId = res.review.id;
-            if (!res.created) {
-              toast("审核已在进行中");
-              return reloadBundle().then(() => goTab("reviews"));
-            }
-            toast("正在新建审核会话…");
-            reloadBundle().then(() => goTab("reviews"));
-            startSession({
-              kind: type === "sessions" ? "review-sessions" : "review",
-              reviewCode: res.review.code, taskCode: task.code, sessionIds: sessionIds || [],
-              toast: `正在新建审核会话（${res.review.code}）…`
-            });
-          })
-          .catch((e) => toast(e.message, true))
-          .finally(() => reviewStartLocks.delete(task.id));
+        const lockKey = "review:" + (type || "") + ":" + task.id;
+        if (reviewStartLocks.has(lockKey)) return;
+        reviewStartLocks.add(lockKey);
+        Promise.resolve(startSession({
+          kind: type === "sessions" ? "review-sessions" : "review",
+          taskCode: task.code, sessionIds: sessionIds || [], startMode: startMode || "auto",
+          toast: `正在新建审核会话（${task.code}）…`
+        })).finally(() => reviewStartLocks.delete(lockKey));
       }
       // 选一个任务作为审核对象（任务结束后也可审核）
       function PickTaskForReviewBody({ title, tasks, onPick }) {
@@ -4355,7 +4472,7 @@ window.__ModuleLoader__.load({
         openDrawer((body) => mountDrawerReact(body, h(PickTaskForReviewBody, { title, tasks: list, onPick: cb })));
       }
 
-      // ---- Tab：仓库（本地 Git 仓库：改动 / diff / 暂存 / 提交 / 推送 / 提交记录；冲突一律只读） ----
+      // ---- Tab：仓库（本地 Git 仓库：改动 / diff / 选文件提交 / 推送 / 分支切换与合并 / 提交记录；冲突一律只读） ----
       const LG_COMMIT_LIMIT = 30;
       const LG_DIFF_RENDER_LINES = 1500;
       function gitRepoHasChanges(repo) {
@@ -4366,8 +4483,6 @@ window.__ModuleLoader__.load({
         const c = counts || {};
         const parts = [];
         if (c.conflicted) parts.push(`冲突 ${c.conflicted}`);
-        if (c.staged) parts.push(`已暂存 ${c.staged}`);
-        if (c.unstaged) parts.push(`未暂存 ${c.unstaged}`);
         if (c.untracked) parts.push(`未跟踪 ${c.untracked}`);
         return parts;
       }
@@ -4431,6 +4546,11 @@ window.__ModuleLoader__.load({
         const [detailError, setDetailError] = React.useState("");
         const [actionError, setActionError] = React.useState("");
         const [commitMsg, setCommitMsg] = React.useState("");
+        const [selectedPaths, setSelectedPaths] = React.useState([]);
+        const [branches, setBranches] = React.useState(null);
+        const [branchError, setBranchError] = React.useState("");
+        const [switchTarget, setSwitchTarget] = React.useState("");
+        const [mergeTarget, setMergeTarget] = React.useState("");
         const [viewer, setViewer] = React.useState(null);
         const alive = React.useRef(true);
         const busyRef = React.useRef(false);
@@ -4481,16 +4601,46 @@ window.__ModuleLoader__.load({
           const statusReq = rpc("git.status", { projectId, repo: id });
           const logReq = rpc("git.log", { projectId, repo: id, limit: LG_COMMIT_LIMIT })
             .catch((e) => ({ error: e instanceof Error ? e.message : String(e), commits: [] }));
-          return Promise.all([statusReq, logReq]).then(([status, log]) => {
+          const branchReq = rpc("git.branches", { projectId, repo: id })
+            .catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+          return Promise.all([statusReq, logReq, branchReq]).then(([status, log, branchRes]) => {
             if (!alive.current || seq !== detailSeq.current) return;
             setDetail(status);
             setCommits(log && Array.isArray(log.commits) ? log.commits : []);
             setLogNote(log && log.error ? `提交记录读取失败：${log.error}` : "");
+            if (branchRes && branchRes.error) {
+              setBranches(null);
+              setBranchError(branchRes.error);
+              setSwitchTarget("");
+              setMergeTarget("");
+            } else {
+              const local = branchRes && Array.isArray(branchRes.local) ? branchRes.local : [];
+              const remote = branchRes && Array.isArray(branchRes.remote) ? branchRes.remote : [];
+              setBranches({ local, remote });
+              setBranchError("");
+              setSwitchTarget((prev) => {
+                if (prev && local.some((b) => b.name === prev && !b.current)) return prev;
+                const target = local.find((b) => !b.current) || local[0];
+                return target ? target.name : "";
+              });
+              setMergeTarget((prev) => {
+                const candidates = [
+                  ...local.filter((b) => !b.current).map((b) => b.ref),
+                  ...remote.map((b) => b.ref)
+                ];
+                if (prev && candidates.includes(prev)) return prev;
+                return candidates[0] || "";
+              });
+            }
           }).catch((e) => {
             if (!alive.current || seq !== detailSeq.current) return;
             setDetail(null);
             setCommits([]);
             setLogNote("");
+            setBranches(null);
+            setBranchError("");
+            setSwitchTarget("");
+            setMergeTarget("");
             setDetailError(e instanceof Error ? e.message : String(e));
           }).finally(() => {
             if (alive.current && seq === detailSeq.current) setLoadingDetail(false);
@@ -4522,10 +4672,28 @@ window.__ModuleLoader__.load({
           setDetailError("");
           setActionError("");
           setCommitMsg("");
+          setSelectedPaths([]);
+          setBranches(null);
+          setBranchError("");
+          setSwitchTarget("");
+          setMergeTarget("");
           applyViewer(null);
           viewerSeq.current += 1;
           loadDetail(repoId);
         }, [repoId, projectId]);
+
+        // 改动刷新后，只保留仍在列表里的勾选文件；冲突文件不可勾选。
+        React.useEffect(() => {
+          if (!detail) {
+            setSelectedPaths((prev) => (prev.length ? [] : prev));
+            return;
+          }
+          const selectable = new Set((detail.files || []).filter((file) => !file.conflict).map((file) => file.path));
+          setSelectedPaths((prev) => {
+            const next = prev.filter((filePath) => selectable.has(filePath));
+            return next.length === prev.length ? prev : next;
+          });
+        }, [detail]);
 
         const refreshPage = () => {
           if (busyRef.current) return;
@@ -4548,15 +4716,10 @@ window.__ModuleLoader__.load({
             if (!alive.current) return false;
             ok = true;
             if (res && res.message) toast(res.message);
-            const keepFile = (key === "stage" || key === "unstage") && viewerRef.current && viewerRef.current.kind === "file"
-              ? viewerRef.current.path : null;
-            if (!keepFile) {
-              applyViewer(null);
-              viewerSeq.current += 1;
-            }
+            applyViewer(null);
+            viewerSeq.current += 1;
             await loadRepoList(repoIdRef.current);
             await loadDetail(repoIdRef.current);
-            if (keepFile) showFileDiff(keepFile);
           } catch (e) {
             if (!alive.current) return false;
             const msg = e instanceof Error ? e.message : String(e);
@@ -4569,12 +4732,56 @@ window.__ModuleLoader__.load({
           }
           return ok;
         };
+        const selectedCommitPaths = () => {
+          const files = detail && Array.isArray(detail.files) ? detail.files : [];
+          const selected = new Set(selectedPaths);
+          return files.filter((file) => !file.conflict && selected.has(file.path)).map((file) => file.path);
+        };
+        const toggleSelected = (filePath, checked) => {
+          setSelectedPaths((prev) => (checked
+            ? (prev.includes(filePath) ? prev : [...prev, filePath])
+            : prev.filter((item) => item !== filePath)));
+        };
+        const toggleAllSelected = (checked) => {
+          const files = detail && Array.isArray(detail.files) ? detail.files : [];
+          setSelectedPaths(checked ? files.filter((file) => !file.conflict).map((file) => file.path) : []);
+        };
         const submitCommit = async () => {
           const message = commitMsg.trim();
           if (!message) { toast("请填写提交说明", true); return; }
-          if (!detail || !detail.counts || !detail.counts.staged) { toast("没有已暂存的文件", true); return; }
-          const ok = await runAction("commit", () => rpc("git.commit", { projectId, repo: repoIdRef.current, message }));
-          if (ok && alive.current) setCommitMsg("");
+          const paths = selectedCommitPaths();
+          if (!paths.length) { toast("请先勾选要提交的文件", true); return; }
+          const ok = await runAction("commit", () => rpc("git.commit", { projectId, repo: repoIdRef.current, message, paths }));
+          if (ok && alive.current) {
+            setCommitMsg("");
+            setSelectedPaths([]);
+          }
+        };
+        const branchOpBlockedMessage = () => {
+          if (!detail) return "正在读取仓库状态";
+          if (detail.blockReason) return detail.blockReason;
+          if (Number((detail.counts || {}).total) > 0) return "工作区有未提交改动（含未跟踪文件），请先提交或在外部处理后，再切换或合并分支";
+          return "";
+        };
+        const doSwitchBranch = () => {
+          if (!detail || !switchTarget || busyRef.current) return;
+          const blocked = branchOpBlockedMessage();
+          if (blocked) { toast(blocked, true); return; }
+          if (switchTarget === detail.branch) { toast("当前已经在这个分支", true); return; }
+          runAction("switch", () => rpc("git.switch", { projectId, repo: repoIdRef.current, branch: switchTarget }));
+        };
+        const confirmMerge = () => {
+          if (!detail || !mergeTarget || busyRef.current) return;
+          const blocked = branchOpBlockedMessage();
+          if (blocked) { toast(blocked, true); return; }
+          const allBranches = branches ? [...branches.local, ...branches.remote] : [];
+          const source = allBranches.find((entry) => entry.ref === mergeTarget);
+          if (!source) { toast("请选择要合并的分支", true); return; }
+          const sourceNote = source.kind === "remote" ? "（远端跟踪分支，先「获取远端」可更新到最新）" : "";
+          confirmModal("合并分支", `将把「${source.name}」${sourceNote}合并到当前分支「${detail.branch}」。合并前会预检冲突，有冲突会直接拒绝并提示；不会自动解决冲突，也不会自动推送。`, async () => {
+            closeDrawer();
+            await runAction("merge", () => rpc("git.merge", { projectId, repo: repoIdRef.current, ref: mergeTarget }));
+          }, false, "合并");
         };
         const confirmPush = () => {
           const d = detail;
@@ -4612,22 +4819,43 @@ window.__ModuleLoader__.load({
           }
           showFileDiff(filePath);
         };
+        const showCommitDetail = (hash) => {
+          if (!hash || !repoIdRef.current) return;
+          const seq = ++viewerSeq.current;
+          const repo = repoIdRef.current;
+          applyViewer({ kind: "commit", hash, loading: true });
+          rpc("git.show", { projectId, repo, hash }).then((res) => {
+            if (!alive.current || seq !== viewerSeq.current) return;
+            applyViewer({ kind: "commit", hash, loading: false, data: res });
+          }).catch((e) => {
+            if (!alive.current || seq !== viewerSeq.current) return;
+            applyViewer({ kind: "commit", hash, loading: false, error: e instanceof Error ? e.message : String(e) });
+          });
+        };
         const toggleCommit = (commit) => {
           if (viewerRef.current && viewerRef.current.kind === "commit" && viewerRef.current.hash === commit.hash && !viewerRef.current.loading) {
             viewerSeq.current += 1;
             applyViewer(null);
             return;
           }
+          showCommitDetail(commit.hash);
+        };
+        const openCommitFile = (hash, filePath) => {
+          if (!hash || !filePath || !repoIdRef.current) return;
           const seq = ++viewerSeq.current;
           const repo = repoIdRef.current;
-          applyViewer({ kind: "commit", hash: commit.hash, loading: true });
-          rpc("git.show", { projectId, repo, hash: commit.hash }).then((res) => {
+          applyViewer({ kind: "commitFile", hash, path: filePath, loading: true });
+          rpc("git.commitDiff", { projectId, repo, hash, path: filePath }).then((res) => {
             if (!alive.current || seq !== viewerSeq.current) return;
-            applyViewer({ kind: "commit", hash: commit.hash, loading: false, data: res });
+            applyViewer({ kind: "commitFile", hash, path: filePath, loading: false, data: res });
           }).catch((e) => {
             if (!alive.current || seq !== viewerSeq.current) return;
-            applyViewer({ kind: "commit", hash: commit.hash, loading: false, error: e instanceof Error ? e.message : String(e) });
+            applyViewer({ kind: "commitFile", hash, path: filePath, loading: false, error: e instanceof Error ? e.message : String(e) });
           });
+        };
+        const backToCommit = () => {
+          const current = viewerRef.current;
+          if (current && current.kind === "commitFile" && current.hash) showCommitDetail(current.hash);
         };
 
         const repoButtons = repos.map((item) => {
@@ -4690,10 +4918,75 @@ window.__ModuleLoader__.load({
           const counts = detail.counts || {};
           const files = Array.isArray(detail.files) ? detail.files : [];
           const blocked = detail.blockReason || "";
-          const stagedCount = Number(counts.staged) || 0;
           const remotes = Array.isArray(detail.remotes) ? detail.remotes : [];
           const countSummary = gitRepoCountsText(counts);
           const repoLabel = info.isRoot ? `${info.name}（工作区根）` : (info.name || repoId);
+          const selectedSet = new Set(selectedPaths);
+          const selectableFiles = files.filter((file) => !file.conflict);
+          const selectedCount = selectableFiles.filter((file) => selectedSet.has(file.path)).length;
+          const allSelected = selectableFiles.length > 0 && selectedCount === selectableFiles.length;
+          const localBranches = branches && Array.isArray(branches.local) ? branches.local : [];
+          const remoteBranches = branches && Array.isArray(branches.remote) ? branches.remote : [];
+          const mergeCandidates = [
+            ...localBranches.filter((branch) => !branch.current),
+            ...remoteBranches
+          ];
+          const branchBlocked = branchOpBlockedMessage();
+          const mergeBlocked = branchBlocked || (detail.detached ? "当前处于分离 HEAD 状态，请先切换到本地分支后再合并" : "");
+          const branchSelectDisabled = Boolean(busy) || !branches;
+          const switchDisabled = Boolean(busy) || Boolean(branchBlocked) || !branches || !switchTarget || switchTarget === detail.branch;
+          const mergeDisabled = Boolean(busy) || Boolean(mergeBlocked) || !branches || !mergeTarget || !mergeCandidates.length;
+          const switchOptions = localBranches.length
+            ? localBranches.map((branch) => h("option", { key: branch.ref, value: branch.name, disabled: branch.current }, branch.current ? `${branch.name}（当前）` : branch.name))
+            : h("option", { value: "" }, "暂无本地分支");
+          const mergeOptions = [];
+          if (localBranches.some((branch) => !branch.current)) {
+            mergeOptions.push(h("optgroup", { key: "local", label: "本地分支" },
+              localBranches.filter((branch) => !branch.current).map((branch) => h("option", { key: branch.ref, value: branch.ref }, branch.name))));
+          }
+          if (remoteBranches.length) {
+            mergeOptions.push(h("optgroup", { key: "remote", label: "远端分支（已获取）" },
+              remoteBranches.map((branch) => h("option", { key: branch.ref, value: branch.ref }, branch.name))));
+          }
+          const branchBar = h("div", { className: "lg-branch-bar" },
+            h("div", { className: "lg-branch-group" },
+              h("label", { className: "lg-branch-field" },
+                h("span", { className: "lg-hint" }, "切换分支"),
+                h("select", {
+                  className: "lg-branch-select", "aria-label": "切换本地分支", value: switchTarget,
+                  disabled: branchSelectDisabled || !localBranches.length,
+                  onChange: (event) => setSwitchTarget(event.target.value)
+                }, ...(Array.isArray(switchOptions) ? switchOptions : [switchOptions]))
+              ),
+              h(RButton, {
+                text: busy === "switch" ? "切换中…" : "切换", cls: "dps-btn-sm",
+                disabled: switchDisabled,
+                title: switchDisabled
+                  ? (branchBlocked || (!branches ? (branchError || "分支列表不可用") : (switchTarget === detail.branch ? "当前已在这个分支" : "请选择要切换的本地分支")))
+                  : "切换本地分支（要求工作区干净）",
+                onClick: doSwitchBranch
+              })
+            ),
+            h("div", { className: "lg-branch-group" },
+              h("label", { className: "lg-branch-field" },
+                h("span", { className: "lg-hint" }, "合并分支"),
+                h("select", {
+                  className: "lg-branch-select", "aria-label": "选择要合并到当前分支的来源", value: mergeTarget,
+                  disabled: branchSelectDisabled || !mergeCandidates.length,
+                  onChange: (event) => setMergeTarget(event.target.value)
+                }, ...(mergeOptions.length ? mergeOptions : [h("option", { key: "none", value: "" }, "暂无可合并分支")]))
+              ),
+              h(RButton, {
+                text: busy === "merge" ? "合并中…" : "合并到当前", cls: "dps-btn-sm",
+                disabled: mergeDisabled,
+                title: mergeDisabled
+                  ? (mergeBlocked || (!branches ? (branchError || "分支列表不可用") : (!mergeCandidates.length ? "没有可合并的其他分支" : "请选择要合并的分支")))
+                  : "合并到当前分支（先预检冲突，有冲突会拒绝）",
+                onClick: confirmMerge
+              })
+            ),
+            mergeBlocked && !blocked ? h("div", { className: "lg-branch-warning lg-hint" }, mergeBlocked) : null
+          );
 
           const header = h("div", { key: "detail-head", className: "dps-card" },
             h("div", { className: "lg-head-row" },
@@ -4719,7 +5012,8 @@ window.__ModuleLoader__.load({
                   onClick: confirmPush
                 })
               )
-            )
+            ),
+            branchBar
           );
 
           const notes = [];
@@ -4736,38 +5030,43 @@ window.__ModuleLoader__.load({
             notes.push(h("div", { key: "action-error", className: "lg-callout error" },
               h("strong", null, "操作失败"), h("span", null, actionError)));
           }
+          if (branchError) {
+            notes.push(h("div", { key: "branch-error", className: "lg-callout error" },
+              h("strong", null, "读取分支失败"), h("span", null, branchError)));
+          }
 
           const changesCard = h("div", { key: "changes", className: "dps-card" },
             h("div", { className: "lg-section-head" },
               h("span", { className: "lg-section-title" }, "未提交改动"),
-              h("span", { className: "dps-muted" }, String(counts.total || 0)),
-              h("span", { className: "lg-hint" }, countSummary.length ? countSummary.join(" · ") : "工作区干净")
+              h("span", { className: "dps-muted" }, `${Number(counts.total) || 0} 个改动`),
+              h("span", { className: "lg-hint" }, countSummary.length ? countSummary.join(" · ") : (Number(counts.total) ? "请勾选要提交的文件" : "工作区干净")),
+              selectableFiles.length ? h("label", { className: "lg-select-all" },
+                h("input", {
+                  type: "checkbox", checked: allSelected, disabled: Boolean(busy) || Boolean(blocked),
+                  onChange: (event) => toggleAllSelected(event.target.checked)
+                }),
+                h("span", null, allSelected ? "取消全选" : "全选")
+              ) : null
             ),
-            h("div", { className: "lg-rule", style: { marginTop: "4px" } }, "点击文件查看差异；只有暂存后的改动才会被提交。"),
+            h("div", { className: "lg-rule", style: { marginTop: "4px" } }, "点击文件查看差异；勾选要提交的文件，提交只包含选中的改动。"),
             !files.length
               ? h("div", { className: "lg-viewer-empty", style: { marginTop: "8px" } }, "没有未提交的改动")
               : h("div", { className: "lg-files" }, files.map((file) => {
                 const active = viewer && viewer.kind === "file" && viewer.path === file.path;
                 return h("div", { key: file.path, className: "lg-file" + (active ? " active" : "") },
+                  h("input", {
+                    type: "checkbox", className: "lg-file-check",
+                    "aria-label": `选择提交 ${file.path}`,
+                    checked: !file.conflict && selectedSet.has(file.path),
+                    disabled: Boolean(busy) || Boolean(blocked) || file.conflict,
+                    title: file.conflict ? "冲突文件请到 VSCode 或终端处理" : "勾选后包含在本次提交",
+                    onChange: (event) => toggleSelected(file.path, event.target.checked)
+                  }),
                   h("button", { type: "button", className: "lg-file-main", title: "查看该文件的差异", "aria-expanded": active ? "true" : "false", onClick: () => toggleFile(file.path) },
-                    h("span", { className: "lg-badge" + (file.conflict ? " conflict" : (file.staged ? " stage" : "")) }, file.statusLabel),
+                    h("span", { className: "lg-badge" + (file.conflict ? " conflict" : "") }, file.statusLabel),
                     h("span", { className: "lg-file-path" }, file.origPath ? `${file.origPath} → ${file.path}` : file.path),
-                    file.staged ? h("span", { className: "lg-badge stage" }, "已暂存") : null,
-                    file.unstaged ? h("span", { className: "lg-badge warn" }, "未暂存") : null,
                     file.untracked ? h("span", { className: "lg-badge" }, "未跟踪") : null,
                     file.conflict ? h("span", { className: "lg-badge conflict" }, "冲突") : null
-                  ),
-                  h("div", { className: "lg-file-acts" },
-                    file.staged ? h("button", {
-                      type: "button", className: "dps-btn dps-btn-sm",
-                      disabled: Boolean(busy) || Boolean(blocked), title: blocked || "把该文件从暂存区撤出",
-                      onClick: () => runAction("unstage", () => rpc("git.unstage", { projectId, repo: repoIdRef.current, paths: [file.path] }))
-                    }, busy === "unstage" ? "…" : "取消暂存") : null,
-                    (file.unstaged || file.untracked) ? h("button", {
-                      type: "button", className: "dps-btn dps-btn-sm",
-                      disabled: Boolean(busy) || Boolean(blocked), title: blocked || "把该文件的当前内容加入暂存区",
-                      onClick: () => runAction("stage", () => rpc("git.stage", { projectId, repo: repoIdRef.current, paths: [file.path] }))
-                    }, busy === "stage" ? "…" : "暂存") : null
                   )
                 );
               })),
@@ -4775,7 +5074,7 @@ window.__ModuleLoader__.load({
               `改动文件较多，只显示前 ${files.length} / ${counts.total} 个；完整列表请到编辑器查看。`) : null,
             h("div", { className: "lg-commit-form" },
               h("label", { className: "lg-hint", htmlFor: "lg-commit-message" },
-                stagedCount ? `提交说明（将提交 ${stagedCount} 个已暂存文件）` : "提交说明（请先暂存要提交的文件）"),
+                selectedCount ? `提交说明（将提交 ${selectedCount} 个选中的文件）` : "提交说明（请先勾选要提交的文件）"),
               h("textarea", {
                 id: "lg-commit-message", className: "lg-commit-input", rows: 2, spellCheck: false,
                 placeholder: "填写提交说明，例如：修复分类页搜索…",
@@ -4784,13 +5083,13 @@ window.__ModuleLoader__.load({
               }),
               h("div", { className: "lg-commit-foot" },
                 h(RButton, {
-                  text: busy === "commit" ? "提交中…" : `提交${stagedCount ? " " + stagedCount + " 个文件" : ""}`,
+                  text: busy === "commit" ? "提交中…" : `提交${selectedCount ? " " + selectedCount + " 个文件" : ""}`,
                   cls: "primary dps-btn-sm", icon: "check",
-                  disabled: Boolean(busy) || Boolean(blocked) || !stagedCount || !commitMsg.trim(),
-                  title: blocked || (!stagedCount ? "没有已暂存的文件" : (!commitMsg.trim() ? "请填写提交说明" : "提交暂存区中的改动")),
+                  disabled: Boolean(busy) || Boolean(blocked) || !selectedCount || !commitMsg.trim(),
+                  title: blocked || (!selectedCount ? "请先勾选要提交的文件" : (!commitMsg.trim() ? "请填写提交说明" : "提交选中的文件")),
                   onClick: submitCommit
                 }),
-                h("span", { className: "lg-rule" }, "仅提交已暂存内容；被 Git 钩子拒绝时会显示提示。")
+                h("span", { className: "lg-rule" }, "只提交勾选的文件；未选中的改动保持不动。被 Git 钩子拒绝时会显示提示。")
               )
             )
           );
@@ -4828,39 +5127,70 @@ window.__ModuleLoader__.load({
           if (!viewer) {
             viewerBody = h("div", { className: "lg-viewer-empty" }, "点击左侧文件或提交，在这里查看差异");
           } else {
-            viewerLabel = viewer.kind === "file" ? viewer.path : `提交 ${String(viewer.hash || "").slice(0, 8)}`;
-            if (viewer.loading) viewerBody = h("div", { className: "lg-viewer-empty" }, "正在读取差异…");
+            const isCommitList = viewer.kind === "commit";
+            viewerLabel = viewer.kind === "file" || viewer.kind === "commitFile"
+              ? viewer.path
+              : `提交 ${String(viewer.hash || "").slice(0, 8)}`;
+            if (viewer.loading) viewerBody = h("div", { className: "lg-viewer-empty" }, isCommitList ? "正在读取提交内容…" : "正在读取差异…");
             else if (viewer.error) viewerBody = h("div", { className: "lg-callout error" }, h("span", null, viewer.error));
             else {
               const data = viewer.data || {};
               const parts = [];
-              if (data.notice) parts.push(h("div", { key: "notice", className: "lg-callout info" }, h("span", null, data.notice)));
-              if (Array.isArray(data.sections)) {
-                data.sections.forEach((section, index) => {
-                  const tone = section.scope === "staged" ? "stage" : (section.scope === "conflict" ? "conflict" : "warn");
-                  parts.push(h("div", { key: "sec-title-" + index, className: "lg-section-head", style: { marginTop: index ? "10px" : "0" } },
-                    h("span", { className: "lg-badge " + tone }, section.title)));
-                  if (section.binary) {
-                    parts.push(h("div", { key: "sec-bin-" + index, className: "lg-callout info", style: { marginTop: "4px" } },
-                      h("span", null, "二进制文件，无法在页面预览差异")));
-                  } else if (section.text) {
-                    parts.push(h("div", { key: "sec-diff-" + index, className: "lg-diff", role: "region", "aria-label": section.title || "差异内容" },
-                      h(GitDiffLines, { text: section.text })));
+              if (isCommitList) {
+                const meta = [data.author, (data.date || "").replace("T", " ").slice(0, 16)].filter(Boolean).join(" · ");
+                parts.push(h("div", { key: "commit-meta", className: "lg-commit-detail-head" },
+                  h("div", { className: "lg-commit-detail-subject" }, data.subject || "（无提交说明）"),
+                  meta ? h("div", { className: "lg-hint" }, meta) : null,
+                  Array.isArray(data.parents) && data.parents.length > 1
+                    ? h("div", { className: "lg-hint" }, "合并提交 · 按第一父提交展示改动")
+                    : null
+                ));
+                const commitFiles = Array.isArray(data.files) ? data.files : [];
+                if (commitFiles.length) {
+                  parts.push(h("div", { key: "commit-files", className: "lg-commit-files" }, commitFiles.map((file) => h("button", {
+                    key: file.path, type: "button", className: "lg-commit-file",
+                    title: "查看该文件在本次提交中的差异",
+                    onClick: () => openCommitFile(viewer.hash, file.path)
+                  },
+                    h("span", { className: "lg-badge" + (file.status === "D" ? " conflict" : (file.status === "A" ? " stage" : "")) }, file.statusLabel || file.status || "M"),
+                    h("span", { className: "lg-file-path" }, file.origPath ? `${file.origPath} → ${file.path}` : file.path),
+                    h("span", { className: "lg-hint" }, "查看 diff")
+                  ))));
+                  if (data.filesTruncated) {
+                    parts.push(h("div", { key: "commit-files-truncated", className: "lg-hint" }, `改动文件较多，只显示前 ${commitFiles.length} 个。`));
                   }
-                });
-              } else if (data.binary) {
-                parts.push(h("div", { key: "binary", className: "lg-callout info" }, h("span", null, "二进制文件，无法在页面预览差异")));
-              } else if (data.text) {
-                parts.push(h("div", { key: "diff", className: "lg-diff", role: "region", "aria-label": "差异内容" }, h(GitDiffLines, { text: data.text })));
+                } else {
+                  parts.push(h("div", { key: "commit-empty", className: "lg-viewer-empty" }, "该提交没有文件改动"));
+                }
+              } else {
+                if (viewer.kind === "commitFile") {
+                  parts.push(h("div", { key: "commit-file-head", className: "lg-commit-file-head" },
+                    h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: backToCommit }, "← 返回提交文件列表"),
+                    h("span", { className: "lg-badge" }, data.statusLabel || "M")
+                  ));
+                }
+                if (data.notice) parts.push(h("div", { key: "notice", className: "lg-callout info" }, h("span", null, data.notice)));
+                let hasDiff = false;
+                if (data.binary) {
+                  parts.push(h("div", { key: "binary", className: "lg-callout info" }, h("span", null, "二进制文件，无法在页面预览差异")));
+                  hasDiff = true;
+                } else if (data.text) {
+                  parts.push(h("div", { key: "diff", className: "lg-diff", role: "region", "aria-label": "差异内容" }, h(GitDiffLines, { text: data.text })));
+                  hasDiff = true;
+                }
+                if (!hasDiff && !data.notice) {
+                  parts.push(h("div", { key: "none", className: "lg-viewer-empty" }, "没有可显示的差异"));
+                }
               }
-              if (!parts.length) parts.push(h("div", { key: "none", className: "lg-viewer-empty" }, "没有可显示的差异"));
               viewerBody = h(React.Fragment, null, parts);
             }
           }
           const viewerCard = h("div", { key: "viewer", className: "dps-card lg-viewer" },
             h("div", { className: "lg-viewer-head" },
               h("span", { className: "lg-viewer-path" }, viewerLabel),
-              viewer && !viewer.loading ? h("span", { className: "lg-badge" }, viewer.kind === "file" ? "未提交差异" : "提交内容") : null,
+              viewer && !viewer.loading
+                ? h("span", { className: "lg-badge" }, viewer.kind === "file" ? "未提交差异" : (viewer.kind === "commitFile" ? "提交内文件" : "提交文件列表"))
+                : null,
               viewer && viewer.data && viewer.data.truncated ? h("span", { className: "lg-badge warn" }, "已截断") : null
             ),
             viewerBody
@@ -4881,7 +5211,7 @@ window.__ModuleLoader__.load({
       function renderLocalRepos(container, headSlot) {
         mountPageReact(headSlot, h(PageHead, {
           title: "本地仓库",
-          desc: "工作区根有 .git 时只看根仓库；否则只看一级子目录里的仓库（最多一层、不递归）。冲突、合并或变基进行中时只读并提示，不提供冲突解决。"
+          desc: "工作区根有 .git 时只看根仓库；否则只看一级子目录里的仓库（最多一层、不递归）。勾选文件后提交，不展示暂存流程；可切换本地分支、合并本地或已获取的远端分支，有冲突会直接拒绝，不提供冲突解决。"
         }));
         mountPageReact(container, h(LocalReposPage, { projectId: B().project.id }));
       }
@@ -4912,7 +5242,11 @@ window.__ModuleLoader__.load({
       function renderReviews(container, headSlot) {
         mountPageReact(headSlot, h(PageHead, {
           title: "审核",
-          actions: [h(RButton, { text: "审核改动", cls: "primary", onClick: () => confirmWorkspaceReview(), icon: "review" })]
+          actions: [h(SplitButton, {
+            text: "直接审核改动", cls: "primary", icon: "review",
+            onClick: () => confirmWorkspaceReview("auto"),
+            altLabel: "先输入补充要求再审核", altOnClick: () => confirmWorkspaceReview("wait")
+          })]
         }));
         const reviews = (B().reviews || []).slice().sort((a, b) => String(b.startedAt || "").localeCompare(String(a.startedAt || "")));
         mountPageReact(container, h(ReviewsPage, { reviews }));
@@ -4979,6 +5313,8 @@ window.__ModuleLoader__.load({
         const task = B().tasks.find((t) => t.id === rv.taskId);
         const cs = rv.changeSet || {};
         const findings = rv.findings || [];
+        const isManual = rv.type === "manual";
+        const [manualBusy, setManualBusy] = React.useState(false);
         const copyCmd = () => {
           const text = `/pm review ${rv.code}`;
           if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast("已复制：" + text)).catch(() => toast(text));
@@ -5002,25 +5338,73 @@ window.__ModuleLoader__.load({
           }, L.conformance[rv.conformance] || rv.conformance));
         }
         if (["requested", "running"].includes(rv.status) && !rv.stale) {
-          meta.push(h("span", { key: "waiting", className: "dps-muted" }, "等待 agent 分析"));
+          meta.push(h("span", { key: "waiting", className: "dps-muted" }, isManual ? "等待人工审核" : "等待 agent 分析"));
         }
         out.push(h("div", { key: "meta", className: "dps-meta-line" }, meta));
-        const csHead = [h("b", { key: "label" }, "变更集快照")];
-        if (cs.available) {
-          csHead.push(h("span", { key: "head-hash", className: "dps-code" }, "HEAD " + cs.head));
-          csHead.push(h("span", { key: "diff-hash", className: "dps-code" }, "diff " + cs.diffHash));
-          csHead.push(h("span", { key: "stat" }, cs.stat || ""));
+        if (isManual) {
+          // 人工审核：没有代码变更集，直接展示被审核任务的结果（交接 / 结果卡原文），由人判定
+          if (task) {
+            const latest = taskLatestHandoff(task);
+            out.push(h("div", { key: "manual-target", className: "dps-box" },
+              h("div", { className: "dps-handoff-head" },
+                h("b", null, "任务结果"),
+                h("span", { className: "dps-code" }, task.code),
+                h("span", null, task.title),
+                h("span", { className: "dps-spacer" }),
+                h(RButton, {
+                  text: "打开任务", cls: "dps-btn-sm", icon: "tasks",
+                  onClick: () => { goTab("tasks"); setTimeout(() => openTaskDrawerV5(task.id), 0); }
+                })
+              ),
+              h("div", { className: "dps-handoff-body" }, latest ? latest.content : (task.detail || "任务暂无交接结果"))
+            ));
+          } else {
+            out.push(h("div", { key: "manual-target", className: "dps-box" }, h("div", { className: "dps-muted" }, "关联任务已不存在")));
+          }
         } else {
-          csHead.push(h("span", { key: "unavailable", className: "dps-muted" }, cs.error || "不可用"));
+          const csHead = [h("b", { key: "label" }, "变更集快照")];
+          if (cs.available) {
+            csHead.push(h("span", { key: "head-hash", className: "dps-code" }, "HEAD " + cs.head));
+            csHead.push(h("span", { key: "diff-hash", className: "dps-code" }, "diff " + cs.diffHash));
+            csHead.push(h("span", { key: "stat" }, cs.stat || ""));
+          } else {
+            csHead.push(h("span", { key: "unavailable", className: "dps-muted" }, cs.error || "不可用"));
+          }
+          const csChildren = [h("div", { key: "head", className: "dps-handoff-head" }, csHead)];
+          if (cs.available && (cs.files || []).length) {
+            csChildren.push(h("div", { key: "files", className: "dps-files" }, cs.files.map((f, i) => h("span", {
+              key: i, className: "dps-file"
+            }, `${f.status} ${f.path} `, h("b", null, "+" + f.add), h("i", null, " −" + f.del)))));
+          }
+          out.push(h("div", { key: "changeset", className: "dps-box" }, csChildren));
         }
-        const csChildren = [h("div", { key: "head", className: "dps-handoff-head" }, csHead)];
-        if (cs.available && (cs.files || []).length) {
-          csChildren.push(h("div", { key: "files", className: "dps-files" }, cs.files.map((f, i) => h("span", {
-            key: i, className: "dps-file"
-          }, `${f.status} ${f.path} `, h("b", null, "+" + f.add), h("i", null, " −" + f.del)))));
-        }
-        out.push(h("div", { key: "changeset", className: "dps-box" }, csChildren));
         if (["requested", "running"].includes(rv.status) && !rv.stale) {
+          if (isManual) {
+            const submitManual = (verdict) => {
+              if (manualBusy) return;
+              setManualBusy(true);
+              rpc("review.manualReport", { id: rv.id, verdict })
+                .then((res) => {
+                  (res.hints || []).forEach((x) => toast(x));
+                  state.selectedReviewId = rv.id;
+                  return reloadBundle().then(renderAll).then(() => afterTaskMutation(res));
+                })
+                .catch((e) => { setManualBusy(false); toast(e.message, true); });
+            };
+            const moreActions = [{ label: "关闭审核记录", icon: "check", onClick: () => decide(rv, "close") }];
+            out.push(h("div", { key: "manual-form", className: "dps-box", style: { marginTop: "10px" } },
+              h("div", { className: "dps-sub", style: { marginTop: 0 } }, "人工审核结论"),
+              h("div", { className: "dps-dialog-actions", style: { justifyContent: "flex-start", marginTop: "10px" } },
+                h(RButton, { text: "通过", cls: "accept", icon: "check", disabled: manualBusy, onClick: () => submitManual("pass") }),
+                h(RButton, { text: "不通过", cls: "danger", disabled: manualBusy, onClick: () => submitManual("fail") }),
+                h("button", {
+                  type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
+                  onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, moreActions); }
+                }, iconElement("more"))
+              )
+            ));
+            return h("div", { className: "dps-card" }, out);
+          }
           const existingSessionIds = reviewLinkedSessionIds(rv);
           const acts = [];
           if (existingSessionIds.length) {
@@ -5033,13 +5417,15 @@ window.__ModuleLoader__.load({
               }
             }));
           } else {
-            acts.push(h(RButton, {
-              key: "start", text: "发起审核", cls: "ai", icon: "sparkles",
-              onClick: () => startSession({
-                kind: rv.type === "sessions" ? "review-sessions" : "review", reviewCode: rv.code,
-                taskCode: rv.taskCode || "", sessionIds: rv.sessionIds || [],
-                toast: `正在新建审核会话（${rv.code}）…`
-              })
+            const startReviewRecord = (mode) => startSession({
+              kind: rv.type === "sessions" ? "review-sessions" : "review", reviewCode: rv.code,
+              taskCode: rv.taskCode || "", sessionIds: rv.sessionIds || [], startMode: mode,
+              toast: `正在新建审核会话（${rv.code}）…`
+            });
+            acts.push(h(SplitButton, {
+              key: "start", text: "直接审核", cls: "ai", icon: "sparkles",
+              onClick: () => startReviewRecord("auto"),
+              altLabel: "先输入补充要求再审核", altOnClick: () => startReviewRecord("wait")
             }));
           }
           acts.push(h("button", {
@@ -5055,54 +5441,56 @@ window.__ModuleLoader__.load({
             h("div", null, rv.summary)
           ));
         }
-        out.push(h("div", { key: "dims-title", className: "dps-sub" }, "五维审核结果"));
-        DIMS.forEach(([dim, label], dimIndex) => {
-          const fs = findings.filter((f) => dimOf(f.category) === dim);
-          const bodyChildren = [h("div", { key: "title", className: "dps-f-title" }, label)];
-          fs.forEach((f, index) => bodyChildren.push(h(FindingRow, { key: index, rv, finding: f })));
-          if (!fs.length) bodyChildren.push(h("div", { key: "none", className: "dps-f-detail" }, "未发现问题"));
-          out.push(h("div", { key: "dim-" + dimIndex, className: "dps-finding" + (fs.length ? " has" : "") },
-            h("span", { className: "dps-finding-count" }, fs.length ? String(fs.length) : "✓"),
-            h("div", null, bodyChildren)
-          ));
-        });
-        if ((rv.expectations || []).length) {
-          out.push(h("div", { key: "exp-title", className: "dps-sub" }, "会话要求逐条核对"));
-          out.push(h("div", { key: "exp-table", className: "dps-table-wrap" },
-            h("table", { className: "dps-table dps-table-static" },
-              h("thead", null, h("tr", null,
-                h("th", null, "要求"), h("th", null, "来源"),
-                h("th", null, "状态"), h("th", null, "证据 / 说明"))),
-              h("tbody", null, rv.expectations.map((e, i) => {
-                const src = e.source || {};
-                const s = B().sessions.find((x) => x.sessionId === src.sessionId);
-                return h("tr", { key: i },
-                  h("td", null, e.text),
-                  h("td", null, s ? `${s.title} · ${src.role === "assistant" ? "助手" : "用户"}` : (src.sessionId || "-")),
-                  h("td", null, h("span", {
-                    className: "dps-badge " + (e.status === "met" ? "st-done" : e.status === "unmet" ? "rejected" : "draft")
-                  }, L.exp[e.status] || e.status)),
-                  h("td", null, e.evidence || "-")
-                );
-              }))
-            )
-          ));
-        }
-        if ((rv.specSuggestions || []).length) {
-          out.push(h("div", { key: "spec-title", className: "dps-sub" }, "规范建议"));
-          rv.specSuggestions.forEach((sg, i) => {
-            out.push(h("div", { key: "sg-" + i, className: "dps-box" },
-              h("div", { className: "dps-handoff-head" },
-                h("b", null, sg.title),
-                h("span", { className: "dps-badge" }, L.specCat[sg.category] || sg.category),
-                h("span", { className: "dps-spacer" }),
-                sg.applied
-                  ? h("span", { className: "dps-badge st-done" }, "已采纳")
-                  : h(RButton, { text: "采纳", cls: "dps-btn-sm accept", icon: "check", onClick: () => decide(rv, "apply_spec", { suggestionIndex: i }) })
-              ),
-              h("div", { className: "dps-handoff-body" }, sg.content)
+        if (!isManual) {
+          out.push(h("div", { key: "dims-title", className: "dps-sub" }, "五维审核结果"));
+          DIMS.forEach(([dim, label], dimIndex) => {
+            const fs = findings.filter((f) => dimOf(f.category) === dim);
+            const bodyChildren = [h("div", { key: "title", className: "dps-f-title" }, label)];
+            fs.forEach((f, index) => bodyChildren.push(h(FindingRow, { key: index, rv, finding: f })));
+            if (!fs.length) bodyChildren.push(h("div", { key: "none", className: "dps-f-detail" }, "未发现问题"));
+            out.push(h("div", { key: "dim-" + dimIndex, className: "dps-finding" + (fs.length ? " has" : "") },
+              h("span", { className: "dps-finding-count" }, fs.length ? String(fs.length) : "✓"),
+              h("div", null, bodyChildren)
             ));
           });
+          if ((rv.expectations || []).length) {
+            out.push(h("div", { key: "exp-title", className: "dps-sub" }, "会话要求逐条核对"));
+            out.push(h("div", { key: "exp-table", className: "dps-table-wrap" },
+              h("table", { className: "dps-table dps-table-static" },
+                h("thead", null, h("tr", null,
+                  h("th", null, "要求"), h("th", null, "来源"),
+                  h("th", null, "状态"), h("th", null, "证据 / 说明"))),
+                h("tbody", null, rv.expectations.map((e, i) => {
+                  const src = e.source || {};
+                  const s = B().sessions.find((x) => x.sessionId === src.sessionId);
+                  return h("tr", { key: i },
+                    h("td", null, e.text),
+                    h("td", null, s ? `${s.title} · ${src.role === "assistant" ? "助手" : "用户"}` : (src.sessionId || "-")),
+                    h("td", null, h("span", {
+                      className: "dps-badge " + (e.status === "met" ? "st-done" : e.status === "unmet" ? "rejected" : "draft")
+                    }, L.exp[e.status] || e.status)),
+                    h("td", null, e.evidence || "-")
+                  );
+                }))
+              )
+            ));
+          }
+          if ((rv.specSuggestions || []).length) {
+            out.push(h("div", { key: "spec-title", className: "dps-sub" }, "规范建议"));
+            rv.specSuggestions.forEach((sg, i) => {
+              out.push(h("div", { key: "sg-" + i, className: "dps-box" },
+                h("div", { className: "dps-handoff-head" },
+                  h("b", null, sg.title),
+                  h("span", { className: "dps-badge" }, L.specCat[sg.category] || sg.category),
+                  h("span", { className: "dps-spacer" }),
+                  sg.applied
+                    ? h("span", { className: "dps-badge st-done" }, "已采纳")
+                    : h(RButton, { text: "采纳", cls: "dps-btn-sm accept", icon: "check", onClick: () => decide(rv, "apply_spec", { suggestionIndex: i }) })
+                ),
+                h("div", { className: "dps-handoff-body" }, sg.content)
+              ));
+            });
+          }
         }
         if ((rv.decisions || []).length) {
           out.push(h("div", { key: "dec-title", className: "dps-sub" }, "裁决记录"));
@@ -5114,12 +5502,16 @@ window.__ModuleLoader__.load({
         }
         const actionChildren = [];
         if (!task && ["passed", "failed", "changes_requested"].includes(rv.status)) {
-          actionChildren.push(h(RButton, { key: "rereview", text: "重审", cls: "primary", icon: "review", onClick: () => confirmWorkspaceReview() }));
+          actionChildren.push(h(SplitButton, {
+            key: "rereview", text: "直接重审", cls: "primary", icon: "review",
+            onClick: () => confirmWorkspaceReview("auto"),
+            altLabel: "先输入补充要求再重审", altOnClick: () => confirmWorkspaceReview("wait")
+          }));
         }
         if (rv.status === "passed" && task && task.status === "review") {
-          actionChildren.push(h(RButton, { key: "accept", text: "通过", cls: "accept", icon: "check", onClick: () => decide(rv, "accept") }));
+          actionChildren.push(h(RButton, { key: "accept", text: "验收通过", cls: "accept", icon: "check", onClick: () => decide(rv, "accept") }));
         }
-        if (rv.status === "passed" && task) {
+        if (rv.status === "passed" && task && !isManual) {
           actionChildren.push(h(RButton, {
             key: "reject", text: "打回", cls: "danger",
             onClick: () => formModal({
@@ -5135,13 +5527,18 @@ window.__ModuleLoader__.load({
             })
           }));
         }
-        const more = [{ label: "复制指令", icon: "copy", onClick: copyCmd }];
+        const more = [];
+        if (!isManual) more.push({ label: "复制指令", icon: "copy", onClick: copyCmd });
         if (rv.status !== "closed") more.push({ label: "关闭", icon: "check", onClick: () => decide(rv, "close") });
-        actionChildren.push(h("button", {
-          key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
-          onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, more); }
-        }, iconElement("more")));
-        out.push(h("div", { key: "actions", className: "dps-dialog-actions", style: { marginTop: "14px" } }, actionChildren));
+        if (more.length) {
+          actionChildren.push(h("button", {
+            key: "more", type: "button", className: "dps-icon-btn dps-row-more", title: "更多操作", "aria-label": "更多操作",
+            onClick: (event) => { event.stopPropagation(); openPopMenu(event.currentTarget, more); }
+          }, iconElement("more")));
+        }
+        if (actionChildren.length) {
+          out.push(h("div", { key: "actions", className: "dps-dialog-actions", style: { marginTop: "14px" } }, actionChildren));
+        }
         return h("div", { className: "dps-card" }, out);
       }
       function decide(rv, action, extra) {
@@ -5165,19 +5562,21 @@ window.__ModuleLoader__.load({
         React.useEffect(() => {
           if (selectAllRef.current) selectAllRef.current.indeterminate = selected.length > 0 && selected.length < sessions.length;
         }, [selected, sessions.length]);
-        const newSession = () => startSession({ kind: "custom", toast: "正在新建会话…" });
+        const newSession = (mode) => startSession({ kind: "custom", startMode: mode || "wait", toast: "正在新建会话…" });
         if (!sessions.length) {
           return h("div", { className: "dps-empty" },
             h("strong", null, "还没有会话记录"),
             h("div", null, ""),
             h("div", { className: "dps-empty-cta" },
-              h("button", { type: "button", className: "dps-btn ai", onClick: newSession },
-                iconElement("sparkles"), h("span", null, "新建"))));
+              h(SplitButton, {
+                text: "新建会话", cls: "ai", icon: "sparkles", onClick: () => newSession("wait"),
+                altLabel: "直接开始", altOnClick: () => newSession("auto")
+              })));
         }
         const n = selected.length;
-        const reviewSelected = () => {
+        const reviewSelected = (mode) => {
           if (!state.selectedSessions.length) return;
-          pickTaskForReview(`选择要审核的任务（对照所选 ${state.selectedSessions.length} 个会话）`, (t) => startReview(t, "sessions", state.selectedSessions.slice()));
+          pickTaskForReview(`选择要审核的任务（对照所选 ${state.selectedSessions.length} 个会话）`, (t) => startReview(t, "sessions", state.selectedSessions.slice(), mode || "auto"));
         };
         const deleteSelected = () => {
           const chosen = sessions.filter((s) => state.selectedSessions.includes(s.sessionId));
@@ -5214,8 +5613,11 @@ window.__ModuleLoader__.load({
           h("span", { className: "dps-muted" }, n ? `已选 ${n} / ${sessions.length}` : `共 ${sessions.length} 条`),
           h("span", { className: "dps-spacer" }),
           n ? h("div", { className: "dps-actions-cell" },
-            h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: reviewSelected },
-              iconElement("review"), h("span", null, `审核 (${n})`)),
+            h(SplitButton, {
+              text: `直接审核 (${n})`, cls: "dps-btn-sm", icon: "review",
+              onClick: () => reviewSelected("auto"),
+              altLabel: "先输入补充要求再审核", altOnClick: () => reviewSelected("wait")
+            }),
             h("button", { type: "button", className: "dps-btn dps-btn-sm danger", onClick: deleteSelected },
               iconElement("trash"), h("span", null, "删除")),
             h("button", { type: "button", className: "dps-btn dps-btn-sm", onClick: () => applySelected([]) },
@@ -5303,11 +5705,14 @@ window.__ModuleLoader__.load({
         // 选择只对当前项目现有的会话有效（项目切换 / 关联被移除后自动收敛）
         const validIds = new Set(sessions.map((s) => s.sessionId));
         state.selectedSessions = state.selectedSessions.filter((id) => validIds.has(id));
-        const newSession = () => startSession({ kind: "custom", toast: "正在新建会话…" });
+        const newSession = (mode) => startSession({ kind: "custom", startMode: mode || "wait", toast: "正在新建会话…" });
         mountPageReact(headSlot, h(PageHead, {
           title: "会话",
           actions: [
-            h(RButton, { text: "新建", cls: "ai", onClick: newSession, icon: "sparkles" }),
+            h(SplitButton, {
+              text: "新建会话", cls: "ai", icon: "sparkles", onClick: () => newSession("wait"),
+              altLabel: "直接开始", altOnClick: () => newSession("auto")
+            }),
             sessions.length ? h(RowMenuButton, {
               label: "更多操作",
               items: [{
@@ -11185,6 +11590,421 @@ window.__ModuleLoader__.load({
     }
     function PanelIcon({ size }) { return tabIcon(size || 20); }
 
+    let composerActionSelectSeq = 0;
+    // 输入框动作面板的紧凑下拉：触发器单行省略；选项浮层独立定位，长文本省略并以 title 显示全文
+    function ComposerActionSelect({ value, options, placeholder, label, onChange, disabled }) {
+      const [open, setOpen] = React.useState(false);
+      const [activeIndex, setActiveIndex] = React.useState(0);
+      const [menuPos, setMenuPos] = React.useState(null);
+      const triggerRef = React.useRef(null);
+      const menuRef = React.useRef(null);
+      const idRef = React.useRef("");
+      if (!idRef.current) idRef.current = "dpa-sel-" + (++composerActionSelectSeq);
+      const list = Array.isArray(options) ? options : [];
+      const selectedIndex = list.findIndex((item) => item.value === value);
+      const selected = selectedIndex >= 0 ? list[selectedIndex] : null;
+      const menuId = idRef.current + "-menu";
+      const optionId = (index) => idRef.current + "-opt-" + index;
+      const close = React.useCallback((restoreFocus) => {
+        setOpen(false);
+        if (restoreFocus && triggerRef.current) {
+          try { triggerRef.current.focus(); } catch { /* ignore */ }
+        }
+      }, []);
+      const openMenu = (startIndex) => {
+        if (disabled || !triggerRef.current || !list.length) return;
+        let rect;
+        try { rect = triggerRef.current.getBoundingClientRect(); } catch { return; }
+        const vw = window.innerWidth || 0;
+        const vh = window.innerHeight || 0;
+        const width = Math.min(Math.max(rect.width, 280), Math.max(160, vw - 16));
+        const wanted = Math.min(list.length * 26 + 8, 240);
+        const below = vh - rect.bottom - 8;
+        const above = rect.top - 8;
+        const up = below < wanted && above > below;
+        const maxHeight = Math.min(240, Math.max(60, up ? above : below));
+        setMenuPos({
+          left: Math.max(8, Math.min(rect.left, vw - width - 8)) + "px",
+          width: width + "px",
+          maxHeight: maxHeight + "px",
+          ...(up ? { bottom: Math.max(8, vh - rect.top + 4) + "px" } : { top: Math.max(8, rect.bottom + 4) + "px" })
+        });
+        setActiveIndex(startIndex >= 0 && startIndex < list.length ? startIndex : 0);
+        setOpen(true);
+      };
+      React.useEffect(() => {
+        if (!open) return undefined;
+        const onDown = (event) => {
+          const t = event.target;
+          if (triggerRef.current && triggerRef.current.contains(t)) return;
+          if (menuRef.current && menuRef.current.contains(t)) return;
+          setOpen(false);
+        };
+        const onKey = (event) => {
+          if (event.key === "Escape") {
+            event.preventDefault(); event.stopPropagation(); close(true); return;
+          }
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault(); event.stopPropagation();
+            setActiveIndex((index) => {
+              const count = list.length;
+              if (!count) return 0;
+              const current = index >= 0 && index < count ? index : 0;
+              return (current + (event.key === "ArrowDown" ? 1 : -1) + count) % count;
+            });
+            return;
+          }
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault(); event.stopPropagation();
+            const item = list[activeIndex];
+            if (item) { onChange(item.value); close(true); }
+            return;
+          }
+          if (event.key === "Tab") setOpen(false);
+        };
+        const onViewport = (event) => {
+          if (event && event.type === "scroll" && menuRef.current && menuRef.current.contains(event.target)) return;
+          setOpen(false);
+        };
+        document.addEventListener("mousedown", onDown, true);
+        document.addEventListener("keydown", onKey, true);
+        window.addEventListener("resize", onViewport);
+        window.addEventListener("scroll", onViewport, true);
+        return () => {
+          document.removeEventListener("mousedown", onDown, true);
+          document.removeEventListener("keydown", onKey, true);
+          window.removeEventListener("resize", onViewport);
+          window.removeEventListener("scroll", onViewport, true);
+        };
+      }, [open, activeIndex, list, onChange, close]);
+      React.useEffect(() => {
+        if (!open || !menuRef.current) return;
+        const node = menuRef.current.children[activeIndex];
+        if (node && typeof node.scrollIntoView === "function") {
+          try { node.scrollIntoView({ block: "nearest" }); } catch { /* ignore */ }
+        }
+      }, [open, activeIndex]);
+      const onTriggerKeyDown = (event) => {
+        if (disabled) return;
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          if (!open) openMenu(selectedIndex >= 0 ? selectedIndex : (event.key === "ArrowUp" ? list.length - 1 : 0));
+        }
+      };
+      const displayText = selected ? selected.label : (placeholder || "");
+      const trigger = h("button", {
+        ref: triggerRef, type: "button", className: "dpa-sel-btn", role: "combobox",
+        "aria-haspopup": "listbox", "aria-expanded": open,
+        "aria-label": (label ? label + "：" : "") + displayText,
+        "aria-controls": open ? menuId : undefined,
+        "aria-activedescendant": open && activeIndex >= 0 ? optionId(activeIndex) : undefined,
+        title: displayText, disabled: !!disabled,
+        onClick: () => { if (open) setOpen(false); else openMenu(selectedIndex >= 0 ? selectedIndex : 0); },
+        onKeyDown: onTriggerKeyDown
+      },
+        h("span", { className: "dpa-sel-val" + (selected ? "" : " placeholder") }, displayText),
+        h("svg", {
+          className: "dpa-sel-chev", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+          strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true"
+        }, h("path", { d: "m6 9 6 6 6-6" })));
+      const menu = open && menuPos && typeof document !== "undefined"
+        && ReactDom && typeof ReactDom.createPortal === "function"
+        ? ReactDom.createPortal(
+            h("div", {
+              ref: menuRef, id: menuId, className: "dpa-sel-menu", role: "listbox", "aria-label": label,
+              "data-dpa-layer": "1", style: menuPos
+            }, list.map((item, index) => h("button", {
+              key: item.value || ("dpa-opt-" + index), id: optionId(index), type: "button", role: "option",
+              "aria-selected": item.value === value,
+              className: "dpa-sel-opt" + (index === activeIndex ? " active" : ""),
+              title: item.title || item.label,
+              onMouseEnter: () => setActiveIndex(index),
+              onMouseDown: (event) => event.preventDefault(),
+              onClick: () => { onChange(item.value); close(true); }
+            },
+              h("span", { className: "dpa-sel-opt-label" }, item.label),
+              h("svg", {
+                className: "dpa-sel-check", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+                strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true"
+              }, h("path", { d: "M20 6 9 17l-5-5" }))))),
+            document.body)
+        : null;
+      return h(React.Fragment, null, trigger, menu);
+    }
+
+    // ---- DSH 输入框动作元素：显示当前会话动作（自动带好），点击可手动改选 / 为已有消息的会话新开动作 ----
+    function ComposerActionControl({ sessionId, useWorkspaces }) {
+      const [info, setInfo] = React.useState(null);
+      const [loadError, setLoadError] = React.useState("");
+      const [open, setOpen] = React.useState(false);
+      const [busy, setBusy] = React.useState(false);
+      const [error, setError] = React.useState("");
+      const [kind, setKind] = React.useState("execute");
+      const [taskCode, setTaskCode] = React.useState("");
+      const [docCodes, setDocCodes] = React.useState([]);
+      const [inputIds, setInputIds] = React.useState([]);
+      const pillRef = React.useRef(null);
+      const popRef = React.useRef(null);
+      const [menuPos, setMenuPos] = React.useState(null);
+      const closeActionPanel = React.useCallback((restoreFocus) => {
+        setOpen(false);
+        if (restoreFocus && pillRef.current) {
+          try { pillRef.current.focus(); } catch { /* ignore */ }
+        }
+      }, []);
+      // 会话所属工作区（宿主工作区列表可能没有 path，仅标题可用）：按 sessionIds 找到工作区名传给反查接口
+      let workspaceName = "";
+      try {
+        const wsSnap = typeof useWorkspaces === "function" ? useWorkspaces((s) => s) : null;
+        const items = wsSnap && Array.isArray(wsSnap.items) ? wsSnap.items : [];
+        const mine = items.find((w) => w && Array.isArray(w.sessionIds) && w.sessionIds.includes(sessionId));
+        workspaceName = (mine && (mine.title || mine.name || "")) || "";
+      } catch { workspaceName = ""; }
+      const refresh = React.useCallback(() => {
+        if (!sessionId) return;
+        const cwd = composerSessionDirectory(sessionId);
+        rpc("session.action.context", { sessionId, cwd, workspaceName }).then((data) => { setInfo(data); setLoadError(""); })
+          .catch((e) => setLoadError(e instanceof Error ? e.message : String(e)));
+      }, [sessionId, workspaceName]);
+      React.useEffect(() => {
+        refresh();
+        const timer = setInterval(refresh, 3000);
+        return () => clearInterval(timer);
+      }, [refresh]);
+      React.useEffect(() => {
+        if (!open) return undefined;
+        const panel = popRef.current;
+        if (panel) {
+          const target = panel.querySelector(".dpa-sel-btn") || panel.querySelector("button:not(:disabled)");
+          if (target && typeof target.focus === "function") {
+            try { target.focus({ preventScroll: true }); } catch { try { target.focus(); } catch { /* ignore */ } }
+          }
+        }
+        const onDown = (event) => {
+          const t = event.target;
+          if (t && typeof t.closest === "function" && t.closest("[data-dpa-layer]")) return;
+          if (popRef.current && popRef.current.contains(t)) return;
+          if (pillRef.current && pillRef.current.contains(t)) return;
+          closeActionPanel(false);
+        };
+        const onKey = (event) => { if (event.key === "Escape") closeActionPanel(true); };
+        const onResize = () => closeActionPanel(false);
+        const onFocusIn = (event) => {
+          const t = event.target;
+          if (popRef.current && popRef.current.contains(t)) return;
+          if (pillRef.current && pillRef.current.contains(t)) return;
+          if (t && typeof t.closest === "function" && t.closest("[data-dpa-layer]")) return;
+          closeActionPanel(false);
+        };
+        document.addEventListener("mousedown", onDown, true);
+        document.addEventListener("keydown", onKey);
+        document.addEventListener("focusin", onFocusIn);
+        window.addEventListener("resize", onResize);
+        return () => {
+          document.removeEventListener("mousedown", onDown, true);
+          document.removeEventListener("keydown", onKey);
+          document.removeEventListener("focusin", onFocusIn);
+          window.removeEventListener("resize", onResize);
+        };
+      }, [open, closeActionPanel]);
+      if (!sessionId) return null;
+      if (!info && loadError) {
+        return h("button", {
+          type: "button", className: "dpa-pill", title: loadError, onClick: refresh,
+          "aria-label": "动作加载失败，点击重试"
+        }, h("span", { className: "dpa-pill-text" }, "动作加载失败（点击重试）"));
+      }
+      if (!info || !info.located) return null;
+      const action = info.action || null;
+      const active = Boolean(action && action.state === "active");
+      const needsNew = active || (!action && info.hasUserMessage === true);
+      const targets = () => {
+        if (!action) return "";
+        if (action.taskCode) return action.taskCode;
+        if (action.reviewCode) return action.reviewCode;
+        if (action.kind === "doc" && action.docCodes && action.docCodes.length) {
+          return action.docCodes.length <= 3 ? action.docCodes.join("、") : action.docCodes[0] + " 等 " + action.docCodes.length + " 篇";
+        }
+        if (action.kind === "review-sessions" && action.sessionIds && action.sessionIds.length) return action.sessionIds.length + " 条会话";
+        return "";
+      };
+      const pillText = action
+        ? action.label + (targets() ? " · " + targets() : "") + (active ? "" : " · 等输入")
+        : "非指定";
+      const pillTitle = active
+        ? pillText + "（配置已锁定；点击可为新会话选择动作）"
+        : action ? pillText + "（点击修改动作）" : "当前为普通会话（未指定动作）；点击选择动作";
+      const openEditor = (event) => {
+        setError("");
+        if (action) {
+          setKind(action.kind === "review" && !action.taskCode ? "review-workspace" : action.kind);
+          setTaskCode(action.taskCode || "");
+          setDocCodes(Array.isArray(action.docCodes) ? action.docCodes.slice() : []);
+          setInputIds(Array.isArray(action.sessionIds) ? action.sessionIds.slice() : []);
+        } else {
+          setKind("none"); setTaskCode(""); setDocCodes([]); setInputIds([]);
+        }
+        try {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const vw = window.innerWidth || 0;
+          const vh = window.innerHeight || 0;
+          const width = Math.min(300, Math.max(0, vw - 16));
+          const above = rect.top - 16;
+          const below = vh - rect.bottom - 16;
+          const openUp = above >= below;
+          setMenuPos({
+            left: Math.max(8, Math.min(rect.left, Math.max(8, vw - width - 8))),
+            ...(openUp
+              ? { bottom: Math.max(8, vh - rect.top + 8) }
+              : { top: Math.max(8, rect.bottom + 8) }),
+            maxHeight: Math.min(440, Math.max(60, openUp ? above : below))
+          });
+        } catch { setMenuPos(null); }
+        setOpen(true);
+      };
+      const options = info.options || { tasks: [], docs: [], sessions: [] };
+      const serverKind = kind === "review-workspace" ? "review" : kind;
+      const needTask = ["execute", "review", "review-sessions"].includes(kind);
+      const needDocs = kind === "doc";
+      const needSessions = kind === "review-sessions";
+      const chosenTask = taskCode || (needTask && options.tasks[0] ? options.tasks[0].code : "");
+      const taskOptions = options.tasks.map((t) => {
+        const text = `${t.code} · ${t.title}`;
+        return { value: t.code, label: text, title: text };
+      });
+      if (needTask && taskCode && !taskOptions.some((item) => item.value === taskCode)) {
+        taskOptions.unshift({ value: taskCode, label: taskCode, title: taskCode });
+      }
+      const canApply = (!needTask || Boolean(chosenTask))
+        && (!needDocs || docCodes.length > 0)
+        && (!needSessions || inputIds.length > 0);
+      const toggle = (list, setList, value) => setList(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
+      const modeLabel = (mode) => {
+        const direct = mode === "auto";
+        if (serverKind === "execute") return direct ? "直接执行" : "先输入要求";
+        if (serverKind === "review" || serverKind === "review-sessions") return direct ? "直接审核" : "先输入补充要求";
+        if (serverKind === "docs-init") return direct ? "直接初始化" : "先输入要求";
+        if (serverKind === "doc") return direct ? "直接执行" : "先输入要求";
+        return direct ? "直接开始" : "新建后输入";
+      };
+      const defaultMode = { execute: "auto", review: "auto", "review-sessions": "auto", "docs-init": "auto", doc: "wait", task: "wait", custom: "wait" }[serverKind] || "wait";
+      const clearAction = () => {
+        if (busy) return;
+        if (!action) { closeActionPanel(true); return; }
+        if (active) { setError("当前会话动作已锁定，不能改为非指定；请直接新建会话"); return; }
+        setBusy(true); setError("");
+        rpc("session.action.set", {
+          projectId: info.project.id, sessionId, cwd: composerSessionDirectory(sessionId), kind: "none"
+        }).then(() => {
+          refresh();
+          closeActionPanel(true);
+        }).catch((e) => setError(e instanceof Error ? e.message : String(e)))
+          .finally(() => { setBusy(false); refresh(); });
+      };
+      const apply = (mode) => {
+        if (!canApply || busy) return;
+        if (serverKind === "none") { clearAction(); return; }
+        const payload = {
+          projectId: info.project.id, kind: serverKind,
+          taskCode: needTask ? chosenTask : "",
+          docCodes: needDocs ? docCodes : [],
+          sessionIds: needSessions ? inputIds : [],
+          startMode: mode
+        };
+        setBusy(true); setError("");
+        const call = needsNew
+          ? rpc("session.start", payload).then((res) => {
+            if (!res || !res.available) throw new Error((res && res.hint) || "无法创建会话");
+              closeActionPanel(false);
+              try {
+                if (hostServices.uiWorkspace && typeof hostServices.uiWorkspace.openSession === "function") hostServices.uiWorkspace.openSession(res.sessionId);
+              } catch { /* ignore */ }
+              if (res.startError) setError("自动启动失败：" + res.startError);
+            })
+          : rpc("session.action.set", Object.assign({ sessionId, cwd: composerSessionDirectory(sessionId) }, payload)).then((res) => {
+              refresh();
+              closeActionPanel(true);
+              if (res && res.startError) setError("自动启动失败：" + res.startError);
+            });
+        Promise.resolve(call).catch((e) => setError(e instanceof Error ? e.message : String(e))).finally(() => { setBusy(false); refresh(); });
+      };
+      const typeOptions = [
+        ["none", "非指定"], ["execute", "执行任务"], ["review", "审核任务"], ["review-workspace", "审核当前改动"],
+        ["review-sessions", "按会话记录审核"], ["doc", "文档撰写"], ["docs-init", "初始化文档"],
+        ["task", "任务沟通"], ["custom", "通用会话"]
+      ];
+      const noneKind = serverKind === "none";
+      const noteText = noneKind
+        ? (active ? "动作已锁定，不能改为非指定" : (action ? "改为非指定，保留会话记录" : "普通会话（未指定动作）"))
+        : (needsNew ? "新建会话承接该动作" : "写入当前空白会话，启动后锁定");
+      const noteTitle = noneKind
+        ? (active ? "当前会话动作已锁定，不能改为非指定；请直接新建会话" : (action ? "改为非指定后保留该会话记录，不再注入动作流程" : "当前为普通会话，未指定动作"))
+        : (needsNew ? "将为当前工作区新建一个会话承接该动作" : "配置写入当前空白会话，发送或启动后锁定");
+      const panelStyle = menuPos
+        ? Object.assign(
+            { left: menuPos.left + "px", maxHeight: menuPos.maxHeight + "px" },
+            menuPos.top != null ? { top: menuPos.top + "px" } : { bottom: menuPos.bottom + "px" })
+        : undefined;
+      const panel = h("div", {
+        ref: popRef, className: "dpa-pop", role: "dialog", "aria-label": "项目动作",
+        style: panelStyle
+      },
+        h("div", { className: "dpa-head" },
+          h("strong", { className: "dpa-title", title: `${info.project.code} · ${info.project.name}` }, `${info.project.code} · ${info.project.name}`),
+          h("button", { type: "button", className: "dpa-x", title: "关闭", "aria-label": "关闭", onClick: () => closeActionPanel(true) }, "×")),
+        h("div", {
+          className: "dpa-note",
+          title: noteTitle
+        }, noteText),
+        h("div", { className: "dpa-row" },
+          h("span", { className: "dpa-row-label" }, "动作类型"),
+          h(ComposerActionSelect, {
+            value: kind, label: "动作类型", options: typeOptions.map(([value, label]) => ({ value, label })),
+            onChange: (next) => { setKind(next); setError(""); }, disabled: busy
+          })),
+        needTask ? h("div", { className: "dpa-row" },
+          h("span", { className: "dpa-row-label" }, "任务"),
+          h(ComposerActionSelect, {
+            value: chosenTask, label: "任务", placeholder: "请选择任务",
+            options: taskOptions,
+            onChange: (next) => setTaskCode(next), disabled: busy
+          })) : null,
+        needDocs ? h("div", { className: "dpa-field" }, h("span", null, `文档（已选 ${docCodes.length}）`),
+          h("div", { className: "dpa-checks" }, options.docs.map((d) => h("label", { key: d.code, className: "dpa-check", title: `${d.code} · ${d.title}` },
+            h("input", { type: "checkbox", checked: docCodes.includes(d.code), onChange: () => toggle(docCodes, setDocCodes, d.code) }),
+            h("span", { className: "dpa-check-text" }, `${d.code} · ${d.title}`))))) : null,
+        needSessions ? h("div", { className: "dpa-field" }, h("span", null, `审核依据会话（已选 ${inputIds.length}）`),
+          h("div", { className: "dpa-checks" }, options.sessions.length
+            ? options.sessions.map((s) => {
+                const text = `${s.title} · ${String(s.sessionId).slice(0, 12)}…`;
+                return h("label", { key: s.sessionId, className: "dpa-check", title: text },
+                h("input", { type: "checkbox", checked: inputIds.includes(s.sessionId), onChange: () => toggle(inputIds, setInputIds, s.sessionId) }),
+                h("span", { className: "dpa-check-text" }, text));
+              })
+            : h("span", { className: "dpa-note", style: { margin: 0, padding: "2px 3px" } }, "暂无其他会话记录"))) : null,
+        error ? h("div", { className: "dpa-err", style: { marginTop: "6px", maxWidth: "none", whiteSpace: "normal", overflowWrap: "anywhere" } }, error) : null,
+        noneKind
+          ? h("div", { className: "dpa-modes" },
+              h("button", {
+                type: "button", className: "dpa-mode primary",
+                disabled: busy || (active && action),
+                onClick: () => { if (action && !active) clearAction(); else closeActionPanel(true); }
+              }, active && action ? "动作已锁定" : (action ? "改为非指定" : "确定")))
+          : h("div", { className: "dpa-modes" },
+              h("button", { type: "button", className: "dpa-mode" + (defaultMode === "wait" ? " primary" : ""), disabled: !canApply || busy, onClick: () => apply("wait") }, modeLabel("wait")),
+              h("button", { type: "button", className: "dpa-mode" + (defaultMode === "auto" ? " primary" : ""), disabled: !canApply || busy, onClick: () => apply("auto") }, modeLabel("auto"))));
+      return h(React.Fragment, null,
+        h("button", {
+          ref: pillRef, type: "button", className: "dpa-pill",
+          onClick: (event) => { if (open) { closeActionPanel(true); return; } openEditor(event); },
+          title: pillTitle,
+          "aria-label": pillText, "aria-expanded": open
+        }, h("span", { className: "dpa-pill-text" }, pillText)),
+        error ? h("span", { className: "dpa-err", title: error }, error) : null,
+        open && ReactDom && typeof ReactDom.createPortal === "function" && typeof document !== "undefined"
+          ? ReactDom.createPortal(panel, document.body) : null);
+    }
+
     function apply(ctx) {
       const existingStyle = document.getElementById(STYLE_ID);
       const style = existingStyle || el("style");
@@ -11249,6 +12069,18 @@ window.__ModuleLoader__.load({
         }, DocRefChip));
       } catch (error) {
         console.warn("[dsh-project-sync] doc reference chat renderer skipped:", error instanceof Error ? error.message : error);
+      }
+
+      // 输入框工具行：项目工作台动作 pill（自动带好的当前动作 + 点击打开手动选择器）
+      try {
+        ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
+          name: "conversation.input.left",
+          id: "dsh-project-sync:action",
+          order: -20,
+          label: () => "项目工作台动作"
+        }, ComposerActionControl));
+      } catch (error) {
+        console.warn("[dsh-project-sync] composer action control skipped:", error instanceof Error ? error.message : error);
       }
 
       // 主工作区表面：点击侧栏入口后整个主区域渲染本工作台

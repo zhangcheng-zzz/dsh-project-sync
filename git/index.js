@@ -1,12 +1,15 @@
 /**
- * dsh-project-sync — 本地仓库（只读查看 + 无冲突基础操作）
+ * dsh-project-sync — 本地仓库（改动查看 + 选文件提交 + 分支切换 / 合并）
  *
  * 设计边界（与产品评估一致）：
  * - 绑定工作区根有 .git（目录或文件均可，兼容 worktree / 子模块）时只以工作区根为唯一仓库，不再看子目录；
  *   根没有 .git 时才识别它的一级子目录里的 Git 仓库，最多一层、不递归更深层；
- * - 只提供改动查看、diff、提交记录、逐文件暂存 / 取消暂存、提交、推送、fetch 刷新远端状态；
- * - 不做 merge / rebase / cherry-pick / pull / 切分支 / 强制推送；仓库已处于冲突、合并、变基等状态时，
- *   所有写操作一律拒绝并提示到 VSCode / 终端处理；
+ * - 提供改动查看、按文件查看 diff、提交记录（提交内按文件看 diff）、选择文件提交、推送、fetch 刷新远端状态；
+ *   页面不暴露暂存流程，提交时只把选中的文件加入本次提交，未选中的改动不进入提交；
+ * - 提供本地分支切换，以及把本地分支 / 已 fetch 的远端跟踪分支合并到当前分支；
+ *   切换与合并都要求工作区干净；合并先用 git merge-tree 预检，有冲突直接拒绝，不在仓库里留下合并状态；
+ * - 不做冲突解决、rebase / cherry-pick / pull / 强制推送；仓库已处于冲突、合并、变基等状态时，
+ *   所有写操作一律拒绝并提示到 VSCode / 终端处理；合并预检需要 Git 2.38+；
  * - 所有写操作只接受项目绑定工作区里识别到的一级仓库标识 + 当前 status 中确实存在的文件路径，
  *   git 参数一律走 execFile 数组，不经 shell。
  */
@@ -99,8 +102,11 @@ async function runGit(cwd, args, options = {}) {
       windowsHide: true,
       encoding: "utf8"
     });
-    return { stdout: result.stdout || "", stderr: result.stderr || "" };
+    return { stdout: result.stdout || "", stderr: result.stderr || "", code: 0 };
   } catch (error) {
+    if (Array.isArray(options.acceptExitCodes) && typeof error.code === "number" && options.acceptExitCodes.includes(error.code)) {
+      return { stdout: error.stdout || "", stderr: error.stderr || "", code: error.code };
+    }
     throw formatGitFailure(error, options.label);
   }
 }
@@ -168,8 +174,8 @@ async function resolveRepo(workspaceRoot, repoId) {
   return { workspaceRoot: realRoot, id, name: id, relPath: id, path: dir, isRoot: false };
 }
 
-function normalizeRelPaths(value) {
-  if (!Array.isArray(value) || !value.length) fail("请选择要操作的文件", 422);
+function normalizeRelPaths(value, emptyMessage = "请选择要操作的文件") {
+  if (!Array.isArray(value) || !value.length) fail(emptyMessage, 422);
   if (value.length > 500) fail("一次选择的文件过多（最多 500 个）", 413);
   const seen = new Set();
   const paths = [];
@@ -252,11 +258,19 @@ function makeFileEntry(filePath, origPath, xy, conflict) {
   const untracked = xy === "??";
   const x = (xy[0] || ".").trim();
   const y = (xy[1] || ".").trim();
+  let statusLabel = "M";
+  if (untracked) statusLabel = "??";
+  else if (conflict) statusLabel = xy;
+  else if (x === "R" || y === "R") statusLabel = "R";
+  else if (x === "C" || y === "C") statusLabel = "C";
+  else if (x === "A" || y === "A") statusLabel = "A";
+  else if (x === "D" || y === "D") statusLabel = "D";
+  else if (x === "T" || y === "T") statusLabel = "T";
   return {
     path: filePath,
     origPath: origPath || null,
     xy,
-    statusLabel: untracked ? "??" : (conflict ? xy : (xy.replace(/\./g, "") || "M")),
+    statusLabel,
     staged: !conflict && !untracked && x !== "." && x !== "",
     unstaged: !conflict && !untracked && y !== "." && y !== "",
     untracked,
@@ -441,56 +455,6 @@ async function getStatus(workspaceRoot, repoId) {
   return repoStatus(repo, { detail: true });
 }
 
-async function stage(workspaceRoot, repoId, args = {}) {
-  const repo = await resolveRepo(workspaceRoot, repoId);
-  const paths = normalizeRelPaths(args.paths);
-  return withRepoOperation(repo, async () => {
-    const state = await readStatus(repo.path);
-    if (state.blockReason) fail(state.blockReason, 409);
-    const byPath = new Map(state.files.map((file) => [file.path, file]));
-    for (const filePath of paths) {
-      const file = byPath.get(filePath);
-      if (!file) fail(`文件「${filePath}」不在当前改动中，请刷新后重试`, 409);
-      if (file.conflict) fail(`文件「${filePath}」存在冲突，请先在 VSCode 或终端处理`, 409);
-      if (!(file.unstaged || file.untracked)) fail(`文件「${filePath}」当前没有可暂存的未暂存改动，请刷新后重试`, 409);
-    }
-    await runGit(repo.path, ["add", "--", ...paths], { label: "暂存", timeout: WRITE_TIMEOUT_MS });
-    const fresh = await readStatus(repo.path);
-    return { ok: true, message: "已暂存", status: await fullStatus(repo, fresh, await readRemotes(repo.path)) };
-  });
-}
-
-async function unstage(workspaceRoot, repoId, args = {}) {
-  const repo = await resolveRepo(workspaceRoot, repoId);
-  const requested = normalizeRelPaths(args.paths);
-  return withRepoOperation(repo, async () => {
-    const state = await readStatus(repo.path);
-    if (state.blockReason) fail(state.blockReason, 409);
-    const byPath = new Map(state.files.map((file) => [file.path, file]));
-    const restorePaths = [];
-    for (const filePath of requested) {
-      const file = byPath.get(filePath);
-      if (!file) fail(`文件「${filePath}」不在当前改动中，请刷新后重试`, 409);
-      if (file.conflict) fail(`文件「${filePath}」存在冲突，请先在 VSCode 或终端处理`, 409);
-      if (!file.staged) fail(`文件「${filePath}」当前没有已暂存的改动，请刷新后重试`, 409);
-      if (file.origPath) {
-        // 重命名：恢复原路径与目标路径两个索引项，否则只撤掉新路径、旧路径的删除仍留在暂存区
-        if (!normalizeRelPaths([file.origPath]).length) fail("文件路径不合法", 400);
-        restorePaths.push(file.origPath);
-      }
-      restorePaths.push(file.path);
-    }
-    const unique = [...new Set(restorePaths)];
-    if (state.hasHead) {
-      await runGit(repo.path, ["restore", "--staged", "--", ...unique], { label: "取消暂存", timeout: WRITE_TIMEOUT_MS });
-    } else {
-      await runGit(repo.path, ["rm", "--cached", "-r", "--ignore-unmatch", "--", ...unique], { label: "取消暂存", timeout: WRITE_TIMEOUT_MS });
-    }
-    const fresh = await readStatus(repo.path);
-    return { ok: true, message: "已取消暂存", status: await fullStatus(repo, fresh, await readRemotes(repo.path)) };
-  });
-}
-
 function normalizeCommitMessage(value) {
   const message = String(value ?? "").replace(/\r\n/g, "\n").trim();
   if (!message) fail("请填写提交说明", 422);
@@ -501,11 +465,33 @@ function normalizeCommitMessage(value) {
 async function commit(workspaceRoot, repoId, args = {}) {
   const repo = await resolveRepo(workspaceRoot, repoId);
   const message = normalizeCommitMessage(args.message);
+  const selectedPaths = normalizeRelPaths(args.paths, "请选择要提交的文件");
   return withRepoOperation(repo, async () => {
     const state = await readStatus(repo.path);
     if (state.blockReason) fail(state.blockReason, 409);
-    if (!state.counts.staged) fail("没有已暂存的文件，请先暂存要提交的改动", 422);
-    await runGit(repo.path, ["commit", "-m", message], { label: "commit", timeout: WRITE_TIMEOUT_MS });
+    const byPath = new Map(state.files.map((file) => [file.path, file]));
+    const addPaths = [];
+    const commitPaths = [];
+    for (const filePath of selectedPaths) {
+      const file = byPath.get(filePath);
+      if (!file) fail(`文件「${filePath}」不在当前改动中，请刷新后重试`, 409);
+      if (file.conflict) fail(`文件「${filePath}」存在冲突，请先在 VSCode 或终端处理`, 409);
+      commitPaths.push(file.path);
+      if (file.origPath) {
+        commitPaths.push(file.origPath);
+      }
+      addPaths.push(file.path);
+    }
+    const uniqueCommitPaths = [...new Set(commitPaths)];
+    const uniqueAddPaths = [...new Set(addPaths)];
+    // 只把选中的路径加入本次提交：add -A 处理新增 / 删除 / 重命名，commit --only 不带上未选中的暂存内容
+    await runGit(repo.path, ["add", "-A", "--", ...uniqueAddPaths], { label: "准备提交", timeout: WRITE_TIMEOUT_MS });
+    const staged = await runGit(repo.path, ["diff", "--cached", "--name-only", "-z"], { label: "准备提交", timeout: WRITE_TIMEOUT_MS });
+    const stagedSet = new Set(staged.stdout.split("\0").filter(Boolean));
+    if (!uniqueCommitPaths.some((filePath) => stagedSet.has(filePath))) {
+      fail("选中的文件没有可提交的改动，请刷新当前改动后重试", 422);
+    }
+    await runGit(repo.path, ["commit", "--only", "-m", message, "--", ...uniqueCommitPaths], { label: "commit", timeout: WRITE_TIMEOUT_MS });
     const fresh = await readStatus(repo.path);
     return {
       ok: true,
@@ -515,21 +501,43 @@ async function commit(workspaceRoot, repoId, args = {}) {
   });
 }
 
-function makeDiffSection(scope, title, text) {
-  const binary = /Binary files .* differ|GIT binary patch/.test(text);
-  const truncated = text.length > DIFF_LIMIT_BYTES;
-  return {
-    scope, title, binary, truncated,
-    text: truncated ? text.slice(0, DIFF_LIMIT_BYTES) + "\n……（差异内容过大，已截断，请在编辑器中查看完整内容）" : text
-  };
-}
-
 async function readDiffText(repoPath, args) {
   return (await runGit(repoPath, args, { maxBuffer: 8 * 1024 * 1024, label: "读取差异" })).stdout || "";
 }
 
-// 按 stash/worktree 语义分层返回差异：已暂存（将提交）与未暂存（不会包含在本次提交）分开，
-// 同一文件两边都有修改时不会把未暂存内容误当成将提交内容。
+function makeDiffResult(text, notice = null) {
+  const raw = String(text || "");
+  const binary = /Binary files .* differ|GIT binary patch/.test(raw);
+  const truncated = raw.length > DIFF_LIMIT_BYTES;
+  return {
+    text: truncated ? raw.slice(0, DIFF_LIMIT_BYTES) + "\n……（差异内容过大，已截断，请在编辑器中查看完整内容）" : raw,
+    binary,
+    truncated,
+    notice
+  };
+}
+
+// 未跟踪文件，或尚无 HEAD 的仓库里的文件：按当前工作区内容构造“新文件”差异预览。
+async function previewWorktreeFile(repoPath, filePath) {
+  const abs = path.join(repoPath, ...filePath.split("/"));
+  let stat;
+  try { stat = await fs.lstat(abs); } catch { fail("未找到该文件，请刷新后重试", 404); }
+  if (!stat.isFile()) fail("该路径不是普通文件，无法在页面预览差异", 400);
+  if (stat.size > UNTRACKED_PREVIEW_LIMIT_BYTES) {
+    return { path: filePath, text: "", binary: false, truncated: true, notice: `新文件较大（${Math.ceil(stat.size / 1024)} KB），请在编辑器中查看` };
+  }
+  const buffer = await fs.readFile(abs);
+  if (buffer.includes(0)) {
+    return { path: filePath, text: "", binary: true, truncated: false, notice: "二进制文件，无法在页面预览差异" };
+  }
+  const content = buffer.toString("utf8").replace(/\r\n/g, "\n");
+  const lines = content.split("\n");
+  if (lines.length && lines[lines.length - 1] === "") lines.pop();
+  const text = `diff --git a/${filePath} b/${filePath}\nnew file\n--- /dev/null\n+++ b/${filePath}\n@@ -0,0 +1,${lines.length} @@\n${lines.map((line) => "+" + line).join("\n")}`;
+  return { path: filePath, ...makeDiffResult(text), notice: null };
+}
+
+// 页面不区分暂存区：统一展示“工作区相对 HEAD”的完整文件改动。
 async function getDiff(workspaceRoot, repoId, args = {}) {
   const repo = await resolveRepo(workspaceRoot, repoId);
   const [filePath] = normalizeRelPaths([args.path]);
@@ -537,49 +545,19 @@ async function getDiff(workspaceRoot, repoId, args = {}) {
   const file = state.files.find((entry) => entry.path === filePath);
   if (!file) fail("该文件当前没有未提交的改动，请刷新后重试", 404);
 
-  if (file.untracked) {
-    const abs = path.join(repo.path, ...filePath.split("/"));
-    let stat;
-    try { stat = await fs.lstat(abs); } catch { fail("未找到该文件，请刷新后重试", 404); }
-    if (!stat.isFile()) fail("该路径不是普通文件，无法在页面预览差异", 400);
-    if (stat.size > UNTRACKED_PREVIEW_LIMIT_BYTES) {
-      return { path: filePath, sections: [], binary: false, truncated: true, notice: `新文件较大（${Math.ceil(stat.size / 1024)} KB），请在编辑器中查看` };
-    }
-    const buffer = await fs.readFile(abs);
-    if (buffer.includes(0)) {
-      return { path: filePath, sections: [], binary: true, truncated: false, notice: "二进制文件，无法在页面预览差异" };
-    }
-    const content = buffer.toString("utf8").replace(/\r\n/g, "\n");
-    const lines = content.split("\n");
-    if (lines.length && lines[lines.length - 1] === "") lines.pop();
-    const text = `diff --git a/${filePath} b/${filePath}\nnew file\n--- /dev/null\n+++ b/${filePath}\n@@ -0,0 +1,${lines.length} @@\n${lines.map((line) => "+" + line).join("\n")}`;
-    const section = makeDiffSection("untracked", "未跟踪的新文件（暂存后才会提交）", text);
-    return { path: filePath, sections: [section], binary: section.binary, truncated: section.truncated, notice: null };
+  if (file.untracked || !state.hasHead) {
+    return previewWorktreeFile(repo.path, filePath);
   }
 
-  const sections = [];
   if (file.conflict) {
     const text = await readDiffText(repo.path, ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=3", "--", filePath]);
-    if (text) sections.push(makeDiffSection("conflict", "冲突内容（只读，请到 VSCode 或终端处理）", text));
-  } else {
-    if (file.staged) {
-      const gitArgs = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=3", "--cached"];
-      if (state.hasHead) gitArgs.push("HEAD");
-      gitArgs.push("--", filePath);
-      const text = await readDiffText(repo.path, gitArgs);
-      if (text) sections.push(makeDiffSection("staged", "已暂存（将提交）", text));
-    }
-    if (file.unstaged) {
-      const text = await readDiffText(repo.path, ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=3", "--", filePath]);
-      if (text) sections.push(makeDiffSection("unstaged", "未暂存（不会包含在本次提交）", text));
-    }
+    return { path: filePath, ...makeDiffResult(text, "文件存在冲突；这里只读展示，请到 VSCode 或终端处理") };
   }
-  const binary = sections.length > 0 && sections.every((section) => section.binary);
-  const truncated = sections.some((section) => section.truncated);
-  return {
-    path: filePath, sections, binary, truncated,
-    notice: sections.length ? null : "没有可显示的文本差异（可能是仅文件模式变化或子模块指针变化）"
-  };
+  const paths = file.origPath ? [file.origPath, filePath] : [filePath];
+  const text = await readDiffText(repo.path, ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-M", "--unified=3", "HEAD", "--", ...paths]);
+  const result = makeDiffResult(text);
+  if (result.text) return { path: filePath, ...result };
+  return { path: filePath, ...result, notice: "没有可显示的文本差异（可能是文件模式变化、纯重命名或子模块指针变化）" };
 }
 
 async function getLog(workspaceRoot, repoId, args = {}) {
@@ -599,16 +577,226 @@ async function getLog(workspaceRoot, repoId, args = {}) {
   return { commits };
 }
 
+function normalizeCommitHash(value) {
+  const hash = cleanText(value, 64).toLowerCase();
+  if (!/^[0-9a-f]{4,64}$/.test(hash)) fail("提交标识不合法", 400);
+  return hash;
+}
+
+function parseNameStatusZ(output) {
+  const tokens = String(output || "").split("\0");
+  const files = [];
+  let index = 0;
+  while (index < tokens.length) {
+    const rawStatus = tokens[index++];
+    if (!rawStatus) continue;
+    const status = (rawStatus[0] || "M").toUpperCase();
+    if (status === "R" || status === "C") {
+      const origPath = tokens[index++] || "";
+      const filePath = tokens[index++] || "";
+      if (filePath) files.push({ path: filePath, origPath: origPath || null, status, statusLabel: status });
+    } else {
+      const filePath = tokens[index++] || "";
+      if (filePath) files.push({ path: filePath, origPath: null, status, statusLabel: status });
+    }
+  }
+  return files;
+}
+
+async function readCommitMeta(repoPath, hash) {
+  const result = await runGit(repoPath, ["show", "-s", "--no-color", "--format=%H%x1f%h%x1f%an%x1f%aI%x1f%s%x1f%P", hash], { label: "读取提交内容" });
+  const [full, shortHash, author, date, subject, parentsRaw] = result.stdout.trim().split("\x1f");
+  if (!full) fail("未找到该提交，请刷新提交记录后重试", 404);
+  return {
+    hash: full,
+    shortHash: shortHash || full.slice(0, 7),
+    author: author || "",
+    date: date || "",
+    subject: subject || "",
+    parents: (parentsRaw || "").split(/\s+/).filter(Boolean)
+  };
+}
+
+async function listCommitFiles(repoPath, meta) {
+  const args = ["diff-tree", "--no-commit-id", "--name-status", "-r", "-M", "-z"];
+  if (meta.parents.length) args.push(meta.parents[0], meta.hash);
+  else args.push("--root", meta.hash);
+  const result = await runGit(repoPath, args, { maxBuffer: 8 * 1024 * 1024, label: "读取提交文件" });
+  return parseNameStatusZ(result.stdout);
+}
+
+// 提交详情分两级：先返回本次提交改动的文件清单，再按文件读取该文件在本次提交里的 diff。
+// 合并提交按第一父提交比较，避免 merge commit 默认不显示文件改动。
 async function showCommit(workspaceRoot, repoId, args = {}) {
   const repo = await resolveRepo(workspaceRoot, repoId);
-  const hash = cleanText(args.hash, 64).toLowerCase();
-  if (!/^[0-9a-f]{4,64}$/.test(hash)) fail("提交标识不合法", 400);
-  const result = await runGit(repo.path, ["show", "--no-color", "--no-ext-diff", "--no-textconv", "--stat", "--patch", "--format=fuller", hash], { maxBuffer: 8 * 1024 * 1024, label: "读取提交内容" });
-  const text = result.stdout || "";
-  if (text.length > DIFF_LIMIT_BYTES) {
-    return { hash, text: text.slice(0, DIFF_LIMIT_BYTES) + "\n……（提交内容过大，已截断）", truncated: true };
+  const hash = normalizeCommitHash(args.hash);
+  const meta = await readCommitMeta(repo.path, hash);
+  const files = await listCommitFiles(repo.path, meta);
+  return { ...meta, files: files.slice(0, 500), filesTruncated: files.length > 500 };
+}
+
+async function getCommitDiff(workspaceRoot, repoId, args = {}) {
+  const repo = await resolveRepo(workspaceRoot, repoId);
+  const hash = normalizeCommitHash(args.hash);
+  const [filePath] = normalizeRelPaths([args.path]);
+  const meta = await readCommitMeta(repo.path, hash);
+  const files = await listCommitFiles(repo.path, meta);
+  const file = files.find((entry) => entry.path === filePath);
+  if (!file) fail("该文件不在这次提交的改动中，请刷新提交详情后重试", 404);
+  const paths = file.origPath ? [file.origPath, file.path] : [file.path];
+  const common = ["--no-color", "--no-ext-diff", "--no-textconv", "-M", "--unified=3"];
+  const text = meta.parents.length
+    ? await readDiffText(repo.path, ["diff", ...common, meta.parents[0], meta.hash, "--", ...paths])
+    : await readDiffText(repo.path, ["show", ...common, "--format=", meta.hash, "--", ...paths]);
+  const result = makeDiffResult(text);
+  return {
+    hash: meta.hash,
+    path: file.path,
+    origPath: file.origPath,
+    statusLabel: file.statusLabel,
+    ...result,
+    notice: result.text ? null : "该文件在本次提交中没有可显示的文本差异（可能是纯重命名、文件模式或子模块指针变化）"
+  };
+}
+
+async function readBranches(repoPath) {
+  const result = await runGit(repoPath, [
+    "for-each-ref",
+    "--format=%(refname)%1f%(refname:short)%1f%(objectname:short)%1f%(committerdate:iso-strict)%1f%(upstream:short)%1f%(HEAD)%1f%(symref)",
+    "refs/heads",
+    "refs/remotes"
+  ], { label: "读取分支列表" });
+  const local = [];
+  const remote = [];
+  for (const line of result.stdout.split(/\r?\n/)) {
+    if (!line) continue;
+    const [ref, name, commit, date, upstream, head, symref] = line.split("\x1f");
+    if (!ref || !name) continue;
+    if (ref.startsWith("refs/heads/")) {
+      local.push({
+        ref, name, kind: "local", commit: commit || "", date: date || "",
+        upstream: upstream || null, current: String(head || "").trim() === "*"
+      });
+    } else if (ref.startsWith("refs/remotes/")) {
+      // origin/HEAD 之类符号引用不是可合并分支
+      if (symref) continue;
+      remote.push({ ref, name, kind: "remote", commit: commit || "", date: date || "", upstream: null, current: false });
+    }
   }
-  return { hash, text, truncated: false };
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  local.sort((a, b) => Number(b.current) - Number(a.current) || byName(a, b));
+  remote.sort(byName);
+  return { local, remote };
+}
+
+async function listBranches(workspaceRoot, repoId) {
+  const repo = await resolveRepo(workspaceRoot, repoId);
+  const state = await readStatus(repo.path);
+  const branches = await readBranches(repo.path);
+  return { current: state.branch, detached: state.detached, ...branches };
+}
+
+function requireCleanWorktree(state, action) {
+  const counts = state.counts || {};
+  if (Number(counts.staged) || Number(counts.unstaged) || Number(counts.untracked)) {
+    fail(`工作区有未提交改动（含未跟踪文件），请先提交或到 VSCode / 终端处理后再${action}`, 409);
+  }
+}
+
+async function switchBranch(workspaceRoot, repoId, args = {}) {
+  const repo = await resolveRepo(workspaceRoot, repoId);
+  const branch = cleanText(args.branch, 255);
+  if (!branch || branch.startsWith("-")) fail("请选择要切换的本地分支", 422);
+  return withRepoOperation(repo, async () => {
+    const state = await readStatus(repo.path);
+    if (state.blockReason) fail(state.blockReason, 409);
+    requireCleanWorktree(state, "切换分支");
+    const { local } = await readBranches(repo.path);
+    const target = local.find((entry) => entry.name === branch);
+    if (!target) fail("目标本地分支不存在，请刷新分支列表后重试", 409);
+    if (target.current) fail(`当前已经在分支「${branch}」`, 409);
+    await runGit(repo.path, ["switch", "--no-guess", branch], { label: "切换分支", timeout: WRITE_TIMEOUT_MS });
+    const fresh = await readStatus(repo.path);
+    return {
+      ok: true,
+      message: `已切换到分支「${branch}」`,
+      status: await fullStatus(repo, fresh, await readRemotes(repo.path))
+    };
+  });
+}
+
+async function ensureMergeTreeSupported(repoPath) {
+  const result = await runGit(repoPath, ["--version"], { label: "检查 Git 版本" });
+  const match = String(result.stdout || "").match(/git version (\d+)\.(\d+)/i);
+  if (!match) return;
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  if (major < 2 || (major === 2 && minor < 38)) {
+    fail("当前 Git 版本过旧：合并冲突预检需要 Git 2.38 及以上，请升级 Git 后再使用合并功能", 409);
+  }
+}
+
+async function mergeBranch(workspaceRoot, repoId, args = {}) {
+  const repo = await resolveRepo(workspaceRoot, repoId);
+  const ref = cleanText(args.ref, 500);
+  if (!ref || ref !== String(args.ref ?? "").trim() || !/^refs\/(heads|remotes)\/\S+$/.test(ref)) {
+    fail("请选择要合并的分支", 422);
+  }
+  return withRepoOperation(repo, async () => {
+    const state = await readStatus(repo.path);
+    if (state.blockReason) fail(state.blockReason, 409);
+    if (!state.hasHead) fail("当前仓库还没有提交，无法合并其他分支", 409);
+    if (!state.branch || state.detached) fail("当前处于分离 HEAD 状态，请先切换到本地分支后再合并", 409);
+    requireCleanWorktree(state, "合并分支");
+    const branches = await readBranches(repo.path);
+    const source = [...branches.local, ...branches.remote].find((entry) => entry.ref === ref);
+    if (!source) fail("要合并的分支不存在，请刷新分支列表后重试", 409);
+    if (source.kind === "local" && source.ref === `refs/heads/${state.branch}`) {
+      fail("不能把当前分支合并到自己", 409);
+    }
+    await ensureMergeTreeSupported(repo.path);
+    // 预检只计算合并结果并写入对象库，不改工作区、索引和分支引用；退出码 1 表示有冲突。
+    const check = await runGit(repo.path, ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "HEAD", source.ref], {
+      label: "合并冲突预检", maxBuffer: 8 * 1024 * 1024, acceptExitCodes: [1]
+    });
+    if (check.code === 1) {
+      const conflictPaths = check.stdout.split("\0").map((item) => item.trim()).filter(Boolean).slice(1);
+      const shown = conflictPaths.slice(0, 5).join("、");
+      const more = conflictPaths.length > 5 ? ` 等 ${conflictPaths.length} 个文件` : "";
+      fail(`合并会产生冲突，已拒绝：${shown || "存在需手动合并的内容"}${more}。请先到 VSCode 或终端手动合并`, 409);
+    }
+    let merged = null;
+    let mergeError = null;
+    try {
+      merged = await runGit(repo.path, ["merge", "--no-edit", "--no-autostash", source.ref], {
+        label: "merge", timeout: WRITE_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024
+      });
+    } catch (error) {
+      mergeError = error;
+    }
+    if (mergeError) {
+      // 预检之后仍出现冲突（例如外部同时改了仓库）时，尽量撤销，不在页面留下冲突现场。
+      let abortNote = "";
+      const operation = await detectOperation(repo.path).catch(() => null);
+      if (operation) {
+        try {
+          await runGit(repo.path, ["merge", "--abort"], { label: "撤销合并", timeout: WRITE_TIMEOUT_MS });
+          abortNote = "已撤销未完成的合并，仓库保持合并前状态。";
+        } catch {
+          abortNote = "自动撤销合并失败，请立即到 VSCode 或终端检查仓库状态。";
+        }
+      }
+      const message = mergeError instanceof Error ? mergeError.message : String(mergeError);
+      fail(`合并失败：${message}${abortNote ? `。${abortNote}` : ""}`, 409);
+    }
+    const fresh = await readStatus(repo.path);
+    const upToDate = /Already up to date/i.test((merged && merged.stdout) || "") || /Already up to date/i.test((merged && merged.stderr) || "");
+    return {
+      ok: true,
+      message: upToDate ? `已是最新，无需合并「${source.name}」` : `已合并「${source.name}」到当前分支「${state.branch}」`,
+      status: await fullStatus(repo, fresh, await readRemotes(repo.path))
+    };
+  });
 }
 
 async function push(workspaceRoot, repoId) {
@@ -658,7 +846,8 @@ async function withRepoOperation(repo, task) {
 export function createLocalGit() {
   return {
     listRepos, status: getStatus, diff: getDiff, log: getLog, showCommit,
-    stage, unstage, commit, push, fetch,
+    commitDiff: getCommitDiff, branches: listBranches, switchBranch, mergeBranch,
+    commit, push, fetch,
     discover: async (workspaceRoot) => (await discoverCandidates(workspaceRoot)).repos.map((repo) => ({ id: repo.id, path: repo.path, isRoot: repo.isRoot }))
   };
 }

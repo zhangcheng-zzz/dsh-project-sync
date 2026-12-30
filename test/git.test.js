@@ -47,6 +47,10 @@ async function writeFile(dir, relPath, content) {
   await fs.writeFile(file, content);
 }
 
+async function readText(file) {
+  return (await fs.readFile(file, "utf8")).replace(/\r\n/g, "\n");
+}
+
 async function commitFile(dir, relPath, content, message) {
   await writeFile(dir, relPath, content);
   await git(dir, ["add", "--", relPath]);
@@ -112,23 +116,28 @@ test("root repo wins; otherwise discovers first-level child repos only", async (
   await assert.rejects(() => api.status(wtRoot, "child"), /只以工作区根作为仓库/);
 });
 
-test("status / diff / stage / commit / log / show work and invalid requests are refused", async (t) => {
+test("status / file diff / selected-file commit / log / per-file commit diff", async (t) => {
   const ws = await tempDir(t, "basic");
   const repo = path.join(ws, "app");
   await initRepo(repo);
-  await commitFile(repo, "src/a.txt", "line1\nline2\n", "init");
+  await writeFile(repo, "src/a.txt", "line1\nline2\n");
+  await writeFile(repo, "src/b.txt", "b base\n");
+  await git(repo, ["add", "-A"]);
+  await git(repo, ["commit", "-q", "-m", "init"]);
 
   await writeFile(repo, "src/a.txt", "line1\nline2 changed\n");
   await writeFile(repo, "src/new.txt", "hello\nworld\n");
+  // 模拟外部工具留下的暂存内容：页面不再处理暂存区，但提交选中文件时也不能把它带进去
+  await writeFile(repo, "src/b.txt", "b staged\n");
+  await git(repo, ["add", "--", "src/b.txt"]);
+  await writeFile(repo, "src/b.txt", "b working\n");
 
   let status = await api.status(ws, "app");
   assert.equal(status.branch, "main");
   assert.equal(status.hasHead, true);
   assert.equal(status.detached, false);
   assert.equal(status.blockReason, null);
-  assert.equal(status.counts.unstaged, 1);
-  assert.equal(status.counts.untracked, 1);
-  assert.equal(status.counts.staged, 0);
+  assert.equal(status.counts.total, 3);
   const tracked = status.files.find((f) => f.path === "src/a.txt");
   assert.equal(tracked.staged, false);
   assert.equal(tracked.unstaged, true);
@@ -136,42 +145,39 @@ test("status / diff / stage / commit / log / show work and invalid requests are 
   const untracked = status.files.find((f) => f.path === "src/new.txt");
   assert.equal(untracked.untracked, true);
   assert.equal(untracked.statusLabel, "??");
-  assert.match(await git(repo, ["status", "--porcelain"]), /src\/a\.txt/);
+  const legacyStaged = status.files.find((f) => f.path === "src/b.txt");
+  assert.equal(legacyStaged.staged, true);
+  assert.equal(legacyStaged.unstaged, true);
+  assert.equal(legacyStaged.statusLabel, "M");
+  assert.equal(typeof api.stage, "undefined");
+  assert.equal(typeof api.unstage, "undefined");
 
   const trackedDiff = await api.diff(ws, "app", { path: "src/a.txt" });
-  const trackedText = trackedDiff.sections.map((section) => section.text).join("\n");
-  assert.deepEqual(trackedDiff.sections.map((section) => section.scope), ["unstaged"]);
-  assert.match(trackedText, /-line2/);
-  assert.match(trackedText, /\+line2 changed/);
+  assert.match(trackedDiff.text, /-line2/);
+  assert.match(trackedDiff.text, /\+line2 changed/);
   assert.equal(trackedDiff.binary, false);
+  assert.equal(trackedDiff.sections, undefined);
   const newDiff = await api.diff(ws, "app", { path: "src/new.txt" });
-  const newText = newDiff.sections.map((section) => section.text).join("\n");
-  assert.match(newText, /new file/);
-  assert.match(newText, /\+hello/);
-  assert.match(newText, /\+world/);
-  assert.equal(newDiff.sections[0].scope, "untracked");
+  assert.match(newDiff.text, /new file/);
+  assert.match(newDiff.text, /\+hello/);
+  assert.match(newDiff.text, /\+world/);
 
-  let staged = await api.stage(ws, "app", { paths: ["src/a.txt", "src/new.txt"] });
-  assert.equal(staged.status.counts.staged, 2);
-  assert.equal(staged.status.counts.unstaged, 0);
-  assert.equal(staged.status.counts.untracked, 0);
-
-  let unstaged = await api.unstage(ws, "app", { paths: ["src/new.txt"] });
-  assert.equal(unstaged.status.counts.staged, 1);
-  assert.equal(unstaged.status.counts.untracked, 1);
-  await api.stage(ws, "app", { paths: ["src/new.txt"] });
-
-  await assert.rejects(() => api.commit(ws, "app", { message: "   " }), /提交说明/);
-  await assert.rejects(() => api.stage(ws, "app", { paths: ["../outside.txt"] }), /路径不合法/);
-  await assert.rejects(() => api.stage(ws, "app", { paths: ["not-changed.txt"] }), /不在当前改动中/);
+  await assert.rejects(() => api.commit(ws, "app", { message: "   ", paths: ["src/a.txt"] }), /提交说明/);
+  await assert.rejects(() => api.commit(ws, "app", { message: "没有文件" }), /请选择要提交的文件/);
+  await assert.rejects(() => api.commit(ws, "app", { message: "x", paths: ["../outside.txt"] }), /路径不合法/);
+  await assert.rejects(() => api.commit(ws, "app", { message: "x", paths: ["not-changed.txt"] }), /不在当前改动中/);
   await assert.rejects(() => api.status(ws, "../app"), /仓库标识不合法/);
   await assert.rejects(() => api.status(ws, "app/../app"), /仓库标识不合法/);
   await assert.rejects(() => api.status(ws, "not-a-repo"), /未找到仓库/);
 
-  const committed = await api.commit(ws, "app", { message: "更新第二行并新增文件" });
+  const committed = await api.commit(ws, "app", { message: "更新第二行并新增文件", paths: ["src/a.txt", "src/new.txt"] });
   assert.equal(committed.ok, true);
-  assert.equal(committed.status.counts.total, 0);
-  await assert.rejects(() => api.commit(ws, "app", { message: "没有暂存内容" }), /没有已暂存的文件/);
+  assert.equal(committed.status.counts.total, 1, "未选中的 b.txt 仍留在工作区");
+  assert.equal(committed.status.files[0].path, "src/b.txt");
+  assert.equal(await git(repo, ["show", "HEAD:src/a.txt"]), "line1\nline2 changed");
+  assert.equal(await git(repo, ["show", "HEAD:src/new.txt"]), "hello\nworld");
+  assert.equal(await git(repo, ["show", "HEAD:src/b.txt"]), "b base", "外部暂存的 b.txt 内容不能被带入本次提交");
+  assert.equal(await readText(path.join(repo, "src/b.txt")), "b working\n");
 
   const log = await api.log(ws, "app", {});
   assert.equal(log.commits.length, 2);
@@ -181,53 +187,95 @@ test("status / diff / stage / commit / log / show work and invalid requests are 
   assert.match(log.commits[0].date, /^\d{4}-\d{2}-\d{2}T/);
 
   const shown = await api.showCommit(ws, "app", { hash: log.commits[0].hash });
-  assert.match(shown.text, /更新第二行并新增文件/);
-  assert.match(shown.text, /\+hello/);
+  assert.equal(shown.subject, "更新第二行并新增文件");
+  assert.deepEqual(shown.files.map((f) => f.path).sort(), ["src/a.txt", "src/new.txt"]);
+  assert.equal(shown.files.find((f) => f.path === "src/a.txt").statusLabel, "M");
+  assert.equal(shown.files.find((f) => f.path === "src/new.txt").statusLabel, "A");
+  const newFileDiff = await api.commitDiff(ws, "app", { hash: log.commits[0].hash, path: "src/new.txt" });
+  assert.match(newFileDiff.text, /new file/);
+  assert.match(newFileDiff.text, /\+hello/);
+  assert.match(newFileDiff.text, /\+world/);
+  const aFileDiff = await api.commitDiff(ws, "app", { hash: log.commits[0].hash, path: "src/a.txt" });
+  assert.match(aFileDiff.text, /-line2/);
+  assert.match(aFileDiff.text, /\+line2 changed/);
   await assert.rejects(() => api.showCommit(ws, "app", { hash: "--all" }), /提交标识不合法/);
+  await assert.rejects(() => api.commitDiff(ws, "app", { hash: log.commits[0].hash, path: "src/b.txt" }), /不在这次提交的改动中/);
 
-  // 重命名暂存后取消暂存：新旧两个索引项都要恢复
-  await git(repo, ["mv", "src/a.txt", "src/renamed.txt"]);
-  status = await api.status(ws, "app");
-  const renamed = status.files.find((f) => f.path === "src/renamed.txt");
-  assert.ok(renamed);
-  assert.equal(renamed.origPath, "src/a.txt");
-  assert.equal(renamed.staged, true);
-  unstaged = await api.unstage(ws, "app", { paths: ["src/renamed.txt"] });
-  assert.equal(unstaged.status.counts.staged, 0);
-  assert.equal(unstaged.status.counts.unstaged, 1, "原路径的删除回到未暂存");
-  assert.equal(unstaged.status.counts.untracked, 1, "新路径回到未跟踪");
-  assert.equal(unstaged.status.files.some((f) => f.staged), false);
+  const rootShow = await api.showCommit(ws, "app", { hash: log.commits[1].hash });
+  assert.equal(rootShow.parents.length, 0);
+  assert.deepEqual(rootShow.files.map((f) => f.path).sort(), ["src/a.txt", "src/b.txt"]);
+  const rootDiff = await api.commitDiff(ws, "app", { hash: log.commits[1].hash, path: "src/a.txt" });
+  assert.match(rootDiff.text, /new file/);
+  assert.match(rootDiff.text, /\+line1/);
 });
 
-test("an unborn repository can preview, stage, unstage and commit its first file", async (t) => {
+test("an unborn repository can preview and commit its selected first file", async (t) => {
   const ws = await tempDir(t, "unborn");
   const repo = path.join(ws, "fresh");
   await initRepo(repo);
   await writeFile(repo, "first.txt", "hello\nworld\n");
+  await writeFile(repo, "second.txt", "later\n");
 
   let status = await api.status(ws, "fresh");
   assert.equal(status.hasHead, false);
   assert.equal(status.branch, "main");
-  assert.equal(status.counts.untracked, 1);
+  assert.equal(status.counts.untracked, 2);
   const preview = await api.diff(ws, "fresh", { path: "first.txt" });
-  assert.match(preview.sections[0].text, /\+hello/);
+  assert.match(preview.text, /\+hello/);
+  assert.match(preview.text, /\+world/);
+  assert.equal(preview.sections, undefined);
 
-  status = (await api.stage(ws, "fresh", { paths: ["first.txt"] })).status;
-  assert.equal(status.counts.staged, 1);
-  const stagedDiff = await api.diff(ws, "fresh", { path: "first.txt" });
-  assert.equal(stagedDiff.sections[0].scope, "staged");
-  assert.match(stagedDiff.sections[0].text, /\+world/);
-
-  status = (await api.unstage(ws, "fresh", { paths: ["first.txt"] })).status;
-  assert.equal(status.counts.staged, 0);
-  assert.equal(status.counts.untracked, 1);
-  await api.stage(ws, "fresh", { paths: ["first.txt"] });
-  status = (await api.commit(ws, "fresh", { message: "首次提交" })).status;
+  const committed = await api.commit(ws, "fresh", { message: "首次提交", paths: ["first.txt"] });
+  status = committed.status;
   assert.equal(status.hasHead, true);
-  assert.equal(status.counts.total, 0);
+  assert.equal(status.counts.total, 1);
+  assert.equal(status.files[0].path, "second.txt");
   const log = await api.log(ws, "fresh", {});
   assert.equal(log.commits.length, 1);
   assert.equal(log.commits[0].subject, "首次提交");
+  const shown = await api.showCommit(ws, "fresh", { hash: log.commits[0].hash });
+  assert.deepEqual(shown.files.map((f) => f.path), ["first.txt"]);
+  const diff = await api.commitDiff(ws, "fresh", { hash: log.commits[0].hash, path: "first.txt" });
+  assert.match(diff.text, /\+hello/);
+  assert.match(diff.text, /\+world/);
+  await assert.rejects(() => api.commit(ws, "fresh", { message: "重复提交", paths: ["first.txt"] }), /不在当前改动中/);
+});
+
+test("selected commit handles rename, delete and untracked files without including unselected changes", async (t) => {
+  const ws = await tempDir(t, "selected");
+  const repo = path.join(ws, "app");
+  await initRepo(repo);
+  await writeFile(repo, "keep.txt", "keep\n");
+  await writeFile(repo, "old.txt", "move me\n");
+  await writeFile(repo, "del.txt", "delete me\n");
+  await git(repo, ["add", "-A"]);
+  await git(repo, ["commit", "-q", "-m", "base"]);
+
+  await git(repo, ["mv", "old.txt", "renamed.txt"]);
+  await writeFile(repo, "new.txt", "new\n");
+  await fs.unlink(path.join(repo, "del.txt"));
+  await writeFile(repo, "keep.txt", "keep changed\n");
+
+  const status = await api.status(ws, "app");
+  const renamed = status.files.find((f) => f.path === "renamed.txt");
+  assert.ok(renamed);
+  assert.equal(renamed.origPath, "old.txt");
+  assert.equal(renamed.statusLabel, "R");
+  assert.equal(status.files.find((f) => f.path === "del.txt").statusLabel, "D");
+  assert.equal(status.files.find((f) => f.path === "new.txt").statusLabel, "??");
+  assert.equal(status.files.find((f) => f.path === "keep.txt").statusLabel, "M");
+
+  const committed = await api.commit(ws, "app", { message: "重命名、删除并新增", paths: ["renamed.txt", "del.txt", "new.txt"] });
+  assert.equal(committed.ok, true);
+  const names = (await git(repo, ["ls-tree", "-r", "--name-only", "HEAD"])).split(/\r?\n/);
+  assert.ok(names.includes("renamed.txt"));
+  assert.ok(!names.includes("old.txt"));
+  assert.ok(!names.includes("del.txt"));
+  assert.ok(names.includes("new.txt"));
+  assert.equal(await git(repo, ["show", "HEAD:keep.txt"]), "keep", "未选中的 keep.txt 不在本次提交里");
+  assert.equal(await readText(path.join(repo, "keep.txt")), "keep changed\n");
+  assert.equal(committed.status.counts.total, 1);
+  assert.equal(committed.status.files[0].path, "keep.txt");
 });
 
 test("conflicts and in-progress merge states are reported and every write is refused", async (t) => {
@@ -251,11 +299,11 @@ test("conflicts and in-progress merge states are reported and every write is ref
   assert.ok(conflicted);
   assert.equal(conflicted.path, "shared.txt");
 
-  await assert.rejects(() => api.stage(ws, "app", { paths: ["shared.txt"] }), /冲突/);
-  await assert.rejects(() => api.unstage(ws, "app", { paths: ["shared.txt"] }), /冲突/);
-  await assert.rejects(() => api.commit(ws, "app", { message: "should not commit" }), /冲突|合并/);
+  await assert.rejects(() => api.commit(ws, "app", { message: "should not commit", paths: ["shared.txt"] }), /冲突|合并/);
+  await assert.rejects(() => api.switchBranch(ws, "app", { branch: "feature" }), /冲突|合并/);
+  await assert.rejects(() => api.mergeBranch(ws, "app", { ref: "refs/heads/feature" }), /冲突|合并/);
   await assert.rejects(() => api.push(ws, "app"), /冲突|合并/);
-  const before = await fs.readFile(path.join(repo, "shared.txt"), "utf8");
+  const before = await readText(path.join(repo, "shared.txt"));
   assert.match(before, /<<<<<<<|>>>>>>>/);
   // 页面只拒绝写操作，不改写冲突内容
   assert.match(await git(repo, ["diff", "--name-only", "--diff-filter=U"]), /shared\.txt/);
@@ -267,12 +315,105 @@ test("conflicts and in-progress merge states are reported and every write is ref
   assert.equal(clean.operation, null);
 });
 
+test("branches can switch when clean, and local / fetched remote branches merge with conflict precheck", async (t) => {
+  const ws = await tempDir(t, "branches");
+  const repo = path.join(ws, "app");
+  const originParent = await tempDir(t, "branches-origin");
+  const origin = path.join(originParent, "origin.git");
+  await git(originParent, ["init", "-q", "--bare", "--initial-branch=main", origin]);
+  await initRepo(repo);
+  await writeFile(repo, "shared.txt", "base\n");
+  await writeFile(repo, "base.txt", "base\n");
+  await git(repo, ["add", "-A"]);
+  await git(repo, ["commit", "-q", "-m", "base"]);
+  await git(repo, ["remote", "add", "origin", origin]);
+  await api.push(ws, "app");
+
+  await git(repo, ["switch", "-q", "-c", "feature"]);
+  await commitFile(repo, "feature.txt", "feature\n", "feature");
+  await git(repo, ["switch", "-q", "main"]);
+
+  await git(repo, ["switch", "-q", "-c", "remote-feature"]);
+  await commitFile(repo, "remote.txt", "remote\n", "remote feature");
+  await git(repo, ["push", "-q", "-u", "origin", "remote-feature"]);
+  await git(repo, ["switch", "-q", "main"]);
+  await git(repo, ["branch", "-D", "remote-feature"]);
+  await git(repo, ["fetch", "-q", "--all", "--prune"]);
+
+  await git(repo, ["switch", "-q", "-c", "conflict"]);
+  await commitFile(repo, "shared.txt", "conflict\n", "conflict change");
+  await git(repo, ["switch", "-q", "main"]);
+  await commitFile(repo, "shared.txt", "main\n", "main change");
+
+  const branches = await api.branches(ws, "app");
+  assert.equal(branches.current, "main");
+  const localNames = branches.local.map((b) => b.name);
+  assert.ok(localNames.includes("main"));
+  assert.ok(localNames.includes("feature"));
+  assert.ok(localNames.includes("conflict"));
+  const remoteNames = branches.remote.map((b) => b.name);
+  assert.ok(remoteNames.includes("origin/main"));
+  assert.ok(remoteNames.includes("origin/remote-feature"));
+  assert.equal(remoteNames.some((name) => name.endsWith("/HEAD")), false, "远端符号引用不能当作可合并分支");
+
+  // 工作区不干净时，切换与合并都拒绝
+  await writeFile(repo, "base.txt", "dirty\n");
+  await assert.rejects(() => api.switchBranch(ws, "app", { branch: "feature" }), /未提交改动/);
+  await assert.rejects(() => api.mergeBranch(ws, "app", { ref: "refs/heads/feature" }), /未提交改动/);
+  await git(repo, ["restore", "--", "base.txt"]);
+
+  let switched = await api.switchBranch(ws, "app", { branch: "feature" });
+  assert.equal(switched.ok, true);
+  assert.equal(switched.status.branch, "feature");
+  assert.equal(await git(repo, ["rev-parse", "--abbrev-ref", "HEAD"]), "feature");
+  await assert.rejects(() => api.switchBranch(ws, "app", { branch: "feature" }), /当前已经在分支/);
+  await assert.rejects(() => api.switchBranch(ws, "app", { branch: "no-such-branch" }), /不存在/);
+  switched = await api.switchBranch(ws, "app", { branch: "main" });
+  assert.equal(switched.status.branch, "main");
+
+  // 本地分支合并且当前分支有新提交：生成合并提交，提交详情按第一父提交展示文件 diff
+  let merged = await api.mergeBranch(ws, "app", { ref: "refs/heads/feature" });
+  assert.equal(merged.ok, true);
+  assert.equal(merged.status.branch, "main");
+  assert.equal(await readText(path.join(repo, "feature.txt")), "feature\n");
+  const parents = (await git(repo, ["show", "-s", "--format=%P", "HEAD"])).split(/\s+/);
+  assert.equal(parents.length, 2, "main 有新提交，feature 合并不是快进");
+  const log = await api.log(ws, "app", {});
+  const mergeDetail = await api.showCommit(ws, "app", { hash: log.commits[0].hash });
+  assert.equal(mergeDetail.parents.length, 2);
+  assert.ok(mergeDetail.files.some((f) => f.path === "feature.txt"));
+  const mergeFileDiff = await api.commitDiff(ws, "app", { hash: log.commits[0].hash, path: "feature.txt" });
+  assert.match(mergeFileDiff.text, /\+feature/);
+
+  // 合并已 fetch 的远端跟踪分支
+  merged = await api.mergeBranch(ws, "app", { ref: "refs/remotes/origin/remote-feature" });
+  assert.equal(merged.ok, true);
+  assert.equal(await readText(path.join(repo, "remote.txt")), "remote\n");
+
+  // 预检发现冲突：直接拒绝，HEAD、工作区文件和合并状态都不变
+  const headBefore = await git(repo, ["rev-parse", "HEAD"]);
+  await assert.rejects(() => api.mergeBranch(ws, "app", { ref: "refs/heads/conflict" }), /合并会产生冲突.*shared\.txt|合并会产生冲突/);
+  assert.equal(await git(repo, ["rev-parse", "HEAD"]), headBefore);
+  assert.equal(await readText(path.join(repo, "shared.txt")), "main\n");
+  assert.equal(await fs.access(path.join(repo, ".git", "MERGE_HEAD")).then(() => true, () => false), false);
+  const afterConflict = await api.status(ws, "app");
+  assert.equal(afterConflict.blockReason, null);
+  assert.equal(afterConflict.conflict, false);
+
+  await assert.rejects(() => api.mergeBranch(ws, "app", { ref: "refs/heads/main" }), /不能把当前分支合并到自己/);
+  await assert.rejects(() => api.mergeBranch(ws, "app", { ref: "refs/heads/no-such-branch" }), /不存在/);
+  await assert.rejects(() => api.mergeBranch(ws, "app", { ref: "--no-edit" }), /请选择要合并的分支/);
+  const upToDate = await api.mergeBranch(ws, "app", { ref: "refs/remotes/origin/main" });
+  assert.equal(upToDate.ok, true);
+  assert.match(upToDate.message, /已是最新|无需合并/);
+});
+
 test("push sets upstream on the single remote, fetches, and refuses divergent pushes without force", async (t) => {
   const ws = await tempDir(t, "push");
   const repo = path.join(ws, "app");
   const originParent = await tempDir(t, "origin");
   const origin = path.join(originParent, "origin.git");
-  await git(originParent, ["init", "-q", "--bare", origin]);
+  await git(originParent, ["init", "-q", "--bare", "--initial-branch=main", origin]);
   await initRepo(repo);
   await commitFile(repo, "a.txt", "one\n", "init");
   await git(repo, ["remote", "add", "origin", origin]);
@@ -331,7 +472,7 @@ test("push explicitly targets the current upstream branch regardless of global p
   const repo = path.join(ws, "app");
   const originParent = await tempDir(t, "push-config-origin");
   const origin = path.join(originParent, "origin.git");
-  await git(originParent, ["init", "-q", "--bare", origin]);
+  await git(originParent, ["init", "-q", "--bare", "--initial-branch=main", origin]);
   await initRepo(repo);
   await commitFile(repo, "a.txt", "base\n", "base");
   await git(repo, ["remote", "add", "origin", origin]);
@@ -363,10 +504,11 @@ test("push explicitly targets the current upstream branch regardless of global p
   assert.match(pushed.status.pushUnavailableReason, /没有待推送/);
 });
 
-test("主 RPC 按项目绑定解析工作区并映射 Git 错误", async (t) => {
+test("主 RPC 按项目绑定解析工作区，并接通提交、提交内文件 diff 与分支操作", async (t) => {
   const ws = await tempDir(t, "rpc-ws");
-  await initRepo(path.join(ws, "app"));
-  await commitFile(path.join(ws, "app"), "a.txt", "one\n", "init");
+  const repo = path.join(ws, "app");
+  await initRepo(repo);
+  await commitFile(repo, "a.txt", "one\n", "init");
   const storeDir = await tempDir(t, "rpc-store");
   const service = createService({ file: path.join(storeDir, "store.json"), deviceName: "测试设备" });
   const { project } = await service.projectCreate({ code: "GIT", name: "本地仓库测试" });
@@ -375,10 +517,47 @@ test("主 RPC 按项目绑定解析工作区并映射 Git 错误", async (t) => 
 
   const listed = await rpc("git.repos", { projectId: project.id });
   assert.deepEqual(listed.repos.map((r) => r.repo.id), ["app"]);
-  const status = await rpc("git.status", { projectId: project.id, repo: "app" });
+  let status = await rpc("git.status", { projectId: project.id, repo: "app" });
   assert.equal(status.branch, "main");
   assert.equal(status.counts.total, 0);
 
+  await writeFile(repo, "a.txt", "one changed\n");
+  await writeFile(repo, "b.txt", "to be removed\n");
+  const diff = await rpc("git.diff", { projectId: project.id, repo: "app", path: "a.txt" });
+  assert.match(diff.text, /\+one changed/);
+  const committed = await rpc("git.commit", { projectId: project.id, repo: "app", message: "RPC 选文件提交", paths: ["a.txt"] });
+  assert.equal(committed.ok, true);
+  status = committed.status;
+  assert.equal(status.counts.total, 1);
+  assert.equal(status.files[0].path, "b.txt");
+  await fs.unlink(path.join(repo, "b.txt"));
+
+  const log = await rpc("git.log", { projectId: project.id, repo: "app" });
+  assert.equal(log.commits[0].subject, "RPC 选文件提交");
+  const shown = await rpc("git.show", { projectId: project.id, repo: "app", hash: log.commits[0].hash });
+  assert.deepEqual(shown.files.map((f) => f.path), ["a.txt"]);
+  const commitDiff = await rpc("git.commitDiff", { projectId: project.id, repo: "app", hash: log.commits[0].hash, path: "a.txt" });
+  assert.match(commitDiff.text, /\+one changed/);
+
+  await git(repo, ["switch", "-q", "-c", "feature"]);
+  await commitFile(repo, "feature.txt", "feature\n", "feature");
+  await git(repo, ["switch", "-q", "main"]);
+  const branches = await rpc("git.branches", { projectId: project.id, repo: "app" });
+  assert.ok(branches.local.some((b) => b.name === "feature" && !b.current));
+  const merged = await rpc("git.merge", { projectId: project.id, repo: "app", ref: "refs/heads/feature" });
+  assert.equal(merged.ok, true);
+  assert.equal(await readText(path.join(repo, "feature.txt")), "feature\n");
+  const switched = await rpc("git.switch", { projectId: project.id, repo: "app", branch: "feature" });
+  assert.equal(switched.status.branch, "feature");
+
+  await assert.rejects(
+    () => rpc("git.stage", { projectId: project.id, repo: "app", paths: ["a.txt"] }),
+    (error) => error.status === 404 && /未知操作/.test(error.message)
+  );
+  await assert.rejects(
+    () => rpc("git.unstage", { projectId: project.id, repo: "app", paths: ["a.txt"] }),
+    (error) => error.status === 404 && /未知操作/.test(error.message)
+  );
   await assert.rejects(
     () => rpc("git.status", { projectId: project.id, repo: "../outside" }),
     (error) => error.status === 400 && /仓库标识不合法/.test(error.message)
@@ -388,33 +567,4 @@ test("主 RPC 按项目绑定解析工作区并映射 Git 错误", async (t) => 
     () => rpc("git.repos", { projectId: unbound.project.id }),
     (error) => error.status === 409 && /尚未在本机绑定工作区/.test(error.message)
   );
-});
-
-
-test("同一文件同时有已暂存与未暂存修改时，差异分段显示且互不混淆", async (t) => {
-  const ws = await tempDir(t, "split");
-  const repo = path.join(ws, "app");
-  await initRepo(repo);
-  await commitFile(repo, "a.txt", "base\n", "base");
-  await writeFile(repo, "a.txt", "staged-version\n");
-  await api.stage(ws, "app", { paths: ["a.txt"] });
-  await writeFile(repo, "a.txt", "working-version\n");
-  const status = await api.status(ws, "app");
-  const file = status.files.find((item) => item.path === "a.txt");
-  assert.equal(file.staged, true);
-  assert.equal(file.unstaged, true);
-
-  const diff = await api.diff(ws, "app", { path: "a.txt" });
-  assert.deepEqual(diff.sections.map((section) => section.scope), ["staged", "unstaged"]);
-  assert.match(diff.sections[0].text, /\+staged-version/);
-  assert.doesNotMatch(diff.sections[0].text, /working-version/);
-  assert.match(diff.sections[1].text, /\-staged-version/);
-  assert.match(diff.sections[1].text, /\+working-version/);
-
-  // 提交只包含已暂存内容，未暂存修改仍留在工作区
-  const committed = await api.commit(ws, "app", { message: "只提交已暂存版本" });
-  assert.equal(committed.status.counts.staged, 0);
-  assert.equal(committed.status.counts.unstaged, 1);
-  assert.equal(await git(repo, ["show", "HEAD:a.txt"]), "staged-version");
-  assert.equal((await fs.readFile(path.join(repo, "a.txt"), "utf8")).trim(), "working-version");
 });
